@@ -1897,6 +1897,7 @@ void ODqCompParserStmt::ParseStmtFor()
     StatementError(DQERR_ID_EXP_AFTER, "for");
     return;
   }
+  OScPosition loopvar_pos = scf->prevpos;
 
   OStmtFor * st = new OStmtFor(scpos_statement_start, saved_scope);
   curblock->AddStatement(st);
@@ -1994,7 +1995,7 @@ void ODqCompParserStmt::ParseStmtFor()
       {
         if (loopvar->ptype != specified_type)
         {
-          Error(DQERR_TYPEMISM_STMT_ASSIGN, "for loop variable", specified_type->name, loopvar->ptype->name);
+          Error(DQERR_FOR_VAR_TYPE_CONFLICT, loopvar_name, loopvar->ptype->name, specified_type->name, &loopvar_pos);
           OExpr::DeleteTree(arrayexpr);
           abort_for();
           return;
@@ -2110,7 +2111,7 @@ void ODqCompParserStmt::ParseStmtFor()
     {
       if (loopvar->ptype != specified_type)
       {
-        Error(DQERR_TYPEMISM_STMT_ASSIGN, "for loop variable", specified_type->name, loopvar->ptype->name);
+        Error(DQERR_FOR_VAR_TYPE_CONFLICT, loopvar_name, loopvar->ptype->name, specified_type->name, &loopvar_pos);
         OExpr::DeleteTree(start_expr);
         abort_for();
         return;

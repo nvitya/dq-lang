@@ -10,8 +10,8 @@ endfunc
 
 func dq_for_type_mismatch() -> int:
     result = 0
-    var i : int16 = 0
-    for i : int = 0 to 2:  //?error(TypeMismatchAssign)
+    var i : int32 = 0
+    for i : uint32 = 0 count 2:  //?error(TypeMismatchAssign, 'for loop variable "i" is already declared as "int32". The loop expects "uint32"')
     endfor
 endfunc
 

@@ -29,6 +29,8 @@ The same thread, channel, spinlock, and event APIs work on both platforms.
 | `OSpinLockVar`, `OSpinLockHolder` | shared lock and scope-based lock holder |
 | `OThreadEvent` | notification used when waiting for a shared condition |
 | `SchedYield()` | give other runnable threads an opportunity to run |
+| `ThreadSetPriority(apriority : int) -> bool` | set the calling thread's scheduling priority |
+| `ThreadSetCpuAffinity(acpumask : uint) -> bool` | set the CPUs on which the calling thread can run |
 
 ## Threads
 
@@ -91,6 +93,20 @@ and argument storage must remain alive until the thread finishes. `OThread`
 does not automatically stop or join from a destructor. Manage each wrapper from
 one controlling thread; its lifecycle fields are not synchronized. Join before
 destroying a worker or reading results that only that worker writes.
+
+`ThreadSetPriority` and `ThreadSetCpuAffinity` return `true` if the operating
+system accepts the change and `false` on failure. Both functions are silent.
+
+On Linux, `ThreadSetPriority(0)` selects normal scheduling (`SCHED_OTHER`).
+Values from `-100` through `-21` and `21` through `100` select round-robin
+real-time scheduling (`SCHED_RR`) with native priority `abs(apriority) - 1`,
+subject to the thread's scheduling permissions. Other values return `false`.
+On Windows, pass a native `SetThreadPriority` value such as `0` for normal
+or `1` for above normal.
+
+In `acpumask`, bit 0 selects logical CPU 0, bit 1 selects logical CPU 1,
+and so on through the width of `uint`. A zero mask fails. The operating
+system applies its CPU availability restrictions.
 
 ## Message Channels
 

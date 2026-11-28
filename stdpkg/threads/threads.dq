@@ -61,6 +61,8 @@ endobject
 #srcdep  "./msgchannel.dqi"
 
 func ProcessorCount() -> int32 ..
+func ThreadSetPriority(apriority : int) -> bool ..
+func ThreadSetCpuAffinity(acpumask : uint) -> bool ..
 
 implementation
 
@@ -81,6 +83,9 @@ func win_WaitForSingleObject(handle : uint, milliseconds : uint32) -> uint32 [[e
 func win_CloseHandle(handle : uint) -> int32 [[external('CloseHandle')]] ..
 
 func win_GetActiveProcessorCount(group : uint16) -> uint32 [[external('GetActiveProcessorCount')]] ..
+func win_GetCurrentThread() -> uint [[external('GetCurrentThread')]] ..
+func win_SetThreadPriority(handle : uint, priority : int32) -> int32 [[external('SetThreadPriority')]] ..
+func win_SetThreadAffinityMask(handle : uint, mask : uint) -> uint [[external('SetThreadAffinityMask')]] ..
 
 const WIN_INFINITE     : uint32 = 0xFFFFFFFF
 
@@ -94,18 +99,63 @@ func ProcessorCount() -> int32:
     return win_GetActiveProcessorCount(0xFFFF)
 endfunc
 
+func ThreadSetPriority(apriority : int) -> bool:
+    var priority : int32 = apriority
+    if int(priority) <> apriority:
+        return false
+    endif
+    return win_SetThreadPriority(win_GetCurrentThread(), priority) <> 0
+endfunc
+
+func ThreadSetCpuAffinity(acpumask : uint) -> bool:
+    return win_SetThreadAffinityMask(win_GetCurrentThread(), acpumask) <> 0
+endfunc
+
 #else
+
+struct SSchedParam:
+    sched_priority : int32
+endstruct
+
+const SCHED_OTHER : int32 = 0
+const SCHED_RR    : int32 = 2
 
 // pthread_t is unsigned long on the supported POSIX targets, which is the
 // native-width unsigned integer represented by DQ's uint type.
 func pthread_create(thread : ^uint, attr : pointer, start_func : FThreadFunc, arg : pointer) -> int  [[external]] ..
 func pthread_join(thread : uint, return_value : ^pointer) -> int  [[external]] ..
 func pthread_tryjoin_np(thread : uint, return_value : ^pointer) -> int  [[external]] ..  // Linux specific !
+func pthread_self() -> uint [[external]] ..
+func pthread_setschedparam(thread : uint, policy : int32, param : ^SSchedParam) -> int32 [[external]] ..
+func pthread_setaffinity_np(thread : uint, size : uint, mask : ^uint) -> int32 [[external]] ..
 
 func get_nprocs() -> int32 [[external]] ..
 
 func ProcessorCount() -> int32:
     return get_nprocs()
+endfunc
+
+func ThreadSetPriority(apriority : int) -> bool:
+    if apriority < -100 or apriority > 100:
+        return false
+    endif
+    // Accept positive real-time priorities for compatibility with rt_utils.cpp.
+    var priority : int = apriority
+    if priority > 20:
+        priority = -priority
+    endif
+    var param : SSchedParam = {sched_priority: priority}
+    var policy : int32 = SCHED_OTHER
+    if priority < -20:
+        policy = SCHED_RR
+        param.sched_priority = -priority - 1
+    endif
+    return pthread_setschedparam(pthread_self(), policy, %param) == 0
+endfunc
+
+func ThreadSetCpuAffinity(acpumask : uint) -> bool:
+    // Linux zero-extends the native-word mask to the kernel's CPU set size.
+    return pthread_setaffinity_np(pthread_self(), SizeOf(uint), %acpumask) == 0
 endfunc
 
 //-----------------------------------------------------------------------------

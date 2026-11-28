@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.6"
+#define DQ_COMPILER_VERSION  "0.99.7"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.99.7:
+  - ThreadSetPriority() and ThreadSetCpuAffinity() added to the "threads" module
 v0.99.6:
   - Error diagnostic fix when the loop variable already declared
 v0.99.5:

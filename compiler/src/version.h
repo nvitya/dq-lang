@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.7"
+#define DQ_COMPILER_VERSION  "0.99.8"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.99.8:
+  - nanonet/nano_http fix
 v0.99.7:
   - ThreadSetPriority() and ThreadSetCpuAffinity() added to the "threads" module
 v0.99.6:

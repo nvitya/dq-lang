@@ -98,7 +98,6 @@ func ParseHttpDateRFC1123(adatestr : strslice) -> int64 ..
 
 implementation
 
-use strutils
 use print
 
 func HttpDateFromUnix(atime : int64) -> str:
@@ -220,7 +219,7 @@ func OSConnectionHttp.*Destroy():
 endfunc
 
 func OSConnectionHttp.QsVarInt(aname : rostr, adefvalue : int) -> int:
-    return @strutils.StrToInt(qsvars.KeyDataDef(aname, ''), adefvalue)
+    return @sys.StrToInt(qsvars.KeyDataDef(aname, ''), adefvalue)
 endfunc
 
 func OSConnectionHttp.QsVarStr(aname : rostr, adefvalue : strslice, amaxlen : int) -> str:
@@ -231,7 +230,7 @@ func OSConnectionHttp.QsVarStr(aname : rostr, adefvalue : strslice, amaxlen : in
 endfunc
 
 func OSConnectionHttp.QsVarFloat(aname : rostr, adefvalue : float) -> float:
-    return @strutils.StrToFloat(qsvars.KeyDataDef(aname, ''), adefvalue)
+    return @sys.StrToFloat(qsvars.KeyDataDef(aname, ''), adefvalue)
 endfunc
 
 
@@ -302,7 +301,7 @@ func OSConnectionHttp.ProcessInData():
 endfunc
 
 func OSConnectionHttp.ParseRequestHeader() -> bool:
-    use strutils
+    use sys
     result = false
 
     url = ''
@@ -387,7 +386,7 @@ func OSConnectionHttp.ParseRequestHeader() -> bool:
 endfunc
 
 func OSConnectionHttp.ParseCookies(astr : strslice):
-    use strutils
+    use sys
     var csp <- OStrParse(astr)
     csp.SkipSpaces(false)
     while csp.readp < csp.bufend:
@@ -409,7 +408,7 @@ func OSConnectionHttp.ParseCookies(astr : strslice):
 endfunc
 
 func OSConnectionHttp.AddHttpOutput():
-    use strutils
+    use sys
     var s : str = 'HTTP/1.1 ' + Format('{}', [response_code]) + ' '
     if response_code == 200:
         s.Append('OK')
@@ -443,7 +442,7 @@ func OSConnectionHttp.AddHttpOutput():
 endfunc
 
 func OSConnectionHttp.ParseGetString():
-    use strutils
+    use sys
     var pos : int = 0
     while pos <= getstr.length:
         var next : int = getstr.IndexOf('&', pos)
@@ -632,7 +631,7 @@ func ONanoHttpServer.InitContentTypeMap():
 endfunc
 
 func ONanoHttpServer.ContentTypeByExt(aext : rostr) -> str:
-    use strutils
+    use sys
     var fext : str = StrLower(aext)
     if fext.StartsWith('.'):
         fext.Delete(0, 1)

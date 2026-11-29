@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.8"
+#define DQ_COMPILER_VERSION  "0.99.9"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.99.9:
+  - HexToInt() added to the @sys
 v0.99.8:
   - nanonet/nano_http fix
 v0.99.7:

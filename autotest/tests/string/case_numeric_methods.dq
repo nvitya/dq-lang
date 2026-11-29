@@ -114,4 +114,24 @@ func *Main():
         ++overflow_caught
     endtry
     printf("overflow_raises = %li\n", overflow_caught) //?check("overflow_raises", 1)
+
+    var hex_max : rostr = "0xffffffffffffffff"
+    var hex_overflow : rostr = "10000000000000000"
+    if SizeOf(uint) == 4:
+        hex_max = "0xffffffff"
+        hex_overflow = "100000000"
+    endif
+    var uint_max : uint = -1
+    printf("hex_limits = %d %lu\n", HexToInt(hex_max) == uint_max, HexToInt(hex_overflow, 7)) //?check("hex_limits", "1 7")
+
+    var invalid_hex : [6]strslice = ["", "0x", "-1", " 1", "12g", hex_overflow]
+    var hex_caught : int = 0
+    for i : int = 0 count invalid_hex.length:
+        try:
+            var value : uint = HexToInt(invalid_hex[i])
+        except EStrError:
+            ++hex_caught
+        endtry
+    endfor
+    printf("invalid_hex_raises = %li\n", hex_caught) //?check("invalid_hex_raises", 6)
 endfunc

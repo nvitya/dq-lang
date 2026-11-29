@@ -42,6 +42,9 @@ func StrSliceCmp(a : strslice, b : strslice) -> int ..
 func StrfEncodeUtf8(wc : wchar, dst : refout [4]char) -> int ..
 func StrToInt(sv : strslice) -> int [[overload]] ..
 func StrToInt(sv : strslice, defvalue : int) -> int [[overload]] ..
+// Parse hexadecimal digits with an optional 0x or 0X prefix.
+func HexToInt(sv : strslice) -> uint [[overload]] ..
+func HexToInt(sv : strslice, defvalue : uint) -> uint [[overload]] ..
 func StrToFloat(sv : strslice) -> float [[overload]] ..
 func StrToFloat(sv : strslice, defvalue : float) -> float [[overload]] ..
 
@@ -164,6 +167,52 @@ endfunc
 func StrToInt(sv : strslice, defvalue : int) -> int [[overload]]:
     result = defvalue
     StrfParseInt(sv, result)
+endfunc
+
+func StrfParseHex(sv : strslice, value : refout uint) -> bool:
+    var i : int = 0
+    if sv.length >= 2 and sv[0] == '0' and (sv[1] == 'x' or sv[1] == 'X'):
+        i = 2
+    endif
+    if i == sv.length:
+        return false
+    endif
+
+    var limit : uint = -1
+    limit = limit >> 4
+    var magnitude : uint = 0
+    while i < sv.length:
+        var c : char = sv[i]
+        var digit : uint = 0
+        if '0' <= c <= '9':
+            digit = Ord(c) - Ord('0')
+        elif 'A' <= c <= 'F':
+            digit = Ord(c) - Ord('A') + 10
+        elif 'a' <= c <= 'f':
+            digit = Ord(c) - Ord('a') + 10
+        else:
+            return false
+        endif
+        if magnitude > limit:
+            return false
+        endif
+        magnitude = (magnitude << 4) | digit
+        ++i
+    endwhile
+    value = magnitude
+    return true
+endfunc
+
+func HexToInt(sv : strslice) -> uint [[overload]]:
+    if not StrfParseHex(sv, result):
+        StrfRuntimeError('Invalid hexadecimal conversion')
+        return 0
+    endif
+endfunc
+
+func HexToInt(sv : strslice, defvalue : uint) -> uint [[overload]]:
+    result = defvalue
+    StrfParseHex(sv, result)
 endfunc
 
 func StrfParseFloat(sv : strslice, value : refout float) -> bool:

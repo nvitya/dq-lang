@@ -9,6 +9,9 @@ func *Main():
     printf("integers = %li %li %li %li\n",
         StrToInt("42"), StrToInt("-42"), StrToInt("bad", 7), StrToInt("", 9))
         //?check("integers", "42 -42 7 9")
+    printf("hex_integers = %lu %lu %lu %lu\n",
+        HexToInt("aF"), HexToInt("0x2A", 7), HexToInt("0X0"), HexToInt("12g", 9))
+        //?check("hex_integers", "175 42 0 9")
     printf("floats = %.3f %.3f %.3f %.3f %.3f\n",
         StrToFloat("1.25e2", 0), StrToFloat("-1,25e-1", 0),
         StrToFloat("bad", 7), StrToFloat("12x", 8), StrToFloat("", 9))

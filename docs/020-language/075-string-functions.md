@@ -83,6 +83,7 @@ dynamic-string support.
 | Function | Result | Purpose |
 | --- | --- | --- |
 | [`Format(fmt : strslice, args : varargs)`](#format) | `str` | Create formatted text |
+| [`HexToInt(sv : strslice)`](#hextoint)<br>[`HexToInt(sv : strslice, defvalue : uint)`](#hextoint) | `uint` | Parse a hexadecimal integer or return a fallback on conversion failure |
 | [`PcharLen(pc : ^char)`](#pcharlen)<br>[`PcharLen(pc : ^char, maxlen : uint)`](#pcharlen) | `int` | Count bytes in a raw C string, optionally up to a limit |
 | [`StrFromUtf16(chars : []char16)`](#strfromutf16-and-strfromutf16ptr) | `str` | Convert a UTF-16 array to UTF-8 |
 | [`StrFromUtf16Fallback(chars : []char16, fallback_wchar : wchar)`](#utf16-fallback-conversion) | `str` | Convert UTF-16, replacing malformed sequences |
@@ -202,6 +203,28 @@ var fallback : int = StrToInt("invalid", -1)   // -1
 var value : float = StrToFloat("1.25e2")       // 125
 var comma : float = StrToFloat("1,5")          // 1.5
 var invalid : float = StrToFloat("1e+", -1)    // -1: missing exponent digits
+```
+
+### HexToInt
+
+```text
+HexToInt(sv : strslice) -> uint
+HexToInt(sv : strslice, defvalue : uint) -> uint
+```
+
+`HexToInt` parses one or more hexadecimal digits (`0`–`9`, `A`–`F`, or `a`–`f`)
+with an optional `0x` or `0X` prefix. It rejects signs, whitespace, other
+characters, and values outside the range of `uint`.
+
+On conversion failure, `HexToInt(sv, defvalue)` returns `defvalue`.
+`HexToInt(sv)` raises `EStrError` when exceptions are enabled. With exceptions
+disabled, it reports a runtime error and returns zero if the handler returns.
+Both overloads work with dynamic strings disabled.
+
+```dq
+var byte_value : uint = HexToInt("aF")         // 175
+var address : uint = HexToInt("0x2A")         // 42
+var fallback : uint = HexToInt("12g", 255)    // 255
 ```
 
 ### StrUpper and StrLower

@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.9"
+#define DQ_COMPILER_VERSION  "0.99.10"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.99.10:
+  - dqm_if handling fix
 v0.99.9:
   - HexToInt() added to the @sys
 v0.99.8:

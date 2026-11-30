@@ -64,7 +64,7 @@ private:
     string    section_name;
   };
 
-  bool ReadDqmIfRecords(ODqmIfReader & reader);
+  bool ReadDqmIfRecords(ODqmIfReader & reader, bool ainterface_only);
   bool ReadEmbeddedModule(ODqmIfReader & reader);
   bool ReadFlattenedExportGroup(ODqmIfReader & reader, bool aall);
   bool AddFlattenedExport(ODqmIfReader & reader, const string & amodule_name,
@@ -160,7 +160,7 @@ public:
   bool WriteInterface(const string & filename, const vector<SSourceDependency> & source_dependencies,
                       const string & object_filename = "");
   bool ReadInterface(const string & filename);
-  bool ReadInterface(const string & filename, bool alock, bool aquiet = false);
+  bool ReadInterface(const string & filename, bool alock, bool aquiet = false, bool ainterface_only = false);
   bool ReadMetadata(const string & filename, string & rerror, bool alock = true);
   bool MetadataMatchesCurrentBuild(string & rreason) const;
   bool MetadataMatchesSources(string & rreason) const;

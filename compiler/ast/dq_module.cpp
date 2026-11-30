@@ -435,24 +435,21 @@ bool OModule::UseCompiledModule(const string & module_path, const string & names
     }
   }
 
-  if (!intf)
+  bool new_interface = !intf;
+  if (new_interface)
   {
     intf = new OModuleIntf(scope_pub->parent_scope, module_path);
-    if (!intf->ReadInterface(interface_artifact_path, true, true))
-    {
-      last_interface_load_error = intf->last_interface_error;
-      delete intf;
-      return false;
-    }
-    loaded_modules.push_back(intf);
   }
-  else if (intf->partial_interface)
+  if (new_interface || intf->partial_interface)
   {
-    if (!intf->ReadInterface(interface_artifact_path, true, true))
+    bool interface_only = g_opt.ifgen || g_opt.langserver_worker || IsInModuleUseStack(module_path);
+    if (!intf->ReadInterface(interface_artifact_path, true, true, interface_only))
     {
       last_interface_load_error = intf->last_interface_error;
+      if (new_interface) delete intf;
       return false;
     }
+    if (new_interface) loaded_modules.push_back(intf);
   }
 
   OModuleUse * use = new OModuleUse(intf, namespace_name, ais_private, amerge_mode, asymbol_names, areexport);

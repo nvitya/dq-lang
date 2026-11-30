@@ -3825,7 +3825,7 @@ bool OModuleIntf::ReadFlattenedExportGroup(ODqmIfReader & reader, bool aall)
   }
 }
 
-bool OModuleIntf::ReadDqmIfRecords(ODqmIfReader & reader)
+bool OModuleIntf::ReadDqmIfRecords(ODqmIfReader & reader, bool ainterface_only)
 {
   set<string> existing_types;
   set<string> existing_values;
@@ -3853,11 +3853,19 @@ bool OModuleIntf::ReadDqmIfRecords(ODqmIfReader & reader)
     if (DQMIF_H_BEGIN == reader.recid)
     {
       if (!ReadDqmIfHeaderMetadata(reader, true)) return false;
+      if (ainterface_only)
+      {
+        // A module on the compile stack may still have its previous object's
+        // dependency stamps and initializers in an otherwise fresh interface.
+        impl_source_dependencies.clear();
+        impl_module_sources.clear();
+      }
     }
     else if (DQMIF_LINKLIB == reader.recid)
     {
       string libname;
       if (!reader.ReadString(libname)) return false;
+      if (ainterface_only) continue;
       if (g_opt.link_libraries.end() == find(g_opt.link_libraries.begin(), g_opt.link_libraries.end(), libname))
       {
         g_opt.link_libraries.push_back(libname);
@@ -3867,6 +3875,8 @@ bool OModuleIntf::ReadDqmIfRecords(ODqmIfReader & reader)
     {
       string dep_name;
       if (!reader.ReadString(dep_name)) return false;
+      if (ainterface_only && none_of(module_sources.begin(), module_sources.end(),
+          [&](const auto & source) { return source.first == dep_name; })) continue;
       if (link_dependencies.end() == find(link_dependencies.begin(), link_dependencies.end(), dep_name))
       {
         link_dependencies.push_back(dep_name);
@@ -3874,12 +3884,13 @@ bool OModuleIntf::ReadDqmIfRecords(ODqmIfReader & reader)
     }
     else if (DQMIF_MODULE_INIT == reader.recid)
     {
-      if (!ReadModuleInitDecl(reader)) return false;
+      if (!ainterface_only && !ReadModuleInitDecl(reader)) return false;
     }
     else if (DQMIF_DEP_MODULE_INIT == reader.recid)
     {
       string linkage_name;
       if (!reader.ReadString(linkage_name)) return false;
+      if (ainterface_only) continue;
       if (dependency_module_init_linkage_names.end()
           == find(dependency_module_init_linkage_names.begin(),
                   dependency_module_init_linkage_names.end(), linkage_name))
@@ -4016,7 +4027,7 @@ bool OModuleIntf::ReadInterface(const string & filename)
   return ReadInterface(filename, true);
 }
 
-bool OModuleIntf::ReadInterface(const string & filename, bool alock, bool aquiet)
+bool OModuleIntf::ReadInterface(const string & filename, bool alock, bool aquiet, bool ainterface_only)
 {
   ClearDqmIfMetadata();
   interface_filename = filename;
@@ -4033,7 +4044,7 @@ bool OModuleIntf::ReadInterface(const string & filename, bool alock, bool aquiet
   }
 
   ODqmIfReader reader;
-  if (!reader.ReadFromFile(filename) || !ReadDqmIfRecords(reader))
+  if (!reader.ReadFromFile(filename) || !ReadDqmIfRecords(reader, ainterface_only))
   {
     last_interface_error = reader.error;
     if (!aquiet)

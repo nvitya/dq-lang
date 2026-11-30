@@ -1,0 +1,91 @@
+//?exitcode(0)
+// Rebuild through a private back edge whose cached object still depends on
+// the previous version of a source file in the cycle.
+
+use dqautotest
+use file
+
+func WriteAdc(workdir : rostr, updated : bool):
+    var code : str = '''
+        use ./paramtable
+        func ReadAdc() -> int ..
+        '''
+    if updated:
+        code.Append('\nconst ADC_VALUE : int = 123\n')
+    else:
+        code.Append('\nconst ADC_VALUE : int = 7\n')
+    endif
+    code.Append('''
+        implementation
+        func ReadAdc() -> int:
+            result = ReadParameter()
+        endfunc
+        ''')
+    if not updated:
+        code.Append('\n')
+        code.Append('''
+            use libc/stdio
+            func *ModuleInit():
+                printf("adc_init\\n")
+            endfunc
+            ''')
+    endif
+    FileWriteText(Format('{}/adc.dq', [workdir]), code)
+endfunc
+
+func *Main():
+    var run <- OTestRun()
+    var workdir : str = TempPath('.circrecomp')
+    var main_src : str = Format('{}/main.dq', [workdir])
+    var exe_path : str = Format('{}/app.exe', [workdir])
+
+    run.RunTool(['/bin/mkdir', '-p', workdir])
+    run.ExpectExitCode(0)
+    FileWriteText(main_src, '''
+        use libc/stdio
+        use ./device
+        func *Main():
+            printf("value=%d\\n", ReadDevice())
+        endfunc
+        ''')
+    FileWriteText(Format('{}/device.dq', [workdir]), '''
+        func ReadDevice() -> int ..
+        implementation
+        use ./adc
+        func ReadDevice() -> int:
+            result = ReadAdc()
+        endfunc
+        ''')
+    FileWriteText(Format('{}/paramtable.dq', [workdir]), '''
+        func ReadParameter() -> int ..
+        implementation
+        use ./device
+        use ./adc
+        func ReadParameter() -> int:
+            result = ADC_VALUE
+        endfunc
+        ''')
+
+    WriteAdc(workdir, false)
+    run.RunTool([CompilerPath(), '-o', exe_path, main_src])
+    run.ExpectExitCode(0)
+    if run.exitcode == 0:
+        run.RunTool([exe_path])
+        run.ExpectExitCode(0)
+        run.ExpectOutputContains('adc_init')
+        run.ExpectOutputContains('value=7')
+    endif
+
+    WriteAdc(workdir, true)
+    run.RunTool([CompilerPath(), '-o', exe_path, main_src])
+    run.ExpectExitCode(0)
+    if run.exitcode == 0:
+        run.RunTool([exe_path])
+        run.ExpectExitCode(0)
+        run.ExpectOutputNotContains('adc_init')
+        run.ExpectOutputContains('value=123')
+    endif
+
+    run.RunTool(['/bin/rm', '-rf', '--', workdir])
+    exit_code = TestResult()
+endfunc

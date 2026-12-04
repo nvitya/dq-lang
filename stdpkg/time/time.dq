@@ -8,6 +8,9 @@ func MilliTime() -> int64 ..  // monotonic time, counted from system start
 func MicroTime() -> int64 ..  // monotonic time, counted from system start
 func NanoTime() -> int64 ..  // monotonic time, counted from system start
 
+func AbsMilliTime() -> int64 ..  // absolute time, in milliseconds
+func AbsMicroTime() -> int64 ..  // absolute time, in microseconds
+
 func SleepSecs(asecs : float64) ..
 func SleepMillis(ams : int64) ..
 func SleepMicros(aus : int64) ..
@@ -144,6 +147,27 @@ func NanoTime() -> int64:
         result = tv.tv_nsec + int64(tv.tv_sec) * 1000000000
     #endif
 endfunc
+
+func AbsMilliTime() -> int64:
+    var tv : timespec = {}
+    #ifdef WINDOWS
+        win_timespec64_get(%tv, TIME_UTC)
+    #else
+        clock_gettime(CLOCK_REALTIME, %tv)
+    #endif
+    result = int64(tv.tv_sec) * 1000 + tv.tv_nsec div 1000000
+endfunc
+
+func AbsMicroTime() -> int64:
+    var tv : timespec = {}
+    #ifdef WINDOWS
+        win_timespec64_get(%tv, TIME_UTC)
+    #else
+        clock_gettime(CLOCK_REALTIME, %tv)
+    #endif
+    result = int64(tv.tv_sec) * 1000000 + tv.tv_nsec div 1000
+endfunc
+
 
 func SleepNanos(ansecs : int64):
     if ansecs <= 0:

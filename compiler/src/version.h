@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.10"
+#define DQ_COMPILER_VERSION  "0.99.11"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.99.11:
+  - AbsMilliTime(), AbsMicroTime() added to the `time` module
 v0.99.10:
   - dqm_if handling fix
 v0.99.9:

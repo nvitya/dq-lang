@@ -43,6 +43,24 @@ func PrintValueApi():
     PrintLn('json.api.nil-set = {}', [j.json])
 endfunc
 
+func PrintIntApi():
+    var j <- OJson()
+    j.Parse('{"INDEX":42.9,"negative":-3.9}')
+
+    var jv : OJson
+    if j.Find('INDEX', jv):
+        var index : uint16 = jv.as_int
+        PrintLn('json.api.int-index = {}', [index])
+        jv.as_int = 7
+    endif
+
+    var negative : OJson = j.ChildByName('negative')
+    PrintLn('json.api.int-get = {}', [negative.GetAsInt()])
+
+    negative.SetAsInt(-8)
+    PrintLn('json.api.int-set = {}', [j.json])
+endfunc
+
 func PrintFindApi():
     var j <- OJson()
     var cfg : OJson = j.AddObj('cfg')
@@ -104,6 +122,11 @@ func *Main():
     //?check("json.api.nil-get", "1 1")
     //?check("json.api.bool-set", '{"flag":false,"empty":true}')
     //?check("json.api.nil-set", '{"flag":null,"empty":null}')
+
+    PrintIntApi()
+    //?check("json.api.int-index", 42)
+    //?check("json.api.int-get", -3)
+    //?check("json.api.int-set", '{"INDEX":7,"negative":-8}')
 
     PrintFindApi()
     //?check("json.find.dot", "localhost")

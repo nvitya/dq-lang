@@ -57,6 +57,7 @@ For array items, the name is usually `""`.
 | `.parent` | parent node |
 | `.as_str` | read/write scalar as string |
 | `.as_num` | read/write scalar as float |
+| `.as_int`, `GetAsInt()`, `SetAsInt(value)` | read as `int` by truncating toward zero, or write an `int` as a JSON number |
 | `.as_bool` | read/write scalar as bool |
 | `.is_null` | true for JSON null |
 | `.json` | compact JSON string |

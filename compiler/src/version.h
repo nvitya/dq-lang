@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.11"
+#define DQ_COMPILER_VERSION  "0.99.12"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.99.12:
+  - Added .as_int, .GetAsInt(), .SetAsInt() helpers to the OJson
 v0.99.11:
   - AbsMilliTime(), AbsMicroTime() added to the `time` module
 v0.99.10:

@@ -74,6 +74,9 @@ public
     func GetAsNum() -> float ..
     func SetAsNum(avalue : float) ..
 
+    func GetAsInt() -> int ..
+    func SetAsInt(avalue : int) ..
+
     func AppendToJsonStr(rstr : ref str) ..  // faster version avoiding string reallocations
     func AppendToPrettyJsonStr(rstr : ref str, indent : str) ..  // faster version avoiding string reallocations
 
@@ -101,6 +104,7 @@ public
     property parent    : OJson  read m_parent
     property as_str    : str    read GetAsStr  write SetAsStr
     property as_num    : float  read GetAsNum  write SetAsNum
+    property as_int    : int    read GetAsInt  write SetAsInt
     property as_bool   : bool   read GetAsBool write SetAsBool
     property is_null   : bool   read IsNull
 
@@ -241,6 +245,14 @@ func OJson.SetAsNum(avalue : float):
     endif
     m_kind  = nkNumber
     m_value = avalue
+endfunc
+
+func OJson.GetAsInt() -> int:
+    return Trunc(GetAsNum())
+endfunc
+
+func OJson.SetAsInt(avalue : int):
+    SetAsNum(avalue)
 endfunc
 
 func OJson.AppendToJsonStr(rstr : ref str):  // faster version avoiding string reallocations

@@ -33,6 +33,14 @@ object OShellRunner(OThread):
     func StartBgWithInput(acmd : rostr, ainput : strslice) -> int [[overload]] ..
     func StartBgWithInput(args : []rostr, ainput : strslice) -> int [[overload]] ..
 
+    func StartInteractive(acmd : rostr) -> int [[overload]] ..
+    func StartInteractive(args : []rostr) -> int [[overload]] ..
+    func WriteStdin(adata : strslice) -> bool ..
+    func CloseStdin() ..
+    // Return bytes read, 0 at EOF, or -1 on timeout.
+    func ReadStdout(rdata : refout str, amaxbytes : int = 4096, atimeout_ms : int32 = -1) -> int ..
+    func ReadStderr(rdata : refout str, amaxbytes : int = 4096, atimeout_ms : int32 = -1) -> int ..
+
     func Finished() -> bool ..
     func WaitFinishMs(ams : int) -> bool ..
     func Kill() ..
@@ -47,6 +55,17 @@ protected
     in_buffer : str = ''
     in_buffer_pos : int = 0
 
+    interactive : bool = false
+    // Imported object storage also needs an aligned address for native waits.
+    live_lock <- OSpinLockVar(0) [[align(8)]]
+    output_ready <- OThreadEvent() [[align(8)]]
+    stdin_open : bool = false
+    stdin_closing : bool = false
+    stdout_eof : bool = true
+    stderr_eof : bool = true
+    stdout_pos : int = 0
+    stderr_pos : int = 0
+
 #ifdef WINDOWS
     process_handle : uint = 0
     job_handle : uint = 0
@@ -57,17 +76,31 @@ protected
     func CloseProcessHandles() ..
     func WindowsCommandLine(args : []rostr) -> str ..
     func WriteInput(aarg : pointer) -> pointer ..
+    func ReadPipe(apipe : ref SShellPipe, astdout : bool) -> bool ..
 #else
     pid : int32 = 0
     in_fd  : int32 = -1
     out_fd : int32 = -1
     err_fd : int32 = -1
+    input_wake_fd : int32 = -1
+
+    func NotifyInput() ..
+    func BlockPipeSignal() -> bool ..
+    func ReapChild(aoptions : int32) -> bool ..
 #endif
 
     func ExecuteCommand(acmd : rostr, ainput : strslice, with_input : bool,
-                        background : bool, exitcerr : bool) -> int ..
+                        background : bool, exitcerr : bool, ainteractive : bool = false) -> int ..
     func Execute(args : []rostr, ainput : strslice, with_input : bool,
-                 background : bool, exitcerr : bool, use_shell : bool = false) -> int ..
+                 background : bool, exitcerr : bool, use_shell : bool = false,
+                 ainteractive : bool = false) -> int ..
+    func ReadCaptured(rdata : refout str, acaptured : ref str, apos : ref int,
+                      aeof : ref bool, amaxbytes : int, atimeout_ms : int32) -> int ..
+    func AppendCapture(achunk : strslice, astdout : bool) ..
+    func EndCapture(astdout : bool) ..
+    func PumpStdin(aclose : bool = false) -> bool ..
+    func WritePipe(adata : ^char, acount : int) -> int ..
+    func CloseInputPipe() ..
     func StartProcess(args : []rostr) -> int ..
     func MonitorProcess() ..
     func MonitorThread(aarg : pointer) -> pointer ..
@@ -105,7 +138,7 @@ endfunc
 #endif
 
 func OShellRunner.ExecuteCommand(acmd : rostr, ainput : strslice, with_input : bool,
-                                 background : bool, exitcerr : bool) -> int:
+                                 background : bool, exitcerr : bool, ainteractive : bool) -> int:
     if acmd.length == 0:
         raise EShellStart('Empty command')
     endif
@@ -113,15 +146,16 @@ func OShellRunner.ExecuteCommand(acmd : rostr, ainput : strslice, with_input : b
 #ifdef WINDOWS
     var interpreter : str = @.GetEnv('COMSPEC', 'cmd.exe')
     return Execute([interpreter, '/d', '/s', '/c', command], ainput,
-                   with_input, background, exitcerr, true)
+                   with_input, background, exitcerr, true, ainteractive)
 #else
     return Execute(['/bin/sh', '-c', command], ainput,
-                   with_input, background, exitcerr, true)
+                   with_input, background, exitcerr, true, ainteractive)
 #endif
 endfunc
 
 func OShellRunner.Execute(args : []rostr, ainput : strslice, with_input : bool,
-                          background : bool, exitcerr : bool, use_shell : bool = false) -> int:
+                          background : bool, exitcerr : bool, use_shell : bool,
+                          ainteractive : bool) -> int:
     if args.length == 0 or args[0].length == 0:
         raise EShellStart('Empty argument list or executable')
     endif
@@ -139,10 +173,20 @@ func OShellRunner.Execute(args : []rostr, ainput : strslice, with_input : bool,
     shell_command = use_shell
     in_buffer = ainput
     in_buffer_pos = 0
+    interactive = ainteractive
+    stdin_open = ainteractive
+    stdin_closing = false
+    stdout_eof = not ainteractive
+    stderr_eof = not ainteractive
+    stdout_pos = 0
+    stderr_pos = 0
 
     try:
         StartProcess(args)
     except Exception:
+        stdin_open = false
+        stdout_eof = true
+        stderr_eof = true
         finished = true
         raise
     endtry
@@ -150,6 +194,9 @@ func OShellRunner.Execute(args : []rostr, ainput : strslice, with_input : bool,
     if background:
         if not StartMethod(self.MonitorThread, nil):
             TerminateChild()
+            if interactive:
+                PumpStdin(true)
+            endif
             MonitorProcess()
             finished = true
             return -1
@@ -197,15 +244,154 @@ func OShellRunner.StartBgWithInput(args : []rostr, ainput : strslice) -> int [[o
     return Execute(args, ainput, true, true, false)
 endfunc
 
+func OShellRunner.StartInteractive(acmd : rostr) -> int [[overload]]:
+    return ExecuteCommand(acmd, '', true, true, false, true)
+endfunc
+
+func OShellRunner.StartInteractive(args : []rostr) -> int [[overload]]:
+    return Execute(args, '', true, true, false, false, true)
+endfunc
+
+func OShellRunner.WriteStdin(adata : strslice) -> bool:
+    var lock <- OSpinLockHolder(live_lock)
+    if not stdin_open or stdin_closing:
+        return false
+    endif
+    if adata.length > 0:
+        if in_buffer_pos > 0 and in_buffer_pos >= in_buffer.length - in_buffer_pos:
+            in_buffer.Delete(0, in_buffer_pos)
+            in_buffer_pos = 0
+        endif
+        in_buffer.Append(adata)
+      #ifndef WINDOWS
+        NotifyInput()
+      #endif
+    endif
+    return true
+endfunc
+
+func OShellRunner.CloseStdin():
+    var lock <- OSpinLockHolder(live_lock)
+    if stdin_open and not stdin_closing:
+        stdin_closing = true
+      #ifndef WINDOWS
+        NotifyInput()
+      #endif
+    endif
+endfunc
+
+func OShellRunner.PumpStdin(aclose : bool) -> bool:
+    var lock <- OSpinLockHolder(live_lock)
+    if not stdin_open:
+        return false
+    endif
+    var written : int = 0
+    var remaining : int = in_buffer.length - in_buffer_pos
+    if not aclose and remaining > 0:
+        written = WritePipe(in_buffer.pchar + in_buffer_pos, iif(remaining > 4096, 4096, remaining))
+        if written > 0:
+            in_buffer_pos += written
+            remaining -= written
+        endif
+    endif
+    if aclose or written < 0 or (stdin_closing and remaining == 0):
+        CloseInputPipe()
+        stdin_open = false
+        remaining = 0
+    endif
+    if remaining == 0:
+        in_buffer = ''
+        in_buffer_pos = 0
+    endif
+    return written > 0
+endfunc
+
+func OShellRunner.AppendCapture(achunk : strslice, astdout : bool):
+    if interactive:
+        live_lock.Lock()
+    endif
+    if astdout:
+        out.Append(achunk)
+    else:
+        err.Append(achunk)
+    endif
+    output.Append(achunk)
+    if interactive:
+        live_lock.Unlock()
+        output_ready.Signal()
+    endif
+endfunc
+
+func OShellRunner.EndCapture(astdout : bool):
+    if interactive:
+        var lock <- OSpinLockHolder(live_lock)
+        if astdout:
+            stdout_eof = true
+        else:
+            stderr_eof = true
+        endif
+        output_ready.Signal()
+    endif
+endfunc
+
+func OShellRunner.ReadCaptured(rdata : refout str, acaptured : ref str, apos : ref int,
+                              aeof : ref bool, amaxbytes : int, atimeout_ms : int32) -> int:
+    rdata = ''
+    if amaxbytes <= 0:
+        raise Exception('Shell read size must be positive')
+    endif
+    if not interactive:
+        return 0
+    endif
+    var deadline : int64 = -1
+    if atimeout_ms >= 0:
+        deadline = @time.NanoTime() + int64(atimeout_ms) * 1000000
+    endif
+    while true:
+        var sequence : uint32 = output_ready.Snapshot()
+        live_lock.Lock()
+        var count : int = acaptured.length - apos
+        var ended : bool = aeof
+        if count > 0:
+            if count > amaxbytes:
+                count = amaxbytes
+            endif
+            rdata = acaptured[apos:apos + count]
+            apos += count
+        endif
+        live_lock.Unlock()
+        if count > 0 or ended:
+            return count
+        endif
+        if not output_ready.WaitUntilNanos(sequence, deadline):
+            return -1
+        endif
+    endwhile
+    return -1
+endfunc
+
+func OShellRunner.ReadStdout(rdata : refout str, amaxbytes : int, atimeout_ms : int32) -> int:
+    return ReadCaptured(rdata, out, stdout_pos, stdout_eof, amaxbytes, atimeout_ms)
+endfunc
+
+func OShellRunner.ReadStderr(rdata : refout str, amaxbytes : int, atimeout_ms : int32) -> int:
+    return ReadCaptured(rdata, err, stderr_pos, stderr_eof, amaxbytes, atimeout_ms)
+endfunc
+
 func OShellRunner.MonitorThread(aarg : pointer) -> pointer:
+  #ifndef WINDOWS
+    if interactive and not BlockPipeSignal():
+        PumpStdin(true)
+        TerminateChild()
+    endif
+  #endif
     MonitorProcess()
     finished = true
     return nil
 endfunc
 
 func OShellRunner.Finished() -> bool:
-    IsRunning()
-    return finished
+    return not IsRunning() and finished
 endfunc
 
 func OShellRunner.WaitFinishMs(ams : int) -> bool:
@@ -220,7 +406,7 @@ func OShellRunner.WaitFinishMs(ams : int) -> bool:
 endfunc
 
 func OShellRunner.Kill():
-    if not finished:
+    if not Finished():
         TerminateChild()
         WaitFinishMs(2000)
     endif

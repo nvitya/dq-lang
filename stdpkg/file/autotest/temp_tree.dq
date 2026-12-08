@@ -25,6 +25,14 @@ func *Main():
             FileWriteText(work + '/nested/deeper/item.txt', 'item')
             FileWriteText(target + '/keep.txt', 'keep')
 
+            var rejected : bool = false
+            try:
+                DirRemoveTree(target + "\x00ignored")
+            except EFileError:
+                rejected = true
+            endtry
+            Check(rejected and DirExists(target), 'reject embedded NUL before removing anything')
+
           #ifdef LINUX
             SymlinkCreate('nested/deeper/item.txt', work + '/file-link')
             Check(FileReadText(work + '/file-link') == 'item', 'relative file symlink')

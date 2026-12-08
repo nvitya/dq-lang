@@ -4,7 +4,12 @@ struct SPollFd:
     revents : int16
 endstruct
 
-func libc_pipe(pipefd : ^int32) -> int32                         [[external('pipe')]] ..
+func libc_pipe2(pipefd : ^int32, flags : int32) -> int32         [[external('pipe2')]] ..
+func libc_fcntl(fd : int32, command : int32, ...) -> int32       [[external('fcntl')]] ..
+func libc_eventfd(value : uint32, flags : int32) -> int32        [[external('eventfd')]] ..
+func libc_sigemptyset(mask : pointer) -> int32                   [[external('sigemptyset')]] ..
+func libc_sigaddset(mask : pointer, signal : int32) -> int32     [[external('sigaddset')]] ..
+func libc_pthread_sigmask(how : int32, mask : pointer, old : pointer) -> int32 [[external('pthread_sigmask')]] ..
 func libc_fork() -> int32                                        [[external('fork')]] ..
 func libc_setpgid(pid : int32, pgid : int32) -> int32            [[external('setpgid')]] ..
 func libc_kill(pid : int32, signal : int32) -> int32              [[external('kill')]] ..
@@ -33,36 +38,18 @@ const POLLHUP : int16 = 0x0010
 const EINTR  : int32 = 4
 const EAGAIN : int32 = 11
 const SIGKILL : int32 = 9
+const SIGPIPE : int32 = 13
+const SIG_BLOCK : int32 = 0
+
+const F_SETFL : int32 = 4
+const F_DUPFD_CLOEXEC : int32 = 1030
+const O_NONBLOCK : int32 = 0x800
+const O_CLOEXEC : int32 = 0x80000
+const WNOHANG : int32 = 1
 
 func OShellRunner.StartProcess(args : []rostr) -> int:
     use *
     result = 0
-
-    var stdin_pipe  : [2]int32
-    var stdout_pipe : [2]int32
-    var stderr_pipe : [2]int32
-
-    if args.length == 0:
-        raise EShellStart('Empty argument list')
-    endif
-
-    if libc_pipe(%stdout_pipe[0]) <> 0:
-        raise EShellStart('Error creating stdout pipe')
-    endif
-    if libc_pipe(%stderr_pipe[0]) <> 0:
-        libc_close(stdout_pipe[0])
-        libc_close(stdout_pipe[1])
-        raise EShellStart('Error creating stderr pipe')
-    endif
-    if provide_stdin:
-        if libc_pipe(%stdin_pipe[0]) <> 0:
-            libc_close(stdout_pipe[0])
-            libc_close(stdout_pipe[1])
-            libc_close(stderr_pipe[0])
-            libc_close(stderr_pipe[1])
-            raise EShellStart('Error creating stdin pipe')
-        endif
-    endif
 
     var argv : [*]^char
     argv.SetLength(args.length + 1)
@@ -71,42 +58,67 @@ func OShellRunner.StartProcess(args : []rostr) -> int:
     endfor
     argv[args.length] = nil
 
-    // The child inherits all standard streams. Flush buffered caller output first
-    // so that its output cannot overtake text printed before this call.
-    libc_fflush(nil)
-    pid = libc_fork()
-    if pid < 0:
-        libc_close(stdout_pipe[0])
-        libc_close(stdout_pipe[1])
-        libc_close(stderr_pipe[0])
-        libc_close(stderr_pipe[1])
-        if provide_stdin:
-            libc_close(stdin_pipe[0])
-            libc_close(stdin_pipe[1])
+    var pipes : [3][2]int32 = [ [-1, -1], [-1, -1], [-1, -1] ]
+    var first : int = iif(provide_stdin, STDIN_FILENO, STDOUT_FILENO)
+    try:
+        for stream : int = first to STDERR_FILENO:
+            // A second child must never inherit the first child's pipe endpoints.
+            if libc_pipe2(%pipes[stream][0], O_CLOEXEC) <> 0:
+                raise EShellStart('Error creating process pipe')
+            endif
+            for endpoint : int = 0 count 2:
+                var fd : int32 = pipes[stream][endpoint]
+                if fd <= STDERR_FILENO:
+                    // Keep the sources distinct from the child descriptors used by dup2().
+                    var copyfd : int32 = libc_fcntl(fd, F_DUPFD_CLOEXEC, STDERR_FILENO + 1)
+                    if copyfd < 0:
+                        raise EShellStart('Error moving process pipe descriptor')
+                    endif
+                    pipes[stream][endpoint] = copyfd
+                    libc_close(fd)
+                endif
+            endfor
+        endfor
+        if interactive:
+            if libc_fcntl(pipes[STDIN_FILENO][1], F_SETFL, O_NONBLOCK) <> 0:
+                raise EShellStart('Error making stdin nonblocking')
+            endif
+            input_wake_fd = libc_eventfd(0, O_CLOEXEC | O_NONBLOCK)
+            if input_wake_fd < 0:
+                raise EShellStart('Error creating interactive input event')
+            endif
         endif
-        raise EShellStart('Shell: could not create the child process')
-    endif
+        // Flush buffered caller output before allowing the child to print.
+        libc_fflush(nil)
+        pid = libc_fork()
+        if pid < 0:
+            raise EShellStart('Shell: could not create the child process')
+        endif
+    except Exception:
+        for stream : int = first to STDERR_FILENO:
+            for endpoint : int = 0 count 2:
+                if pipes[stream][endpoint] >= 0:
+                    libc_close(pipes[stream][endpoint])
+                endif
+            endfor
+        endfor
+        if input_wake_fd >= 0:
+            libc_close(input_wake_fd)
+            input_wake_fd = -1
+        endif
+        raise
+    endtry
 
     if pid == 0:
         libc_setpgid(0, 0)
-        libc_close(stdout_pipe[0])
-        libc_close(stderr_pipe[0])
-        if libc_dup2(stdout_pipe[1], STDOUT_FILENO) < 0:
-            libc__exit(127)
-        endif
-        if libc_dup2(stderr_pipe[1], STDERR_FILENO) < 0:
-            libc__exit(127)
-        endif
-        libc_close(stdout_pipe[1])
-        libc_close(stderr_pipe[1])
-
-        if provide_stdin:
-            libc_close(stdin_pipe[1])
-            if libc_dup2(stdin_pipe[0], STDIN_FILENO) < 0:
+        for stream : int = first to STDERR_FILENO:
+            var child_end : int = iif(stream == STDIN_FILENO, 0, 1)
+            if libc_dup2(pipes[stream][child_end], stream) < 0:
                 libc__exit(127)
             endif
-            libc_close(stdin_pipe[0])
-        endif
+            libc_close(pipes[stream][0])
+            libc_close(pipes[stream][1])
+        endfor
 
         libc_execvp(argv[0], %argv[0])
         libc_perror(argv[0])
@@ -116,143 +128,163 @@ func OShellRunner.StartProcess(args : []rostr) -> int:
     // The child also sets its process group.  Doing it here closes the small
     // race where Kill() might run before the child gets scheduled.
     libc_setpgid(pid, pid)
-    libc_close(stdout_pipe[1])
-    libc_close(stderr_pipe[1])
-    out_fd = stdout_pipe[0]
-    err_fd = stderr_pipe[0]
+    libc_close(pipes[STDOUT_FILENO][1])
+    libc_close(pipes[STDERR_FILENO][1])
+    out_fd = pipes[STDOUT_FILENO][0]
+    err_fd = pipes[STDERR_FILENO][0]
     if provide_stdin:
-        libc_close(stdin_pipe[0])
-        in_fd = stdin_pipe[1]
+        libc_close(pipes[STDIN_FILENO][0])
+        in_fd = pipes[STDIN_FILENO][1]
     endif
     return 0
 endfunc
 
+func OShellRunner.NotifyInput():
+    use *
+    var value : uint64 = 1
+    while libc_write(input_wake_fd, %value, SizeOf(value)) < 0 and Errno() == EINTR:
+    endwhile
+endfunc
+
+func OShellRunner.BlockPipeSignal() -> bool:
+    use *
+    // A write can race a child closing stdin. Keep SIGPIPE on this monitor
+    // thread so the caller's signal disposition and the child's remain intact.
+    var mask : [16]uint64
+    return libc_sigemptyset(%mask[0]) == 0 and libc_sigaddset(%mask[0], SIGPIPE) == 0
+           and libc_pthread_sigmask(SIG_BLOCK, %mask[0], nil) == 0
+endfunc
+
+func OShellRunner.WritePipe(adata : ^char, acount : int) -> int:
+    use *
+    var written : int64 = libc_write(in_fd, adata, acount)
+    if written < 0:
+        var error : int32 = Errno()
+        if error == EAGAIN or error == EINTR:
+            return 0
+        endif
+    endif
+    return written
+endfunc
+
+func OShellRunner.CloseInputPipe():
+    if in_fd >= 0:
+        @.libc_close(in_fd)
+        in_fd = -1
+    endif
+endfunc
+
+func OShellRunner.ReapChild(aoptions : int32) -> bool:
+    use *
+    var status : int32 = 0
+    var child : int32 = libc_waitpid(pid, %status, aoptions)
+    while child < 0 and Errno() == EINTR:
+        child = libc_waitpid(pid, %status, aoptions)
+    endwhile
+    if child > 0 and (status & 0x7F) == 0:
+        exitcode = (status >> 8) & 0xFF
+    endif
+    return child <> 0
+endfunc
+
 func OShellRunner.MonitorProcess():
     use *
-    var fds : [3]SPollFd
-    fds[0].fd = out_fd
-    fds[0].events = POLLIN
-    fds[0].revents = 0
-    fds[1].fd = err_fd
-    fds[1].events = POLLIN
-    fds[1].revents = 0
-    fds[2].fd = -1
-    fds[2].events = 0
-    fds[2].revents = 0
+    var fds : [4]SPollFd = [
+        {fd: out_fd, events: POLLIN, revents: 0}, {fd: err_fd, events: POLLIN, revents: 0},
+        {fd: in_fd, events: POLLOUT, revents: 0}, {fd: input_wake_fd, events: POLLIN, revents: 0}]
+    var reaped : bool = false
 
-    var nfds : int = 2
-    if provide_stdin and in_fd >= 0:
-        fds[2].fd = in_fd
-        fds[2].events = POLLOUT
-        nfds = 3
-    endif
-
-    while fds[0].fd >= 0  or fds[1].fd >= 0  or fds[2].fd >= 0:
-
-        var poll_result : int32 = libc_poll(%fds[0], uint(nfds), -1)
-        if poll_result < 0:
+    while fds[0].fd >= 0 or fds[1].fd >= 0 or in_fd >= 0:
+        var timeout : int32 = -1
+        if interactive and in_fd >= 0:
+            var lock <- OSpinLockHolder(live_lock)
+            // While idle, the wake fd lets a new write or close interrupt poll.
+            fds[2].events = iif(in_buffer_pos < in_buffer.length, POLLOUT, 0)
+        endif
+        if interactive and fds[0].fd < 0 and fds[1].fd < 0:
+            // A descendant may still hold stdin after the direct child exits.
+            reaped = ReapChild(WNOHANG)
+            if reaped:
+                break
+            endif
+            timeout = 10
+        endif
+        if libc_poll(%fds[0], fds.length, timeout) < 0:
             if Errno() == EINTR:
                 continue
             endif
             break
         endif
 
-        for i : int = 0 count 2:
-            if fds[i].fd >= 0  and fds[i].revents & (POLLIN | POLLERR | POLLHUP) <> 0:
-                var chunk : str = ''
-                chunk.SetLength(4096, char(0))
-                var readlen : int64 = libc_read(fds[i].fd, %chunk[0], 4096)
-                if readlen > 0:
-                    chunk.SetLength(int(readlen), char(0))
-                    if i == 0:
-                        out.Append(chunk)
-                    else:
-                        err.Append(chunk)
-                    endif
-                    output.Append(chunk)
-                elif readlen == 0:
-                    libc_close(fds[i].fd)
-                    fds[i].fd = -1
-                else:
-                    var read_errno : int32 = Errno()
-                    if read_errno <> EINTR  and read_errno <> EAGAIN:
-                        libc_close(fds[i].fd)
-                        fds[i].fd = -1
-                    endif
+        for stream : int = 0 count 2:
+            if fds[stream].fd < 0 or (fds[stream].revents & (POLLIN | POLLERR | POLLHUP)) == 0:
+                continue
+            endif
+            var chunk : str = ''
+            chunk.SetLength(4096, char(0))
+            var readlen : int64 = libc_read(fds[stream].fd, chunk.pchar, chunk.length)
+            if readlen > 0:
+                AppendCapture(chunk[:readlen], stream == 0)
+            else:
+                var error : int32 = Errno()
+                if readlen == 0 or (error <> EINTR and error <> EAGAIN):
+                    libc_close(fds[stream].fd)
+                    fds[stream].fd = -1
+                    EndCapture(stream == 0)
                 endif
             endif
         endfor
 
-        if fds[2].fd >= 0:
-            if (fds[2].revents & POLLOUT) <> 0:
+        var woke : bool = (fds[3].revents & POLLIN) <> 0
+        if woke:
+            var value : uint64 = 0
+            libc_read(input_wake_fd, %value, SizeOf(value))
+        endif
+        if in_fd >= 0:
+            var broken : bool = (fds[2].revents & (POLLERR | POLLHUP)) <> 0
+            if interactive:
+                if broken or woke or (fds[2].revents & POLLOUT) <> 0:
+                    PumpStdin(broken)
+                endif
+            elif broken:
+                CloseInputPipe()
+            elif (fds[2].revents & POLLOUT) <> 0:
                 var remaining : int = in_buffer.length - in_buffer_pos
                 if remaining > 0:
-                    // poll(POLLOUT) only promises that a small write can
-                    // proceed.  Keep writes within PIPE_BUF so a large input
-                    // cannot block output draining in this foreground loop.
-                    var writecount : int = remaining
-                    if writecount > 4096:
-                        writecount = 4096
-                    endif
-                    var writelen : int64 = libc_write(fds[2].fd,
-                                                      in_buffer.pchar + in_buffer_pos,
-                                                      uint(writecount))
-                    if writelen > 0:
-                        in_buffer_pos += int(writelen)
-                    elif writelen < 0:
-                        var write_errno : int32 = Errno()
-                        if write_errno <> EINTR  and write_errno <> EAGAIN:
-                            libc_close(fds[2].fd)
-                            fds[2].fd = -1
-                        endif
+                    // Keep writes within PIPE_BUF so output draining cannot block.
+                    var written : int = WritePipe(in_buffer.pchar + in_buffer_pos,
+                                                  iif(remaining > 4096, 4096, remaining))
+                    if written < 0:
+                        CloseInputPipe()
+                    else:
+                        in_buffer_pos += written
                     endif
                 endif
-
-                if fds[2].fd >= 0:
-                    if in_buffer_pos >= in_buffer.length:
-                        libc_close(fds[2].fd)
-                        fds[2].fd = -1
-                    endif
-                endif
-            else:
-                if (fds[2].revents & (POLLERR | POLLHUP)) <> 0:
-                    libc_close(fds[2].fd)
-                    fds[2].fd = -1
+                if in_buffer_pos >= in_buffer.length:
+                    CloseInputPipe()
                 endif
             endif
+            fds[2].fd = in_fd
         endif
     endwhile
 
-    if fds[0].fd >= 0:
-        libc_close(fds[0].fd)
-    endif
-    if fds[1].fd >= 0:
-        libc_close(fds[1].fd)
-    endif
-    if fds[2].fd >= 0:
-        libc_close(fds[2].fd)
+    for stream : int = 0 count 2:
+        if fds[stream].fd >= 0:
+            libc_close(fds[stream].fd)
+            EndCapture(stream == 0)
+        endif
+    endfor
+    if interactive:
+        PumpStdin(true)
+        libc_close(input_wake_fd)
+        input_wake_fd = -1
+    else:
+        CloseInputPipe()
     endif
     out_fd = -1
     err_fd = -1
-    in_fd = -1
-
-    var status : int32 = 0
-    var wait_result : int32 = -1
-    while wait_result < 0:
-        wait_result = libc_waitpid(pid, %status, 0)
-        if wait_result < 0:
-            if Errno() <> EINTR:
-                break
-            endif
-        endif
-    endwhile
-
-    if wait_result >= 0:
-        if status & 0x7F == 0:
-            exitcode = int((status >> 8) & 0xFF)
-        else:
-            exitcode = -1
-        endif
+    if not reaped:
+        ReapChild(0)
     endif
 endfunc
 

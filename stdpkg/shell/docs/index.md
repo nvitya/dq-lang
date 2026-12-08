@@ -123,9 +123,8 @@ The fields remain available when a foreground call raises `EShellResult`.
 
 `output` does not guarantee the original write order across stdout and stderr.
 The streams use separate pipes, and reads can combine multiple writes or split
-them into chunks. The package does not provide a streaming callback or an
-output-size limit; it keeps the complete captures in memory. Since the child
-writes to pipes, its buffering can differ from an interactive terminal.
+them into chunks. The runner keeps the complete captures in memory. Since the
+child writes to pipes, its buffering can differ from an interactive terminal.
 
 ## Supplying Standard Input
 
@@ -150,9 +149,56 @@ endfunc
 ```
 
 The same input mechanism is available through `StartBgWithInput` for background
-commands. The package offers one input string per run, rather than an interactive
-stdin-writing API. Supply input to commands that consume it; the API does not
-report how many input bytes the child actually accepted.
+commands. For calls that supply one input string, the runner does not report
+how many bytes the child accepted.
+
+## Interactive commands
+
+`StartInteractive(args)` starts a background process with a stdin pipe that
+stays open for successive writes. `StartInteractive(command)` runs a command
+string through the platform's shell. Both overloads use the same return values
+and launch errors as `StartBg`.
+
+| Method | Behavior |
+| --- | --- |
+| `WriteStdin(data) -> bool` | Queue bytes for delivery in order. Returns `false` after `CloseStdin()` or once the runner detects that the pipe has broken. |
+| `CloseStdin()` | Send EOF after queued bytes are written. Safe to call again. |
+| `ReadStdout(data, maxbytes = 4096, timeout_ms = -1) -> int` | Read up to `maxbytes` new bytes from stdout into `data`. |
+| `ReadStderr(data, maxbytes = 4096, timeout_ms = -1) -> int` | Read up to `maxbytes` new bytes from stderr into `data`. |
+
+Each read returns a positive byte count, `0` at EOF, or `-1` on timeout. A zero
+timeout checks currently available data, and a negative timeout waits indefinitely.
+The size limit must be positive. Reads can return fewer bytes than requested,
+so assemble messages using the child program's framing. A stream can reach EOF
+before the process exits, and its remaining captured bytes are readable after exit.
+
+Writes queue data in memory and return without waiting for the child to read it.
+A successful write reports queue acceptance. If the pipe breaks or you kill the
+process, undelivered bytes can be discarded. The runner drains stdout and stderr
+independently, and live reads preserve the full `out`, `err`, and `output` captures.
+The child may need to flush its output after each reply.
+
+```dq
+var runner <- OShellRunner()
+if runner.StartInteractive(['worker']) == 0:
+    try:
+        runner.WriteStdin('status\n')
+        var chunk : str
+        if runner.ReadStdout(chunk, 4096, 1000) > 0:
+            Print(chunk)
+        endif
+        runner.CloseStdin()
+        if not runner.WaitFinishMs(1000):
+            runner.Kill()
+        endif
+    finally:
+        if not runner.Finished():
+            runner.Kill()
+        endif
+        runner.Join()
+    endtry
+endif
+```
 
 ## Background Commands
 
@@ -215,9 +261,10 @@ beyond the requested duration. A timeout leaves the command running.
 
 Use one runner for one command at a time. Wait for and join a background run
 before reading its output, reusing the runner for a foreground call, or destroying
-the runner. Treat the public result fields as read-only, and do not inspect or
-change the strings while the monitor thread is writing them. Manage the runner
-from one controlling thread.
+the runner. Use `ReadStdout` and `ReadStderr` to inspect data during an interactive
+run. Treat the public result fields as read-only, and wait for completion before
+accessing the capture strings directly. Manage the runner from one controlling
+thread.
 
 `OShellRunner` has no destructor that automatically kills or joins a running
 command. `Join()` is the simplest way to wait indefinitely; for a bounded wait,

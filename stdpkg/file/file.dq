@@ -475,7 +475,7 @@ func DirRemove(adir : rostr):
 endfunc
 
 func DirCreateTemp(aprefix : rostr) -> str:
-    if aprefix.Contains('/') or aprefix.Contains('\\') or aprefix.Contains("\0"):
+    if aprefix.Contains('/') or aprefix.Contains('\\') or aprefix.Contains("\x00"):
         raise EFileError('DirCreateTemp: invalid filename prefix: {}', [aprefix])
     endif
 
@@ -518,7 +518,7 @@ func DirCreateTemp(aprefix : rostr) -> str:
 endfunc
 
 func SymlinkCreate(atarget : rostr, alink : rostr, atarget_is_dir : bool):
-    if atarget == '' or alink == '' or atarget.Contains("\0") or alink.Contains("\0"):
+    if atarget == '' or alink == '' or atarget.Contains("\x00") or alink.Contains("\x00"):
         raise EFileError('SymlinkCreate: invalid target or link path')
     endif
   #ifdef WINDOWS
@@ -1306,7 +1306,7 @@ func DirRemoveTree(adir : rostr):
     endif
   #endif
     var name : strslice = path[start:]
-    if name == '' or name == "." or name == '..' or path.Contains("\0"):
+    if name == '' or name == "." or name == '..' or path.Contains("\x00"):
         raise EFileError('DirRemoveTree: invalid directory path: {}', [adir])
     endif
 

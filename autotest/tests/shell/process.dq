@@ -7,6 +7,8 @@ use libc/stdio
 
 func c_fread(buffer : pointer, size : uint, count : uint, stream : pointer) -> uint [[external('fread')]] ..
 func c_fwrite(buffer : pointer, size : uint, count : uint, stream : pointer) -> uint [[external('fwrite')]] ..
+func c_fflush(stream : pointer) -> int32 [[external('fflush')]] ..
+func c_fclose(stream : pointer) -> int32 [[external('fclose')]] ..
 
 #ifdef WINDOWS
     #linklib('shell32')
@@ -68,7 +70,7 @@ func Child(mode : rostr):
         Print(GetEnv('DQ_SHELL_PORTABLE_TEST_12C8', 'missing'))
     elif mode == 'sleep':
         SleepMillis(5000)
-    elif mode == 'duplex' or mode == 'echo':
+    elif mode == 'duplex' or mode == 'echo' or mode == 'live' or mode == 'close-output':
 #ifdef WINDOWS
         c_setmode(0, 0x8000)
         c_setmode(1, 0x8000)
@@ -79,6 +81,12 @@ func Child(mode : rostr):
         var input_stream : pointer = c_stdin
         var error_stream : pointer = c_stderr
 #endif
+        var buffer : [4096]byte
+        if mode == 'close-output':
+            c_fclose(StdOut())
+            c_fclose(error_stream)
+            Exit(iif(c_fread(%buffer[0], 1, 1, input_stream) == 1, 31, 32))
+        endif
         if mode == 'duplex':
             var banner : str = ''
             banner.SetLength(200000, 'o')
@@ -86,16 +94,102 @@ func Child(mode : rostr):
             banner = ''
             banner.SetLength(200000, 'e')
             c_fwrite(banner.pchar, 1, banner.length, error_stream)
+        elif mode == 'live':
+            var ready : str = 'ready'
+            c_fwrite(ready.pchar, 1, ready.length, error_stream)
+            c_fflush(error_stream)
         endif
-        var buffer : [4096]byte
+        var block_size : int = iif(mode == 'live', 4, buffer.length)
         while true:
-            var count : uint = c_fread(%buffer[0], 1, buffer.length, input_stream)
+            var count : uint = c_fread(%buffer[0], 1, block_size, input_stream)
             if count == 0:
                 break
             endif
             Check(c_fwrite(%buffer[0], 1, count, StdOut()) == count, 'child write')
+            if mode == 'live':
+                c_fflush(StdOut())
+            endif
         endwhile
     endif
+endfunc
+
+func ReadLive(runner : OShellRunner, size : int, from_stderr : bool = false,
+              limit : int = 4096) -> str:
+    result = ''
+    var chunk : str
+    while result.length < size:
+        var remaining : int = size - result.length
+        var request : int = iif(remaining < limit, remaining, limit)
+        var count : int
+        if from_stderr:
+            count = runner.ReadStderr(chunk, request, 5000)
+        else:
+            count = runner.ReadStdout(chunk, request, 5000)
+        endif
+        Check(count > 0 and count <= request and chunk.length == count,
+              Format('live read at byte {} of {} returned {} ({} bytes), stderr={}',
+                     [result.length, size, count, chunk.length, from_stderr]))
+        result.Append(chunk)
+    endwhile
+endfunc
+
+func TestInteractive(runner : OShellRunner, executable : str, input : strslice,
+                     banner : strslice, errors : strslice):
+    Check(runner.StartInteractive([executable, 'live']) == 0, 'interactive start')
+    Check(ReadLive(runner, 5, true) == 'ready', 'read initial stderr')
+    var chunk : str = 'old'
+    Check(runner.ReadStdout(chunk, 4, 25) == -1 and chunk == '', 'live timeout')
+    var first : str = "a\x00"
+    Check(runner.WriteStdin(first) and runner.WriteStdin("é"), 'queue binary data in order')
+    var reply : str = ReadLive(runner, 4, false, 2)
+    var expected : str = first + "é"
+    Check(reply == expected,
+          Format('binary reply before stdin EOF ({:02x} {:02x} {:02x} {:02x})',
+                 [reply[0], reply[1], reply[2], reply[3]]))
+    Check(runner.WriteStdin('next'), 'queue second message')
+    Check(ReadLive(runner, 4) == 'next', 'second reply from same process')
+    runner.CloseStdin()
+    runner.CloseStdin()
+    Check(not runner.WriteStdin('closed'), 'reject write after close')
+    Check(runner.ReadStdout(chunk, 4096, 5000) == 0 and chunk == '', 'stdout EOF')
+    Check(runner.ReadStderr(chunk, 4096, 5000) == 0, 'stderr EOF')
+    Check(runner.WaitFinishMs(5000), 'interactive process exit')
+    runner.Join()
+    Check(runner.exitcode == 0 and runner.out == expected + 'next' and runner.err == 'ready', 'live capture retained')
+
+    Check(runner.StartInteractive([executable, 'duplex']) == 0, 'interactive duplex start')
+    Check(runner.WriteStdin(input), 'queue more than the pipe capacity')
+    runner.CloseStdin()
+    Check(ReadLive(runner, banner.length + input.length) == banner + input, 'large live stdout')
+    Check(ReadLive(runner, errors.length, true) == errors, 'drain stderr while reading stdout')
+    Check(runner.WaitFinishMs(5000), 'flush pending stdin before EOF')
+    runner.Join()
+    Check(runner.exitcode == 0 and runner.output.length == runner.out.length + runner.err.length,
+          'retain merged capture')
+
+    Check(runner.StartInteractive([executable, 'close-output']) == 0, 'interactive early EOF start')
+    Check(runner.ReadStdout(chunk, 4096, 5000) == 0, 'early stdout EOF')
+    Check(runner.ReadStderr(chunk, 4096, 5000) == 0, 'early stderr EOF')
+    Check(not runner.Finished() and runner.WriteStdin('x'), 'stdin still works after output EOF')
+    Check(runner.WaitFinishMs(5000) and runner.exitcode == 31, 'reap child that exits with stdin open')
+    Check(not runner.WriteStdin('closed'), 'reject write after child exits')
+
+    var peer <- OShellRunner()
+    Check(runner.StartInteractive([executable, 'echo']) == 0, 'interactive echo start')
+    Check(peer.StartInteractive([executable, 'sleep']) == 0, 'second interactive runner starts')
+    Check(runner.WriteStdin('independent'), 'send input with two active runners')
+    runner.CloseStdin()
+    Check(runner.WaitFinishMs(2000) and runner.out == 'independent', 'independent stdin lifetime')
+    peer.Kill()
+    peer.Join()
+
+    var sleep_command : str = Format('"{}" sleep', [executable])
+    Check(runner.StartInteractive(sleep_command) == 0, 'interactive shell command start')
+    Check(runner.WriteStdin(input), 'queue input to blocked child')
+    runner.Kill()
+    Check(runner.WaitFinishMs(2000), 'kill child with queued input')
+    runner.Join()
+    Check(runner.exitcode == -1 and runner.ReadStdout(chunk, 4096, 0) == 0, 'kill closes streams')
 endfunc
 
 func *Main():
@@ -235,6 +329,9 @@ func *Main():
     Check(runner.exitcode == -1, 'killed exit code')
     runner.Run([executable, 'args', 'reused'])
     Check(runner.exitcode == 0, 'reuse after kill')
+    TestInteractive(runner, executable, input, banner, errors)
+    runner.RunWithInput([executable, 'echo'], 'batch again')
+    Check(runner.out == 'batch again', 'reuse batch API after live control')
 #ifdef WINDOWS
     var before : uint32 = 0
     var after : uint32 = 0

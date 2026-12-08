@@ -62,6 +62,7 @@ func win_ResumeThread(thread_handle : uint) -> uint32 [[external('ResumeThread')
 func win_WaitForSingleObject(handle : uint, milliseconds : uint32) -> uint32 [[external('WaitForSingleObject')]] ..
 func win_GetExitCodeProcess(process_handle : uint, code : ^uint32) -> int32 [[external('GetExitCodeProcess')]] ..
 func win_PeekNamedPipe(handle : uint, buffer : pointer, size : uint32, read_count : ^uint32, available : ^uint32, left : ^uint32) -> int32 [[external('PeekNamedPipe')]] ..
+func win_SetNamedPipeHandleState(handle : uint, mode : ^uint32, max_count : ^uint32, timeout : ^uint32) -> int32 [[external('SetNamedPipeHandleState')]] ..
 func win_ReadFile(handle : uint, buffer : pointer, size : uint32, read_count : ^uint32, overlapped : pointer) -> int32 [[external('ReadFile')]] ..
 func win_WriteFile(handle : uint, buffer : pointer, size : uint32, written : ^uint32, overlapped : pointer) -> int32 [[external('WriteFile')]] ..
 func win_GetEnvironmentVariableW(name : ^char16, value : ^char16, size : uint32) -> uint32 [[external('GetEnvironmentVariableW')]] ..
@@ -103,8 +104,9 @@ func SShellPipe.Open(parent_reads : bool):
     endif
 endfunc
 
-func SShellPipe.ReadAvailable(captured : ref str, merged : ref str) -> bool:
+func SShellPipe.ReadAvailable(rchunk : refout str) -> bool:
     use *
+    rchunk = ''
     if read_handle == 0:
         return false
     endif
@@ -116,16 +118,14 @@ func SShellPipe.ReadAvailable(captured : ref str, merged : ref str) -> bool:
     if available == 0:
         return false
     endif
-    var chunk : str = ''
-    chunk.SetLength(iif(available > 4096, 4096, available), char(0))
+    rchunk.SetLength(iif(available > 4096, 4096, available), char(0))
     var read_count : uint32 = 0
-    if win_ReadFile(read_handle, chunk.pchar, chunk.length, %read_count, nil) == 0 or read_count == 0:
+    if win_ReadFile(read_handle, rchunk.pchar, rchunk.length, %read_count, nil) == 0 or read_count == 0:
+        rchunk = ''
         CloseRead()
         return false
     endif
-    chunk.SetLength(read_count, char(0))
-    captured.Append(chunk)
-    merged.Append(chunk)
+    rchunk.Truncate(read_count)
     return true
 endfunc
 
@@ -204,6 +204,12 @@ func OShellRunner.StartProcess(args : []rostr) -> int:
         if provide_stdin:
             in_pipe.Open(false)
             child_stdin = in_pipe.read_handle
+            if interactive:
+                var mode : uint32 = 1 // PIPE_NOWAIT, on the parent endpoint only
+                if win_SetNamedPipeHandleState(in_pipe.write_handle, %mode, nil, nil) == 0:
+                    raise EShellStart('Could not make Windows stdin nonblocking (error {})', [win_GetLastError()])
+                endif
+            endif
         else:
             var current : uint = win_GetCurrentProcess()
             var source : uint = win_GetStdHandle(0xFFFFFFF6) // STD_INPUT_HANDLE
@@ -286,25 +292,50 @@ endfunc
 
 func OShellRunner.WriteInput(aarg : pointer) -> pointer:
     while in_buffer_pos < in_buffer.length:
-        var written : uint32 = 0
-        var count : int = in_buffer.length - in_buffer_pos
-        if count > 4096:
-            count = 4096
-        endif
-        if @.win_WriteFile(in_pipe.write_handle, in_buffer.pchar + in_buffer_pos, count, %written, nil) == 0 or written == 0:
+        var remaining : int = in_buffer.length - in_buffer_pos
+        var written : int = WritePipe(in_buffer.pchar + in_buffer_pos,
+                                      iif(remaining > 4096, 4096, remaining))
+        if written <= 0:
             break
         endif
         in_buffer_pos += written
     endwhile
-    in_pipe.CloseWrite()
+    CloseInputPipe()
     return nil
 endfunc
 
+func OShellRunner.WritePipe(adata : ^char, acount : int) -> int:
+    var written : uint32 = 0
+    if @.win_WriteFile(in_pipe.write_handle, adata, acount, %written, nil) == 0:
+        return -1
+    endif
+    return written
+endfunc
+
+func OShellRunner.CloseInputPipe():
+    in_pipe.CloseWrite()
+endfunc
+
+func OShellRunner.ReadPipe(apipe : ref SShellPipe, astdout : bool) -> bool:
+    if apipe.read_handle == 0:
+        return false
+    endif
+    var chunk : str
+    if apipe.ReadAvailable(chunk):
+        AppendCapture(chunk, astdout)
+        return true
+    endif
+    if apipe.read_handle == 0:
+        EndCapture(astdout)
+    endif
+    return false
+endfunc
+
 func OShellRunner.MonitorProcess():
-    // Anonymous pipe writes can block. Feed stdin independently while draining
-    // both output streams, even for foreground calls and large duplex transfers.
+    // The one-shot input pipe stays blocking. Feed it independently while
+    // draining both output streams, including during foreground calls.
     var writer <- OThread()
-    if provide_stdin:
+    if provide_stdin and not interactive:
         if in_buffer.length == 0:
             in_pipe.CloseWrite()
         elif not writer.StartMethod(self.WriteInput, nil):
@@ -312,15 +343,22 @@ func OShellRunner.MonitorProcess():
             in_pipe.CloseWrite()
         endif
     endif
-    while out_pipe.read_handle <> 0 or err_pipe.read_handle <> 0:
-        var progress : bool = out_pipe.ReadAvailable(out, output)
-        if err_pipe.ReadAvailable(err, output):
+    while out_pipe.read_handle <> 0 or err_pipe.read_handle <> 0
+          or (interactive and in_pipe.write_handle <> 0 and @.win_WaitForSingleObject(process_handle, 0) == 258):
+        var progress : bool = ReadPipe(out_pipe, true)
+        if ReadPipe(err_pipe, false):
+            progress = true
+        endif
+        if interactive and PumpStdin():
             progress = true
         endif
         if not progress:
             @.SleepMillis(1)
         endif
     endwhile
+    if interactive:
+        PumpStdin(true)
+    endif
     writer.Join()
     if @.win_WaitForSingleObject(process_handle, 0xFFFFFFFF) == 0:
         var code : uint32 = 0

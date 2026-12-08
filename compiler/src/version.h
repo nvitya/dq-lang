@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.15"
+#define DQ_COMPILER_VERSION  "0.99.16"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.99.16:
+  - Interactive mode for OShellRunner
 v0.99.15:
   - Added temporary directory creation and symlink creation functions to the `file` module
 v0.99.14:

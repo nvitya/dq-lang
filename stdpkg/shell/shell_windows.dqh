@@ -7,5 +7,5 @@ struct SShellPipe:
     func CloseRead() ..
     func CloseWrite() ..
     func Close() ..
-    func ReadAvailable(captured : ref str, merged : ref str) -> bool ..
+    func ReadAvailable(rchunk : refout str) -> bool ..
 endstruct

@@ -133,6 +133,9 @@ func FileRemove(afname : rostr) ..
 func DirExists(adir : rostr) -> bool ..
 func DirCreate(adir : rostr, aforce : bool = false) ..
 func DirRemove(adir : rostr) ..
+func DirCreateTemp(aprefix : rostr = 'dq-') -> str ..
+func DirRemoveTree(adir : rostr) ..
+func SymlinkCreate(atarget : rostr, alink : rostr, atarget_is_dir : bool = false) ..
 
 func PathSlashSeparators(apath : strslice) -> str ..
 func PathPlatformSeparators(apath : strslice) -> str ..
@@ -215,8 +218,13 @@ struct SHandleInfo:  // BY_HANDLE_FILE_INFORMATION
 endstruct
 
 const FILE_ATTRIBUTE_DIRECTORY : uint32 = 0x10
+const FILE_ATTRIBUTE_REPARSE_POINT : uint32 = 0x400
+const INVALID_HANDLE_VALUE : uint = -1
+const OPEN_EXISTING : uint32 = 3
+const FILE_FLAG_BACKUP_SEMANTICS : uint32 = 0x02000000
 
 func libc_readdir(dirp : pointer) -> ^SDirent [[external('readdir')]] ..
+func libc_rand_s(value : ^uint32) -> int32 [[external('rand_s')]] ..
 func win_FindFirstFileA(path : ^char, data : ^SFindData) -> uint [[external('FindFirstFileA')]] ..
 func win_FindClose(handle : uint) -> int32 [[external('FindClose')]] ..
 func win_CreateFileA(path : ^char, access : uint32, share : uint32, security : pointer,
@@ -228,6 +236,12 @@ func win_GetFileAttributesExA(filename : ^char, infolevel : int32, info : ^SFile
 func win_GetCurrentDirectoryA(size : uint32, buffer : ^char) -> uint32 [[external('GetCurrentDirectoryA')]] ..
 func win_SetCurrentDirectoryA(path : ^char) -> int32 [[external('SetCurrentDirectoryA')]] ..
 func win_GetFullPathNameA(path : ^char, size : uint32, buffer : ^char, filepart : ^^char) -> uint32 [[external('GetFullPathNameA')]] ..
+func win_GetLastError() -> uint32 [[external('GetLastError')]] ..
+func win_GetTempPathA(size : uint32, buffer : ^char) -> uint32 [[external('GetTempPathA')]] ..
+func win_CreateDirectoryA(path : ^char, security : pointer) -> int32 [[external('CreateDirectoryA')]] ..
+func win_RemoveDirectoryA(path : ^char) -> int32 [[external('RemoveDirectoryA')]] ..
+func win_DeleteFileA(path : ^char) -> int32 [[external('DeleteFileA')]] ..
+func win_CreateSymbolicLinkA(link : ^char, target : ^char, flags : uint32) -> uint8 [[external('CreateSymbolicLinkA')]] ..
 
 func SFileTime.UnixTime(azero_missing : bool) -> float64:
     const FILETIME_UNIX_EPOCH : int64 = 116444736000000000
@@ -287,7 +301,17 @@ func libc_statx(dirfd : int32, pathname : ^char, flags : int32, mask : uint32, i
 
 func libc_getcwd(buffer : ^char, size : uint) -> ^char [[external('getcwd')]] ..
 func libc_chdir(path : ^char) -> int [[external('chdir')]] ..
+func libc_getenv(name : ^char) -> ^char [[external('getenv')]] ..
+func libc_mkdtemp(pattern : ^char) -> ^char [[external('mkdtemp')]] ..
+func libc_symlink(target : ^char, link : ^char) -> int32 [[external('symlink')]] ..
+func libc_openat(dirfd : int32, path : ^char, flags : int32, ...) -> int32 [[external('openat')]] ..
+func libc_fdopendir(fd : int32) -> pointer [[external('fdopendir')]] ..
+func libc_close(fd : int32) -> int32 [[external('close')]] ..
+func libc_unlinkat(dirfd : int32, path : ^char, flags : int32) -> int32 [[external('unlinkat')]] ..
 
+const AT_FDCWD         : int32 = -100
+const AT_SYMLINK_NOFOLLOW : int32 = 0x100
+const AT_REMOVEDIR     : int32 = 0x200
 const STATX_TYPE        : uint32 = 0x001
 const STATX_ATIME       : uint32 = 0x020
 const STATX_MTIME       : uint32 = 0x040
@@ -296,6 +320,7 @@ const STATX_BASIC_STATS : uint32 = 0x7FF
 const STATX_BTIME       : uint32 = 0x800
 const S_IFMT           : uint16 = 0xF000
 const S_IFDIR          : uint16 = 0x4000
+const S_IFLNK          : uint16 = 0xA000
 
 func SFileTimespec.UnixTime() -> float64:
     return float64(tv_sec) + float64(tv_nsec) / 1000000000
@@ -329,8 +354,7 @@ func SFileInfo.Load(afname : rostr) -> bool:
   #ifdef WINDOWS
     return @..win_GetFileAttributesExA(afname, 0, %self) <> 0
   #else
-    const AT_FDCWD : int32 = -100
-    return @..libc_statx(AT_FDCWD, afname, 0, @..STATX_BASIC_STATS, %self) == 0
+    return @..libc_statx(@..AT_FDCWD, afname, 0, @..STATX_BASIC_STATS, %self) == 0
   #endif
 endfunc
 
@@ -448,6 +472,76 @@ func DirRemove(adir : rostr):
             raise EFileError('Directory remove error: {}', [adir])
         endif
     endif
+endfunc
+
+func DirCreateTemp(aprefix : rostr) -> str:
+    if aprefix.Contains('/') or aprefix.Contains('\\') or aprefix.Contains("\0"):
+        raise EFileError('DirCreateTemp: invalid filename prefix: {}', [aprefix])
+    endif
+
+  #ifdef WINDOWS
+    // GetTempPathA includes the trailing separator.
+    result = ''
+    var buffer : [261]char
+    var length : uint32 = win_GetTempPathA(buffer.length, %buffer[0])
+    if length == 0 or length >= buffer.length:
+        raise EFileError('DirCreateTemp: cannot get the temporary directory path')
+    endif
+    var base : str = PathSlashSeparators(StrSlice(%buffer[0], length)) + aprefix
+    for attempt : int = 0 count 32:
+        var suffix : uint32 = 0
+        if libc_rand_s(%suffix) <> 0:
+            raise EFileError('DirCreateTemp: cannot generate a temporary directory name')
+        endif
+        result = Format('{}{:08x}', [base, suffix])
+        if win_CreateDirectoryA(result.pchar, nil) <> 0:
+            return
+        endif
+        var error : uint32 = win_GetLastError()
+        if error <> 183:  // ERROR_ALREADY_EXISTS
+            raise EFileError('DirCreateTemp: cannot create {} (Windows error {})', [result, error])
+        endif
+    endfor
+    raise EFileError('DirCreateTemp: cannot find an unused name for {}', [base])
+  #else
+    var base : str = libc_getenv('TMPDIR')
+    if base == '':
+        base = '/tmp'
+    elif base[0] <> '/':
+        base = GetCurrentPath() + '/' + base
+    endif
+    result = base.RTrim('/') + '/' + aprefix + 'XXXXXX'
+    if libc_mkdtemp(result.pchar) == nil:
+        raise EFileError('DirCreateTemp: cannot create {} (errno {})', [result, Errno()])
+    endif
+  #endif
+endfunc
+
+func SymlinkCreate(atarget : rostr, alink : rostr, atarget_is_dir : bool):
+    if atarget == '' or alink == '' or atarget.Contains("\0") or alink.Contains("\0"):
+        raise EFileError('SymlinkCreate: invalid target or link path')
+    endif
+  #ifdef WINDOWS
+    const ALLOW_UNPRIVILEGED_CREATE : uint32 = 2
+    var target : str = PathPlatformSeparators(atarget)
+    var link : str = PathPlatformSeparators(alink)
+    var flags : uint32 = 0
+    if atarget_is_dir:
+        flags = 1  // SYMBOLIC_LINK_FLAG_DIRECTORY
+    endif
+    if win_CreateSymbolicLinkA(link.pchar, target.pchar, flags | ALLOW_UNPRIVILEGED_CREATE) <> 0:
+        return
+    endif
+    // Older Windows versions reject the Developer Mode flag.
+    if win_GetLastError() == 87 and win_CreateSymbolicLinkA(link.pchar, target.pchar, flags) <> 0:
+        return
+    endif
+    raise EFileError('SymlinkCreate: cannot create {} (Windows error {})', [alink, win_GetLastError()])
+  #else
+    if libc_symlink(atarget, alink) <> 0:
+        raise EFileError('SymlinkCreate: cannot create {} (errno {})', [alink, Errno()])
+    endif
+  #endif
 endfunc
 
 //--------------------------------------------------------------------------
@@ -1030,26 +1124,22 @@ func ODirReader.UpdateFlags():
     var info :? = ^SFileInfo(p_fileinfo)
 
   #ifdef WINDOWS
-    const INVALID_HANDLE_VALUE : uint = -1
-    const FILE_ATTRIBUTE_REPARSE_POINT : uint32 = 0x400
     const IO_REPARSE_TAG_SYMLINK : uint32 = 0xA000000C
     const FILE_SHARE_ALL : uint32 = 7  // Read, write and delete sharing
-    const OPEN_EXISTING : uint32 = 3
-    const FILE_FLAG_BACKUP_SEMANTICS : uint32 = 0x02000000  // Allow directory handles
 
     var path : str = m_path + GetName()
     var found : SFindData = {}
     var search : uint = @..win_FindFirstFileA(path.pchar, %found)
-    if search == INVALID_HANDLE_VALUE:
+    if search == @..INVALID_HANDLE_VALUE:
         return
     endif
     @..win_FindClose(search)
     var attributes : uint32 = found.info.attributes.file_attributes
-    m_islink = (attributes & FILE_ATTRIBUTE_REPARSE_POINT) <> 0 and found.reparse_tag == IO_REPARSE_TAG_SYMLINK
+    m_islink = (attributes & @..FILE_ATTRIBUTE_REPARSE_POINT) <> 0 and found.reparse_tag == IO_REPARSE_TAG_SYMLINK
     if m_islink:
         // Open the target so dangling links keep both type flags clear.
-        var target : uint = @..win_CreateFileA(path.pchar, 0, FILE_SHARE_ALL, nil, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0)
-        if target == INVALID_HANDLE_VALUE:
+        var target : uint = @..win_CreateFileA(path.pchar, 0, FILE_SHARE_ALL, nil, @..OPEN_EXISTING, @..FILE_FLAG_BACKUP_SEMANTICS, 0)
+        if target == @..INVALID_HANDLE_VALUE:
             return
         endif
         var targetinfo : SHandleInfo = {}
@@ -1073,9 +1163,7 @@ func ODirReader.UpdateFlags():
     const DT_REG     : uint8 = 8
     const DT_LNK     : uint8 = 10
 
-    const AT_SYMLINK_NOFOLLOW : int32 = 0x100
     const S_IFREG : uint16 = 0x8000
-    const S_IFLNK : uint16 = 0xA000
 
     var pde :? = ^SDirent(p_dirent)
     m_islink = pde.d_type == DT_LNK
@@ -1088,11 +1176,11 @@ func ODirReader.UpdateFlags():
     // symlink or unknown
 
     if pde.d_type == DT_UNKNOWN:
-        LoadFileInfo(AT_SYMLINK_NOFOLLOW)
+        LoadFileInfo(@..AT_SYMLINK_NOFOLLOW)
         if not m_fileinfo_valid or (info.stx_mask & @..STATX_TYPE) == 0:
             return
         endif
-        m_islink = (info.stx_mode & @..S_IFMT) == S_IFLNK
+        m_islink = (info.stx_mode & @..S_IFMT) == @..S_IFLNK
     endif
     if m_islink:
         LoadFileInfo(0)
@@ -1182,3 +1270,181 @@ endfunc
 func ODirReader.Next():
     ReadNextItem()
 endfunc
+
+//--------------------------------------------------------------------------
+
+object ODirTreeReader(ODirReader):
+  #ifdef WINDOWS
+    func Remove(apath : str, aroot : bool) ..
+  #else
+    func RemoveAt(aparent : int32, aname : rostr, aroot : bool) ..
+  #endif
+protected
+    func RemoveChildren() ..
+endobject
+
+func DirRemoveTree(adir : rostr):
+    var path : str = adir
+  #ifdef WINDOWS
+    path = PathSlashSeparators(path)
+  #endif
+    // A trailing separator can make the OS resolve a symlink to a directory.
+    path = path.RTrim('/')
+    var start : int = path.LastIndexOf('/') + 1
+  #ifdef WINDOWS
+    if start == 0 and path.length >= 2 and path[1] == ':':
+        start = 2
+    endif
+    if path.StartsWith('//'):
+        var server : int = 2
+        if path.Lower().StartsWith('//?/unc/'):
+            server = 8
+        endif
+        if path.IndexOf('/', server) == start - 1:
+            raise EFileError('DirRemoveTree: cannot remove a share root: {}', [adir])
+        endif
+    endif
+  #endif
+    var name : strslice = path[start:]
+    if name == '' or name == "." or name == '..' or path.Contains("\0"):
+        raise EFileError('DirRemoveTree: invalid directory path: {}', [adir])
+    endif
+
+    var reader <- ODirTreeReader()
+  #ifdef WINDOWS
+    reader.Remove(PathToAbsolute(path), true)
+  #else
+    if path[0] <> '/':
+        path.Prepend(GetCurrentPath() + '/')
+    endif
+    reader.RemoveAt(AT_FDCWD, path, true)
+  #endif
+endfunc
+
+func ODirTreeReader.RemoveChildren():
+  #ifndef WINDOWS
+    var fd : int32 = @..libc_dirfd(m_handle)
+  #endif
+    var child <- ODirTreeReader()
+    while OnItem():
+      #ifdef WINDOWS
+        child.Remove(m_path + GetName(), false)
+      #else
+        var entry : str = GetName()
+        child.RemoveAt(fd, entry, false)
+      #endif
+        Next()
+    endwhile
+endfunc
+
+#ifdef WINDOWS
+func ODirTreeReader.Remove(apath : str, aroot : bool):
+    const FILE_FLAG_OPEN_REPARSE_POINT : uint32 = 0x00200000
+    const FILE_READ_ATTRIBUTES : uint32 = 0x80
+    const FILE_SHARE_READ_WRITE : uint32 = 3
+    const ERROR_FILE_NOT_FOUND : uint32 = 2
+    const ERROR_PATH_NOT_FOUND : uint32 = 3
+
+    var path : str = @..PathPlatformSeparators(apath)
+    // Inspect the entry itself. Keep it open without delete sharing while traversing it.
+    var handle : uint = @..win_CreateFileA(path.pchar, FILE_READ_ATTRIBUTES, FILE_SHARE_READ_WRITE,
+                                         nil, @..OPEN_EXISTING,
+                                         @..FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, 0)
+    if handle == @..INVALID_HANDLE_VALUE:
+        var error : uint32 = @..win_GetLastError()
+        if error == ERROR_FILE_NOT_FOUND or error == ERROR_PATH_NOT_FOUND:
+            return
+        endif
+        raise EFileError('DirRemoveTree: cannot open {} (Windows error {})', [apath, error])
+    endif
+
+    var directory : bool = false
+    try:
+        var info : SHandleInfo = {}
+        if @..win_GetFileInformationByHandle(handle, %info) == 0:
+            raise EFileError('DirRemoveTree: cannot inspect {} (Windows error {})', [apath, @..win_GetLastError()])
+        endif
+        directory = (info.attributes.file_attributes & @..FILE_ATTRIBUTE_DIRECTORY) <> 0
+        var reparse : bool = (info.attributes.file_attributes & @..FILE_ATTRIBUTE_REPARSE_POINT) <> 0
+        if aroot and not (directory or reparse):
+            raise EFileError('DirRemoveTree: expected a directory or link: {}', [apath])
+        endif
+        if directory and not reparse:
+            Open(apath, dikAny, '')
+            RemoveChildren()
+        endif
+    finally:
+        Close()
+        @..win_CloseHandle(handle)
+    endtry
+
+    var removed : int32
+    if directory:
+        removed = @..win_RemoveDirectoryA(path.pchar)
+    else:
+        removed = @..win_DeleteFileA(path.pchar)
+    endif
+    if removed == 0:
+        var error : uint32 = @..win_GetLastError()
+        if error <> ERROR_FILE_NOT_FOUND and error <> ERROR_PATH_NOT_FOUND:
+            raise EFileError('DirRemoveTree: cannot remove {} (Windows error {})', [apath, error])
+        endif
+    endif
+endfunc
+#else
+func ODirTreeReader.RemoveAt(aparent : int32, aname : rostr, aroot : bool):
+    use sys
+    const ENOENT : int32 = 2
+    const O_CLOEXEC : int32 = 0x80000
+  #if Defined(ARM) or Defined(ARM64)
+    const O_DIRECTORY : int32 = 0x4000
+    const O_NOFOLLOW : int32 = 0x8000
+  #else
+    const O_DIRECTORY : int32 = 0x10000
+    const O_NOFOLLOW : int32 = 0x20000
+  #endif
+
+    var info : SFileInfo = {}
+    if @..libc_statx(aparent, aname, @..AT_SYMLINK_NOFOLLOW, @..STATX_TYPE, %info) <> 0:
+        var error : int32 = Errno()
+        if error == ENOENT:
+            return
+        endif
+        raise EFileError('DirRemoveTree: cannot inspect {} (errno {})', [aname, error])
+    endif
+
+    var kind : uint16 = info.stx_mode & @..S_IFMT
+    var flags : int32 = 0
+    if kind == @..S_IFDIR:
+        // Resolve children relative to this descriptor and refuse substituted symlinks.
+        var fd : int32 = @..libc_openat(aparent, aname, O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        if fd < 0:
+            var error : int32 = Errno()
+            if error == ENOENT:
+                return
+            endif
+            raise EFileError('DirRemoveTree: cannot open {} (errno {})', [aname, error])
+        endif
+        m_handle = @..libc_fdopendir(fd)
+        if m_handle == nil:
+            var error : int32 = Errno()
+            @..libc_close(fd)
+            raise EFileError('DirRemoveTree: cannot read {} (errno {})', [aname, error])
+        endif
+        m_firstread = true
+        Next()
+        RemoveChildren()
+        Close()
+        flags = @..AT_REMOVEDIR
+    elif aroot and kind <> @..S_IFLNK:
+        raise EFileError('DirRemoveTree: expected a directory or link: {}', [aname])
+    endif
+
+    if @..libc_unlinkat(aparent, aname, flags) <> 0:
+        var error : int32 = Errno()
+        if error <> ENOENT:
+            raise EFileError('DirRemoveTree: cannot remove {} (errno {})', [aname, error])
+        endif
+    endif
+endfunc
+#endif

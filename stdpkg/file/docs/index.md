@@ -77,6 +77,41 @@ DirRemove("out/nested")
 `DirCreate(path, true)` creates missing parent directories. Without `true`, an
 existing directory is an error.
 
+### Temporary directories and cleanup
+
+```dq
+var work : str = DirCreateTemp('dq-lsp-')
+try:
+    FileWriteText(work + '/source.dq', 'const VALUE : int = 7\n')
+finally:
+    DirRemoveTree(work)
+endtry
+```
+
+`DirCreateTemp(prefix = 'dq-')` creates a uniquely named directory and returns its
+absolute path. The prefix is a single filename component. On Linux the parent
+comes from `TMPDIR`, with `/tmp` as the fallback. On Windows it comes from the
+system temporary path. The caller owns cleanup.
+
+`DirRemoveTree(path)` recursively removes a directory and its contents. It
+removes symlinks themselves, including dangling links and a symlink passed as
+the root. On Windows it treats junctions and other reparse points as leaves too.
+An already missing path is accepted. A regular file passed as the root, an
+invalid path, or a removal failure raises `EFileError`. If removal fails partway
+through, earlier removals still take effect.
+
+### Symbolic links
+
+```dq
+SymlinkCreate('src', 'src-link', true)
+```
+
+`SymlinkCreate(target, link, target_is_dir = false)` creates the link at `link`.
+Relative targets are interpreted relative to the link's parent. Pass `true` for
+a Windows directory link, including a dangling one. Linux determines the type
+from the target when the link is followed. Failures raise `EFileError`. Windows
+may require Developer Mode or the symbolic-link privilege.
+
 ### `ODirReader`
 
 ```dq

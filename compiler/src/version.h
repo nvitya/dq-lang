@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.14"
+#define DQ_COMPILER_VERSION  "0.99.15"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.99.15:
+  - Added temporary directory creation and symlink creation functions to the `file` module
 v0.99.14:
   - ODirReader object added to the `file` module supporting pattern matching and file attributes
 v0.99.13:

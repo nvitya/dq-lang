@@ -1,0 +1,48 @@
+//?exitcode(0)
+
+use file
+
+func Check(ok : bool, message : rostr):
+    if not ok:
+        raise Exception(message)
+    endif
+endfunc
+
+func *Main():
+    var work : str = DirCreateTemp('dq-file-test-')
+    try:
+        var target : str = DirCreateTemp()
+        try:
+            Check(work <> target and DirExists(work) and DirExists(target), 'unique directories')
+            Check(PathFileName(work).StartsWith('dq-file-test-'), 'temporary directory prefix')
+          #ifdef WINDOWS
+            Check(work.StartsWith('//') or (work[1] == ':' and work[2] == '/'), 'absolute temporary directory path')
+          #else
+            Check(work.StartsWith('/'), 'absolute temporary directory path')
+          #endif
+
+            DirCreate(work + '/nested/deeper', true)
+            FileWriteText(work + '/nested/deeper/item.txt', 'item')
+            FileWriteText(target + '/keep.txt', 'keep')
+
+          #ifdef LINUX
+            SymlinkCreate('nested/deeper/item.txt', work + '/file-link')
+            Check(FileReadText(work + '/file-link') == 'item', 'relative file symlink')
+            SymlinkCreate('missing', work + '/dangling', true)
+            SymlinkCreate(target, work + '/dir-link', true)
+            Check(FileReadText(work + '/dir-link/keep.txt') == 'keep', 'directory symlink')
+            DirRemoveTree(work + '/dir-link/')
+            Check(not DirExists(work + '/dir-link'), 'remove directory symlink passed as root')
+            SymlinkCreate(target, work + '/dir-link', true)
+          #endif
+
+            DirRemoveTree(work + '/')
+            Check(not DirExists(work), 'remove nonempty directory tree')
+            Check(FileReadText(target + '/keep.txt') == 'keep', 'preserve external symlink target')
+        finally:
+            DirRemoveTree(target)
+        endtry
+    finally:
+        DirRemoveTree(work)
+    endtry
+endfunc

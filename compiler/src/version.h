@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.13"
+#define DQ_COMPILER_VERSION  "0.99.14"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.99.14:
+  - ODirReader object added to the `file` module supporting pattern matching and file attributes
 v0.99.13:
   - @file extended with FileSize() and FileModifiedTime() returns float64 @time.Time() compatible timestamp
 v0.99.12:

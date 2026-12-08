@@ -2,7 +2,7 @@
 
 use print
 use time
-use ./dirutils
+use file
 
 func FormatMode(amode : uint32) -> str:
     if amode == 0:
@@ -71,11 +71,9 @@ func *Main():
     PrintLn('Files in the current directory:')
     PrintColumns()
     var current <- ODirReader()
-    current.Open('.', dikAny, '')
+    current.Open('.', dikFile, '')
     while current.onitem:
-        if current.isfile:
-            PrintItem(current, '  ')
-        endif
+        PrintItem(current, '  ')
         current.Next()
     endwhile
 
@@ -83,11 +81,9 @@ func *Main():
     PrintLn('Directories in the parent directory:')
     PrintColumns()
     var parent <- ODirReader()
-    parent.Open('..', dikAny, '')
+    parent.Open('..', dikDir, '')
     while parent.onitem:
-        if parent.isdir:
-            PrintItem(parent, '  ')
-        endif
+        PrintItem(parent, '  ')
         parent.Next()
     endwhile
 

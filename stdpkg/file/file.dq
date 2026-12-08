@@ -46,6 +46,77 @@ object OFile:
 endobject
 
 
+object EDirRead(Exception):
+endobject
+
+enum NDirItemKind = (dikAny, dikFile, dikDir)
+
+object ODirReader:
+protected
+    m_handle   : pointer = nil  // internal libc type
+    p_dirent   : pointer = nil  // borrowed pointer to SDirent struct
+    p_fileinfo : autofree pointer = nil
+
+    m_fileinfo_read  : bool
+    m_fileinfo_valid : bool
+    m_firstread : bool
+
+    m_path    : str
+    m_kind    : NDirItemKind
+    m_pattern : str
+
+    m_islink : bool
+    m_isdir  : bool
+    m_isfile : bool
+
+    func GetName() -> strslice ..
+    func GetFileSize() -> int64 ..
+    func GetCreatedTime() -> float64 ..
+    func GetModifiedTime() -> float64 ..
+    func GetAccessTime() -> float64 ..
+    func GetUid() -> uint32 ..
+    func GetGid() -> uint32 ..
+    func GetUnixMode() -> uint32 ..
+    func GetFileInfo() -> pointer ..
+  #ifndef WINDOWS
+    func LoadFileInfo(aflags : int32) ..
+  #endif
+
+    func ReadNextItem() ..
+    func MatchesPattern(aname : strslice) -> bool ..
+    func UpdateFlags() ..
+
+public
+    func *Create() ..
+    func *Destroy() ..
+
+    // Match the whole name case-sensitively. '*' matches zero or more bytes and '?' one byte.
+    // An empty pattern matches every name.
+    func Open(apath : strslice, akind : NDirItemKind, apattern : strslice) ..
+    func Close() ..
+    func Opened() -> bool ..
+    func Next() ..
+
+    func OnItem() -> bool:  return p_dirent <> nil;  endfunc
+
+    property opened : bool      read Opened
+    property onitem : bool      read OnItem
+
+    property name   : strslice  read GetName
+    property isdir  : bool      read m_isdir
+    property isfile : bool      read m_isfile
+    property islink : bool      read m_islink
+
+    property filesize      : int64    read GetFileSize
+    property created_time  : float64  read GetCreatedTime
+    property modified_time : float64  read GetModifiedTime
+    property access_time   : float64  read GetAccessTime
+    property uid           : uint32   read GetUid
+    property gid           : uint32   read GetGid
+    property unixmode      : uint32   read GetUnixMode
+
+endobject
+
 func FileRead(afname : rostr, dataptr : pointer, maxlen : int64) -> int64 ..
 func FileReadText(afname : rostr) -> str ..
 func FileReadBytes(afname : rostr) -> [*]byte ..
@@ -91,33 +162,98 @@ func libc_rmdir(pathname : ^char) -> int                             [[external(
 func libc_opendir(name : ^char) -> pointer                           [[external('opendir')]] ..
 func libc_closedir(dirp : pointer) -> int                             [[external('closedir')]] ..
 
+// The dirent layout differs between the POSIX implementations used here.
 #ifdef WINDOWS
 
+struct SDirent:
+    d_ino    : int32
+    d_reclen : uint16
+    d_namlen : uint16
+    d_name   : [260]char
+endstruct
+
+struct SFileTime:
+    low  : uint32
+    high : uint32
+
+    func UnixTime(azero_missing : bool = false) -> float64 ..
+endstruct
+
+struct SFileAttributes:
+    file_attributes  : uint32
+    creation_time    : SFileTime
+    last_access_time : SFileTime
+    last_write_time  : SFileTime
+endstruct
+
 struct SFileInfo:  // WIN32_FILE_ATTRIBUTE_DATA
-    file_attributes       : uint32
-    creation_time_low     : uint32
-    creation_time_high    : uint32
-    last_access_time_low  : uint32
-    last_access_time_high : uint32
-    last_write_time_low   : uint32
-    last_write_time_high  : uint32
-    file_size_high        : uint32
-    file_size_low         : uint32
+    attributes     : SFileAttributes
+    file_size_high : uint32
+    file_size_low  : uint32
 
     func Load(afname : rostr) -> bool ..
+    func IsDirectory() -> bool ..
+    func Size() -> int64 ..
 endstruct
+
+struct SFindData:  // WIN32_FIND_DATAA
+    info           : SFileInfo
+    reparse_tag    : uint32
+    reserved       : uint32
+    name           : [260]char
+    alternate_name : [14]char
+endstruct
+
+struct SHandleInfo:  // BY_HANDLE_FILE_INFORMATION
+    attributes            : SFileAttributes
+    volume_serial_number  : uint32
+    file_size_high        : uint32
+    file_size_low         : uint32
+    number_of_links       : uint32
+    file_index_high       : uint32
+    file_index_low        : uint32
+endstruct
+
+const FILE_ATTRIBUTE_DIRECTORY : uint32 = 0x10
+
+func libc_readdir(dirp : pointer) -> ^SDirent [[external('readdir')]] ..
+func win_FindFirstFileA(path : ^char, data : ^SFindData) -> uint [[external('FindFirstFileA')]] ..
+func win_FindClose(handle : uint) -> int32 [[external('FindClose')]] ..
+func win_CreateFileA(path : ^char, access : uint32, share : uint32, security : pointer,
+                     creation : uint32, flags : uint32, template_handle : uint) -> uint [[external('CreateFileA')]] ..
+func win_GetFileInformationByHandle(handle : uint, info : ^SHandleInfo) -> int32 [[external('GetFileInformationByHandle')]] ..
+func win_CloseHandle(handle : uint) -> int32 [[external('CloseHandle')]] ..
 
 func win_GetFileAttributesExA(filename : ^char, infolevel : int32, info : ^SFileInfo) -> int32 [[external('GetFileAttributesExA')]] ..
 func win_GetCurrentDirectoryA(size : uint32, buffer : ^char) -> uint32 [[external('GetCurrentDirectoryA')]] ..
 func win_SetCurrentDirectoryA(path : ^char) -> int32 [[external('SetCurrentDirectoryA')]] ..
 func win_GetFullPathNameA(path : ^char, size : uint32, buffer : ^char, filepart : ^^char) -> uint32 [[external('GetFullPathNameA')]] ..
 
+func SFileTime.UnixTime(azero_missing : bool) -> float64:
+    const FILETIME_UNIX_EPOCH : int64 = 116444736000000000
+    if azero_missing and low == 0 and high == 0:
+        return -1  // Unavailable timestamp
+    endif
+    var ticks : int64 = (int64(high) << 32) | int64(low)
+    return float64(ticks - FILETIME_UNIX_EPOCH) / 10000000
+endfunc
+
 #else  // Linux
+
+struct SDirent:  // Match readdir64 on both 32-bit and 64-bit Linux.
+    d_ino    : uint64
+    d_off    : int64
+    d_reclen : uint16
+    d_type   : uint8
+    d_name   : [256]char
+endstruct
 
 struct SFileTimespec:
     tv_sec  : int64
     tv_nsec : uint32
     __pad   : int32
+
+    func UnixTime() -> float64 ..
 endstruct
 
 // statx uses the same layout on every Linux architecture.
@@ -141,13 +277,32 @@ struct SFileInfo:
     __unused           : [16]uint64  // Remaining fields of the 256-byte record
 
     func Load(afname : rostr) -> bool ..
+    func IsDirectory() -> bool ..
+    func Size() -> int64 ..
 endstruct
 
+func libc_readdir(dirp : pointer) -> ^SDirent [[external('readdir64')]] ..
+func libc_dirfd(dirp : pointer) -> int32 [[external('dirfd')]] ..
 func libc_statx(dirfd : int32, pathname : ^char, flags : int32, mask : uint32, info : ^SFileInfo) -> int32 [[external('statx')]] ..
+
 func libc_getcwd(buffer : ^char, size : uint) -> ^char [[external('getcwd')]] ..
 func libc_chdir(path : ^char) -> int [[external('chdir')]] ..
 
+const STATX_TYPE        : uint32 = 0x001
+const STATX_ATIME       : uint32 = 0x020
+const STATX_MTIME       : uint32 = 0x040
+const STATX_SIZE        : uint32 = 0x200
+const STATX_BASIC_STATS : uint32 = 0x7FF
+const STATX_BTIME       : uint32 = 0x800
+const S_IFMT           : uint16 = 0xF000
+const S_IFDIR          : uint16 = 0x4000
+
+func SFileTimespec.UnixTime() -> float64:
+    return float64(tv_sec) + float64(tv_nsec) / 1000000000
+endfunc
+
 #endif
+
 
 //--------------------------------------------------------------------------
 
@@ -175,30 +330,32 @@ func SFileInfo.Load(afname : rostr) -> bool:
     return @..win_GetFileAttributesExA(afname, 0, %self) <> 0
   #else
     const AT_FDCWD : int32 = -100
-    const STATX_BASIC_STATS : uint32 = 0x7FF
-    return @..libc_statx(AT_FDCWD, afname, 0, STATX_BASIC_STATS, %self) == 0
+    return @..libc_statx(AT_FDCWD, afname, 0, @..STATX_BASIC_STATS, %self) == 0
+  #endif
+endfunc
+
+func SFileInfo.IsDirectory() -> bool:
+  #ifdef WINDOWS
+    return (attributes.file_attributes & @..FILE_ATTRIBUTE_DIRECTORY) <> 0
+  #else
+    return (stx_mode & @..S_IFMT) == @..S_IFDIR
+  #endif
+endfunc
+
+func SFileInfo.Size() -> int64:
+  #ifdef WINDOWS
+    return (int64(file_size_high) << 32) | int64(file_size_low)
+  #else
+    return stx_size
   #endif
 endfunc
 
 func FileSize(afname : rostr) -> int64:
     var info : SFileInfo = {}
-    if not info.Load(afname):
+    if not info.Load(afname) or info.IsDirectory():
         return -1
     endif
-  #ifdef WINDOWS
-    const FILE_ATTRIBUTE_DIRECTORY : uint32 = 0x10
-    if (info.file_attributes & FILE_ATTRIBUTE_DIRECTORY) <> 0:
-        return -1
-    endif
-    return (int64(info.file_size_high) << 32) | int64(info.file_size_low)
-  #else
-    const S_IFMT : uint16 = 0xF000
-    const S_IFDIR : uint16 = 0x4000
-    if (info.stx_mode & S_IFMT) == S_IFDIR:
-        return -1
-    endif
-    return info.stx_size
-  #endif
+    return info.Size()
 endfunc
 
 func FileModifiedTime(afname : rostr) -> float64:
@@ -207,11 +364,9 @@ func FileModifiedTime(afname : rostr) -> float64:
         return -1
     endif
   #ifdef WINDOWS
-    const FILETIME_UNIX_EPOCH : int64 = 116444736000000000
-    var filetime : int64 = (int64(info.last_write_time_high) << 32) | int64(info.last_write_time_low)
-    return float64(filetime - FILETIME_UNIX_EPOCH) / 10000000
+    return info.attributes.last_write_time.UnixTime()
   #else
-    return float64(info.stx_mtime.tv_sec) + float64(info.stx_mtime.tv_nsec) / 1000000000
+    return info.stx_mtime.UnixTime()
   #endif
 endfunc
 
@@ -692,4 +847,338 @@ func FileWriteBytes(afname : rostr, adata : []byte):
     f.Open(afname, 'w')
     f.WriteBytes(adata)
     f.Close()
+endfunc
+
+//--------------------------------------------------------------------------
+
+func ODirReader.*Create():
+    use sys
+    p_fileinfo = MemAlloc(SizeOf(SFileInfo))
+endfunc
+
+func ODirReader.*Destroy():
+    Close()
+endfunc
+
+func ODirReader.Open(apath : strslice, akind : NDirItemKind, apattern : strslice):
+    Close()
+
+    m_kind = akind
+    m_pattern = apattern
+
+    if apath == '':
+        raise EFileError('ODirReader.Open: empty directory name')
+    endif
+
+    m_path = apath
+  #ifdef WINDOWS
+    m_path = @..PathToAbsolute(m_path)
+  #endif
+    var path : str = @..PathPlatformSeparators(m_path)
+    m_handle = @..libc_opendir(path.pchar)
+    if m_handle == nil:
+        raise EFileError('ODirReader.Open: cannot open directory: {}', [path])
+    endif
+
+  #ifdef WINDOWS
+    if path[path.length - 1] <> char(92):
+        path.Append(char(92))
+    endif
+    m_path = path
+  #endif
+    m_firstread = true
+    ReadNextItem()
+endfunc
+
+func ODirReader.Close():
+    p_dirent = nil
+    if m_handle <> nil:
+        @..libc_closedir(m_handle)
+        m_handle = nil
+    endif
+endfunc
+
+func ODirReader.Opened() -> bool:
+    return m_handle <> nil
+endfunc
+
+func ODirReader.GetName() -> strslice:
+    use sys
+    if p_dirent == nil:
+        raise EDirRead('ODirReader.GetName: not on item')
+    endif
+    var pde :? = ^SDirent(p_dirent)
+  #ifdef WINDOWS
+    return StrSlice(%pde.d_name[0], pde.d_namlen)
+  #else
+    return StrSlice(%pde.d_name[0], PcharLen(%pde.d_name[0]))
+  #endif
+endfunc
+
+#ifndef WINDOWS
+
+func ODirReader.LoadFileInfo(aflags : int32):
+    var pde :? = ^SDirent(p_dirent)
+    var fd : int32 = @..libc_dirfd(m_handle)
+    m_fileinfo_read = true
+    m_fileinfo_valid = (
+      fd >= 0
+      and 0 == @..libc_statx(fd, %pde.d_name[0], aflags,
+                            @..STATX_BASIC_STATS | @..STATX_BTIME, ^SFileInfo(p_fileinfo))
+    )
+endfunc
+
+#endif
+
+func ODirReader.GetFileInfo() -> pointer:
+    if not OnItem():
+        raise EDirRead('ODirReader: not on item')
+    endif
+  #ifndef WINDOWS
+    if not m_fileinfo_read:
+        LoadFileInfo(0)
+    endif
+  #endif
+    if not m_fileinfo_valid:
+        raise EDirRead('ODirReader: cannot read metadata for {}', [GetName()])
+    endif
+    return p_fileinfo
+endfunc
+
+func ODirReader.GetFileSize() -> int64:
+    var info :? = ^SFileInfo(GetFileInfo())
+    if m_isdir:
+        return -1
+    endif
+  #ifndef WINDOWS
+    if (info.stx_mask & @..STATX_SIZE) == 0:
+        return -1
+    endif
+  #endif
+    return info.Size()
+endfunc
+
+func ODirReader.GetCreatedTime() -> float64:
+    var info :? = ^SFileInfo(GetFileInfo())
+  #ifdef WINDOWS
+    return info.attributes.creation_time.UnixTime(true)
+  #else
+    if (info.stx_mask & @..STATX_BTIME) == 0:
+        return -1
+    endif
+    return info.stx_btime.UnixTime()
+  #endif
+endfunc
+
+func ODirReader.GetModifiedTime() -> float64:
+    var info :? = ^SFileInfo(GetFileInfo())
+  #ifdef WINDOWS
+    return info.attributes.last_write_time.UnixTime(true)
+  #else
+    if (info.stx_mask & @..STATX_MTIME) == 0:
+        return -1
+    endif
+    return info.stx_mtime.UnixTime()
+  #endif
+endfunc
+
+func ODirReader.GetAccessTime() -> float64:
+    var info :? = ^SFileInfo(GetFileInfo())
+  #ifdef WINDOWS
+    return info.attributes.last_access_time.UnixTime(true)
+  #else
+    if (info.stx_mask & @..STATX_ATIME) == 0:
+        return -1
+    endif
+    return info.stx_atime.UnixTime()
+  #endif
+endfunc
+
+func ODirReader.GetUid() -> uint32:
+  #ifdef WINDOWS
+    return 0
+  #else
+    var info :? = ^SFileInfo(GetFileInfo())
+    return info.stx_uid
+  #endif
+endfunc
+
+func ODirReader.GetGid() -> uint32:
+  #ifdef WINDOWS
+    return 0
+  #else
+    var info :? = ^SFileInfo(GetFileInfo())
+    return info.stx_gid
+  #endif
+endfunc
+
+func ODirReader.GetUnixMode() -> uint32:
+  #ifdef WINDOWS
+    return 0
+  #else
+    var info :? = ^SFileInfo(GetFileInfo())
+    return info.stx_mode
+  #endif
+endfunc
+
+func ODirReader.UpdateFlags():
+    m_islink = false
+    m_isdir  = false
+    m_isfile = false
+    m_fileinfo_read = false
+    m_fileinfo_valid = false
+    var info :? = ^SFileInfo(p_fileinfo)
+
+  #ifdef WINDOWS
+    const INVALID_HANDLE_VALUE : uint = -1
+    const FILE_ATTRIBUTE_REPARSE_POINT : uint32 = 0x400
+    const IO_REPARSE_TAG_SYMLINK : uint32 = 0xA000000C
+    const FILE_SHARE_ALL : uint32 = 7  // Read, write and delete sharing
+    const OPEN_EXISTING : uint32 = 3
+    const FILE_FLAG_BACKUP_SEMANTICS : uint32 = 0x02000000  // Allow directory handles
+
+    var path : str = m_path + GetName()
+    var found : SFindData = {}
+    var search : uint = @..win_FindFirstFileA(path.pchar, %found)
+    if search == INVALID_HANDLE_VALUE:
+        return
+    endif
+    @..win_FindClose(search)
+    var attributes : uint32 = found.info.attributes.file_attributes
+    m_islink = (attributes & FILE_ATTRIBUTE_REPARSE_POINT) <> 0 and found.reparse_tag == IO_REPARSE_TAG_SYMLINK
+    if m_islink:
+        // Open the target so dangling links keep both type flags clear.
+        var target : uint = @..win_CreateFileA(path.pchar, 0, FILE_SHARE_ALL, nil, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0)
+        if target == INVALID_HANDLE_VALUE:
+            return
+        endif
+        var targetinfo : SHandleInfo = {}
+        var ok : bool = @..win_GetFileInformationByHandle(target, %targetinfo) <> 0
+        @..win_CloseHandle(target)
+        if not ok:
+            return
+        endif
+        info.attributes = targetinfo.attributes
+        info.file_size_high = targetinfo.file_size_high
+        info.file_size_low = targetinfo.file_size_low
+    else:
+        info^ = found.info
+    endif
+    m_fileinfo_valid = true
+    m_isdir = info.IsDirectory()
+    m_isfile = not m_isdir
+  #else
+    const DT_UNKNOWN : uint8 = 0
+    const DT_DIR     : uint8 = 4
+    const DT_REG     : uint8 = 8
+    const DT_LNK     : uint8 = 10
+
+    const AT_SYMLINK_NOFOLLOW : int32 = 0x100
+    const S_IFREG : uint16 = 0x8000
+    const S_IFLNK : uint16 = 0xA000
+
+    var pde :? = ^SDirent(p_dirent)
+    m_islink = pde.d_type == DT_LNK
+    if pde.d_type <> DT_UNKNOWN and not m_islink:
+        m_isdir  = pde.d_type == DT_DIR
+        m_isfile = pde.d_type == DT_REG
+        return
+    endif
+
+    // symlink or unknown
+
+    if pde.d_type == DT_UNKNOWN:
+        LoadFileInfo(AT_SYMLINK_NOFOLLOW)
+        if not m_fileinfo_valid or (info.stx_mask & @..STATX_TYPE) == 0:
+            return
+        endif
+        m_islink = (info.stx_mode & @..S_IFMT) == S_IFLNK
+    endif
+    if m_islink:
+        LoadFileInfo(0)
+    endif
+    if m_fileinfo_valid and (info.stx_mask & @..STATX_TYPE) <> 0:
+        var kind : uint16 = info.stx_mode & @..S_IFMT
+        m_isdir  = kind == @..S_IFDIR
+        m_isfile = kind == S_IFREG
+    endif
+  #endif
+endfunc
+
+func ODirReader.MatchesPattern(aname : strslice) -> bool:
+    if m_pattern == '':
+        return true
+    endif
+
+    var namepos : int = 0
+    var patternpos : int = 0
+    var afterstar : int = -1
+    var retrypos : int = 0
+    while namepos < aname.length:
+        if patternpos < m_pattern.length:
+            var token : char = m_pattern[patternpos]
+            if token == '*':
+                ++patternpos
+                afterstar = patternpos
+                retrypos = namepos
+                continue
+            endif
+            if token == '?' or token == aname[namepos]:
+                ++namepos
+                ++patternpos
+                continue
+            endif
+        endif
+        if afterstar < 0:
+            return false
+        endif
+        // Let the most recent '*' consume one more byte, then retry its suffix.
+        ++retrypos
+        namepos = retrypos
+        patternpos = afterstar
+    endwhile
+
+    while patternpos < m_pattern.length  and m_pattern[patternpos] == '*':
+        ++patternpos
+    endwhile
+    return patternpos == m_pattern.length
+endfunc
+
+func ODirReader.ReadNextItem():
+    if not m_firstread  and p_dirent == nil:
+        return  // no more items
+    endif
+
+    if not Opened():
+        raise EFileError('ODirReader.Next: directory is not open')
+    endif
+
+    m_firstread = false
+
+    p_dirent = nil
+    m_fileinfo_valid = false
+
+    while true:
+        p_dirent = @..libc_readdir(m_handle)
+        if p_dirent == nil:
+            return  // no more items
+        endif
+
+        var iname : strslice = GetName()
+        if iname == "." or iname == ".." or not MatchesPattern(iname):
+            continue
+        endif
+
+        UpdateFlags()
+        if m_kind == dikAny
+           or (m_isfile and m_kind == dikFile)
+           or (m_isdir  and m_kind == dikDir)
+        :
+            return
+        endif
+    endwhile
+endfunc
+
+func ODirReader.Next():
+    ReadNextItem()
 endfunc

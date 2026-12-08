@@ -77,6 +77,34 @@ DirRemove("out/nested")
 `DirCreate(path, true)` creates missing parent directories. Without `true`, an
 existing directory is an error.
 
+### `ODirReader`
+
+```dq
+use file
+use print
+
+var dir <- ODirReader()
+dir.Open('.', dikFile, '*.json')
+while dir.onitem:
+    PrintLn('{} ({} bytes)', [dir.name, dir.filesize])
+    dir.Next()
+endwhile
+```
+
+`Open(path, kind, pattern)` positions the reader on the first match. Use
+`dikAny`, `dikFile`, or `dikDir` for the kind. The pattern matches the whole
+name case-sensitively. `*` matches zero or more bytes, `?` matches one byte,
+and `''` matches every name.
+
+`dir.name` is valid until the reader advances or closes. `dir.islink` identifies
+a symlink, while `dir.isfile`, `dir.isdir`, and the metadata describe its
+target. The metadata properties include `filesize`, `created_time`,
+`modified_time`, `access_time`, `uid`, `gid`, and `unixmode`. Sizes are in bytes
+and timestamps are Unix seconds. On Windows, `uid`, `gid`, and `unixmode`
+return zero. Directory sizes and unavailable timestamps are `-1`. A failed
+open raises `EFileError`, and a failed metadata lookup raises `EDirRead`.
+The reader closes its handle when destroyed.
+
 ## Path Helpers
 
 ```dq

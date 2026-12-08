@@ -1,27 +1,66 @@
 // directory listing
 
 use print
-use file
+use time
 use ./dirutils
 
-func JoinPath(adir : strslice, aname : strslice) -> str:
-    return adir + '/' + aname
+func FormatMode(amode : uint32) -> str:
+    if amode == 0:
+        return '-'
+    endif
+    const DIGITS : rostr = '01234567'
+    result = '000000'
+    for i : int = 0 count result.length:
+        result[i] = DIGITS[(amode >> (3 * (5 - i))) & 7]
+    endfor
+endfunc
+
+func PrintColumns():
+    PrintLn('{:>12}  {:<19}  {:>6}  {}', ['Size (bytes)', 'Modified (UTC)', 'Mode', 'Name'])
+endfunc
+
+func PrintItem(adir : ODirReader, aindent : strslice):
+    var suffix : strslice = ''
+    if adir.islink:
+        suffix = '@'
+    elif adir.isdir:
+        suffix = '/'
+    endif
+
+    var size : str = '-'
+    var modified : str = '-'
+    var mode : str = '-'
+    try:
+        var filesize : int64 = adir.filesize
+        if filesize >= 0:
+            size = Format('{}', [filesize])
+        endif
+        var mtime : float64 = adir.modified_time
+        if mtime <> -1:
+            var formatted : str = FormatTimeUtc('%Y-%m-%d %H:%M:%S', mtime)
+            if formatted <> '':
+                modified = formatted
+            endif
+        endif
+        mode = FormatMode(adir.unixmode)
+    except EDirRead:
+        // An entry can disappear or be a dangling symlink.
+    endtry
+    PrintLn('{:>12}  {:<19}  {:>6}  {}{}{}', [size, modified, mode, aindent, adir.name, suffix])
 endfunc
 
 func PrintTree(adir : strslice, aindent : strslice):
     var dir <- ODirReader()
-    dir.Open(adir)
-    while dir.Next():
-        var path : str = JoinPath(adir, dir.name)
-        if dir.name == '.dqbuild':
-            continue
+    dir.Open(adir, dikAny, '')
+    while dir.onitem:
+        var name : strslice = dir.name
+        if name <> '.dqbuild':
+            PrintItem(dir, aindent)
+            if dir.isdir and not dir.islink:
+                PrintTree(adir + '/' + name, aindent + '  ')
+            endif
         endif
-        if DirExists(path):
-            PrintLn('{}{}/', [aindent, dir.name])
-            PrintTree(path, aindent + '  ')
-        else:
-            PrintLn('{}{}', [aindent, dir.name])
-        endif
+        dir.Next()
     endwhile
 endfunc
 
@@ -30,27 +69,30 @@ func *Main():
 
     // list the files in the current directory
     PrintLn('Files in the current directory:')
+    PrintColumns()
     var current <- ODirReader()
-    current.Open('.')
-    while current.Next():
-        var path : str = JoinPath('.', current.name)
-        if FileExists(path):
-            PrintLn('  {}', [current.name])
+    current.Open('.', dikAny, '')
+    while current.onitem:
+        if current.isfile:
+            PrintItem(current, '  ')
         endif
+        current.Next()
     endwhile
 
     // list the directories in '..' (parent directory)
     PrintLn('Directories in the parent directory:')
+    PrintColumns()
     var parent <- ODirReader()
-    parent.Open('..')
-    while parent.Next():
-        var path : str = JoinPath('..', parent.name)
-        if DirExists(path):
-            PrintLn('  {}', [parent.name])
+    parent.Open('..', dikAny, '')
+    while parent.onitem:
+        if parent.isdir:
+            PrintItem(parent, '  ')
         endif
+        parent.Next()
     endwhile
 
     // print the tree of the files in the parent directory
     PrintLn('Tree of the parent directory:')
+    PrintColumns()
     PrintTree('..', '  ')
 endfunc

@@ -103,6 +103,8 @@ struct SFileInfo:  // WIN32_FILE_ATTRIBUTE_DATA
     last_write_time_high  : uint32
     file_size_high        : uint32
     file_size_low         : uint32
+
+    func Load(afname : rostr) -> bool ..
 endstruct
 
 func win_GetFileAttributesExA(filename : ^char, infolevel : int32, info : ^SFileInfo) -> int32 [[external('GetFileAttributesExA')]] ..
@@ -137,6 +139,8 @@ struct SFileInfo:
     stx_ctime           : SFileTimespec
     stx_mtime           : SFileTimespec
     __unused           : [16]uint64  // Remaining fields of the 256-byte record
+
+    func Load(afname : rostr) -> bool ..
 endstruct
 
 func libc_statx(dirfd : int32, pathname : ^char, flags : int32, mask : uint32, info : ^SFileInfo) -> int32 [[external('statx')]] ..

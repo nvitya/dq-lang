@@ -94,8 +94,13 @@ Here `vihal` follows whichever application you last edited. A map entry override
 use their workspace folder. **DQ: Select Active Project** updates only the
 selected application's entry and restarts clients whose context changed.
 
-Run extension tests with `npm test`. Test compiler symlink handling with
-`python3 tools/test-langserver.py --compiler build/dq-comp` from the repository root.
+Run extension tests with `npm test`. Run the compiler's symlink, diagnostics, and
+language-server cache regressions from the repository root.
+
+```bash
+build/dq-comp tools/test-langserver/test-langserver.dqproj
+build/test-langserver.exe --compiler build/dq-comp
+```
 
 ## Running the current file
 

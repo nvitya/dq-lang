@@ -1,0 +1,34 @@
+use file
+use print
+
+use ./lsp_client
+use ./aliases
+use ./cache
+
+func *Main():
+    var source_root : str = PathToAbsolute('\{DQ.FILEDIR}/../..')
+    var compiler : str = source_root + '/build/dq-comp'
+  #ifdef WINDOWS
+    compiler += '.exe'
+  #endif
+    if ArgCount() > 1:
+        var option : str = ArgStr(1)
+        if ArgCount() == 2 and (option == '--help' or option == '-h'):
+            PrintLn('Usage: test-langserver [--compiler PATH]')
+            return
+        elif ArgCount() == 3 and option == '--compiler':
+            compiler = PathToAbsolute(ArgStr(2))
+        elif ArgCount() == 2 and option.StartsWith('--compiler=') and option.length > 11:
+            var path : str = option[11:]
+            compiler = PathToAbsolute(path)
+        else:
+            raise Exception('Usage: test-langserver [--compiler PATH]')
+        endif
+    endif
+    Require(FileExists(compiler), Format('Compiler not found: {}', [compiler]))
+
+    RunAliases(compiler, amRoots)
+    RunAliases(compiler, amProjectMapping)
+    RunAliases(compiler, amCliMapping)
+    RunCache(compiler, source_root)
+endfunc

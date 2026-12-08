@@ -1,0 +1,130 @@
+enum NAliasMode = (amRoots, amProjectMapping, amCliMapping)
+
+func RunAliases(compiler : str, mode : NAliasMode) ..
+
+implementation
+
+use file
+use json
+use print
+
+use ./lsp_client
+
+func CheckAliases(compiler : str, root : str, mode : NAliasMode):
+    var workspace : str = root + '/workspace'
+    var physical : str = root + '/physical'
+    var packages : str = root + '/packages'
+    DirCreate(workspace)
+    DirCreate(physical + '/nested', true)
+    DirCreate(packages)
+    SymlinkCreate(physical, workspace + '/lib', true)
+    SymlinkCreate(physical, packages + '/lib', true)
+
+    const ORIGINAL : rostr = 'use ^/helper\nconst VALUE : int = ROOT_VALUE\nimplementation\n'
+    const EDIT_LINE : rostr = 'const UNSAVED : int = ROOT_VALUE + 2'
+    const EDITED : rostr = 'use ^/helper\n' + EDIT_LINE + '\nimplementation\n'
+    const MAIN_TEXT : rostr = 'use lib/nested/editor\nvar result : int = UNSAVED\n'
+    var editor : str = physical + '/nested/editor.dq'
+    var helper : str = physical + '/helper.dq'
+    FileWriteText(helper, 'const ROOT_VALUE : int = 7\n')
+    FileWriteText(editor, ORIGINAL)
+    FileWriteText(physical + '/broken.dq', 'use missing_board_package\n')
+    FileWriteText(workspace + '/main.dq', MAIN_TEXT)
+
+    var project : str = "main = 'main.dq'\ntarget = 'x86_64-linux'\nlink = false\n"
+    var package_override : str = ''
+    if mode == amRoots:
+        project += "pkg_path = '../packages'\n"
+    else:
+        DirCreate(root + '/wrong')
+        FileWriteText(physical + '/settings.dqproj', 'define MAPPED_LIBRARY\n')
+        if mode == amProjectMapping:
+            project += "pkg = 'lib:../physical'\n"
+        else:
+            project += "pkg = 'lib:../wrong'\n"
+            package_override = '--pkg=lib:../physical'
+        endif
+        project += "var LIB=PackagePath('lib')\ninclude '\\{LIB}/settings.dqproj'\n"
+    endif
+    FileWriteText(workspace + '/app.dqproj', project)
+
+    var broken : str = FileUri(workspace + '/broken.dq')
+    var main : str = FileUri(workspace + '/main.dq')
+    var alias : str = FileUri(workspace + '/lib/nested/editor.dq')
+    var package_uri : str = FileUri(packages + '/lib/nested/editor.dq')
+    var client <- OLspClient(true)
+    var init : int = client.Initialize()
+    client.Initialized()
+    client.OpenDocument(broken, 'use lib/broken\n')
+    var import_symbols : int = client.DocumentRequest('documentSymbol', broken)
+    client.CloseDocument(broken)
+    client.OpenDocument(main, MAIN_TEXT)
+    client.OpenDocument(alias, EDITED)
+    var alias_symbols : int = client.DocumentRequest('documentSymbol', alias)
+    var helper_definition : int = client.DocumentRequest('definition', alias, 1, EDIT_LINE.IndexOf('ROOT_VALUE'))
+    var alias_definition : int = client.DocumentRequest('definition', main, 1, 21)
+
+    // Both URIs must share the same source identity, even with different versions.
+    client.OpenDocument(package_uri, ORIGINAL)
+    client.ChangeDocument(alias, EDITED, 2)
+    var package_symbols : int = client.DocumentRequest('documentSymbol', package_uri)
+    var completion : int = client.DocumentRequest('completion', main, 1, 21)
+    client.ChangeDocument(package_uri, 'const UNSAVED : int =\nimplementation\n', 2)
+    var broken_alias : int = client.DocumentRequest('documentSymbol', alias)
+    client.ChangeDocument(alias, EDITED, 3)
+    var recovered_symbols : int = client.DocumentRequest('documentSymbol', main)
+    var latest_alias : int = client.DocumentRequest('definition', main, 1, 21)
+    client.ChangeDocument(package_uri, EDITED, 4)
+    var latest_package : int = client.DocumentRequest('definition', main, 1, 21)
+    var shutdown : int = client.Shutdown()
+    client.SendExit()
+    client.Start(compiler, workspace, package_override)
+
+    // Check diagnostics at each response, before later notifications replace them.
+    client.AwaitReply(init)
+    client.AwaitReply(import_symbols)
+    var errors <- OJson()
+    client.Diagnostics(broken, errors)
+    Require(errors.length == 1 and HasField(errors, 'code', 'UseRegenFailed'), errors.json)
+    var first_error : OJson = errors.Child(0)
+    var message : OJson = first_error.ChildByName('message')
+    Require(message <> nil and message.as_str.Contains('Package "missing_board_package" was not found'),
+            errors.json)
+    var symbols : OJson = client.AwaitReply(alias_symbols)
+    Require(HasField(symbols, 'name', 'UNSAVED'), symbols.json)
+    Require(not client.HasDiagnostics(main) and not client.HasDiagnostics(alias),
+            'Unsaved declaration did not resolve through the alias')
+    RequireDefinition(client.AwaitReply(helper_definition), FileUri(helper))
+    RequireDefinition(client.AwaitReply(alias_definition), alias)
+    symbols = client.AwaitReply(package_symbols)
+    Require(HasField(symbols, 'name', 'UNSAVED'), symbols.json)
+    client.RequireCleanDiagnostics()
+    RequireCompletion(client.AwaitReply(completion), 'UNSAVED')
+    client.AwaitReply(broken_alias)
+    Require(client.HasDiagnostics(alias) and client.HasDiagnostics(package_uri),
+            'Diagnostics did not reach both URIs for the broken buffer')
+    client.AwaitReply(recovered_symbols)
+    client.RequireCleanDiagnostics()
+    RequireDefinition(client.AwaitReply(latest_alias), alias)
+    RequireDefinition(client.AwaitReply(latest_package), package_uri)
+    client.AwaitReply(shutdown)
+    client.FinishBatch()
+    Require(FileReadText(editor) == ORIGINAL, 'Unsaved alias changes leaked to disk')
+endfunc
+
+func RunAliases(compiler : str, mode : NAliasMode):
+    const MODE_NAMES : [3]rostr = ['roots', 'project-mapping', 'cli-mapping']
+    var name : rostr = MODE_NAMES[Ord(mode)]
+    var root : str = DirCreateTemp('dq-lsp-symlink-')
+    var failure : str = ''
+    try:
+        CheckAliases(compiler, root, mode)
+    except Exception as error:
+        failure = Format('Alias regression ({}): {}', [name, error.message])
+    finally:
+        DirRemoveTree(root)
+    endtry
+    Require(failure == '', failure)
+    PrintLn('PASS ({}): import diagnostics, symlink identity, unsaved imports, alias navigation, and latest edit wins',
+            [name])
+endfunc

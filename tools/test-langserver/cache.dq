@@ -1,0 +1,234 @@
+func RunCache(compiler : str, source_root : str) ..
+
+implementation
+
+use file
+use json
+use print
+use shell
+
+use ./lsp_client
+
+object OInterfaceArtifact:
+    path : str
+    modified : float64
+    contents : str
+
+    func *Create(apath : str, amodified : float64, acontents : str):
+        path = apath
+        modified = amodified
+        contents = acontents
+    endfunc
+endobject
+
+object OInterfaceSnapshot:
+private
+    m_entries : [*]OInterfaceArtifact
+
+    func Scan(root : str, relative : str):
+        var dir <- ODirReader()
+        dir.Open(root + relative, dikAny, '')
+        while dir.onitem:
+            var name : strslice = dir.name
+            var path : str = relative + '/' + name
+            if dir.isdir and not dir.islink:
+                Scan(root, path)
+            elif dir.isfile and path.EndsWith('.dqm_if'):
+                var stream <- OFile()
+                stream.Open(root + path, 'rb')
+                m_entries.Append(new OInterfaceArtifact(path, dir.modified_time, stream.ReadText()))
+            endif
+            dir.Next()
+        endwhile
+    endfunc
+
+    func Find(path : rostr) -> OInterfaceArtifact:
+        for item : OInterfaceArtifact in m_entries:
+            if item.path == path:
+                return item
+            endif
+        endfor
+        return nil
+    endfunc
+
+public
+    func *Create(root : str):
+        Scan(root, '')
+    endfunc
+
+    func *Destroy():
+        while m_entries.length > 0:
+            delete m_entries.Pop()
+        endwhile
+    endfunc
+
+    func Empty() -> bool:
+        return m_entries.length == 0
+    endfunc
+
+    func Unchanged(root : str) -> bool:
+        var current <- OInterfaceSnapshot(root)
+        if current.m_entries.length <> m_entries.length:
+            return false
+        endif
+        for saved : OInterfaceArtifact in m_entries:
+            var item : OInterfaceArtifact = current.Find(saved.path)
+            if item == nil or item.modified <> saved.modified or item.contents <> saved.contents:
+                return false
+            endif
+        endfor
+        return true
+    endfunc
+endobject
+
+const INCLUDE_TEXT : rostr = 'const VALUE : int = 7\n'
+const EDITED_INCLUDE : rostr = 'const OTHER : int = 7\n'
+const MODULE_TEXT : rostr = '#include "./value.dqi"\n'
+const RESULT_LINE : rostr = 'var result : int = VALUE'
+const MAIN_TEXT : rostr = 'use lib\n' + RESULT_LINE + '\n'
+
+struct SIncludeError:
+    text : rostr
+    code : rostr
+endstruct
+
+object OCacheTest:
+private
+    m_client <- OLspClient(false)
+    m_main_uri : str
+    m_module_uri : str
+
+    func Analyze() -> bool:
+        // The reply is a barrier for diagnostics from previous buffer notifications.
+        m_client.AwaitReply(m_client.DocumentRequest('documentSymbol', m_main_uri))
+        return m_client.HasDiagnostics(m_main_uri)
+    endfunc
+
+    func RequireAbsent(path : str, message : rostr):
+        use *
+        Require(not DirExists(path) and not FileExists(path), message)
+    endfunc
+
+    func CheckIncompleteIncludes():
+        use *
+        var cases : [11]SIncludeError = [
+            {text: '#include', code: 'CDirIncFileNameMissing'},
+            {text: '#include "', code: 'StrLiteral'},
+            {text: '#include "./', code: 'StrLiteral'},
+            {text: '#include ""', code: 'CDirIncLocalPrefix'},
+            {text: '#include "./"', code: 'CDirIncFileLoad'},
+            {text: '#include "^/"', code: 'CDirIncFileLoad'},
+            // Exercise a directory on the source filesystem as well as the temp filesystem.
+            {text: '#include "compiler_sources/compiler"', code: 'CDirIncFileLoad'},
+            {text: '#include "./missing.dqi"', code: 'CDirIncFileLoad'},
+            {text: '#include "\\{UNKNOWN}"', code: 'VsUnknown'},
+            {text: '#include "\\{7"', code: 'InterpolationClose'},
+            {text: '#{include "', code: 'StrLiteral'}]
+        var errors <- OJson()
+        for index : int = 0 count cases.length:
+            var version : int = 2 * (index + 1)
+            m_client.ChangeDocument(m_module_uri, cases[index].text + '\n', version)
+            Analyze()
+            m_client.Diagnostics(m_module_uri, errors)
+            Require(HasField(errors, 'code', cases[index].code),
+                    Format('Expected {} for {}: {}', [cases[index].code, cases[index].text, errors.json]))
+            m_client.ChangeDocument(m_module_uri, MODULE_TEXT, version + 1)
+            Require(not Analyze() and not m_client.HasDiagnostics(m_module_uri),
+                    Format('Diagnostics did not clear after repairing {}', [cases[index].text]))
+        endfor
+    endfunc
+
+public
+    func Run(compiler : str, root : str, source_root : str):
+        use *
+        var temporary : str = root + '/temporary'
+        var library : str = root + '/lib'
+        var include_path : str = library + '/value.dqi'
+        var module_path : str = library + '/lib.dq'
+        var main_path : str = root + '/main.dq'
+        var include_uri : str = FileUri(include_path)
+        m_module_uri = FileUri(module_path)
+        m_main_uri = FileUri(main_path)
+
+        DirCreate(temporary)
+        DirCreate(library)
+        FileWriteText(include_path, INCLUDE_TEXT)
+        FileWriteText(module_path, MODULE_TEXT)
+        FileWriteText(main_path, MAIN_TEXT)
+        var quoted_root : str = StrReplace(StrReplace(source_root, '\\', '\\\\'), "'", "\\'")
+        FileWriteText(root + '/app.dqproj',
+                      "main = 'main.dq'\npkg = 'lib:./lib'\npkg = 'compiler_sources:" + quoted_root
+                      + "'\noutput = 'unwritten/project.code-workspace'\nlink = true\n")
+
+        // This is the last suite. Its private cache root applies to the child and its workers.
+        SetEnv('TMPDIR', temporary)
+        SetEnv('TMP', temporary)
+        SetEnv('TEMP', temporary)
+        m_client.Start(compiler, root)
+        m_client.AwaitReply(m_client.Initialize())
+        m_client.Initialized()
+        m_client.OpenDocument(m_main_uri, MAIN_TEXT)
+        Require(not Analyze(), 'Unexpected diagnostics on initial analysis')
+        var initial <- OInterfaceSnapshot(temporary)
+        Require(not initial.Empty(), 'No cached module interfaces')
+        RequireAbsent(root + '/unwritten', 'Analysis created the project output lock directory')
+        RequireAbsent(root + '/.dqbuild', 'Analysis wrote into the project build tree')
+
+        // Opening the include invalidates its metadata once. Unrelated edits and
+        // identical overlay text must reuse the resulting module interfaces.
+        m_client.OpenDocument(include_uri, INCLUDE_TEXT)
+        Require(not Analyze(), 'Opening the include produced diagnostics')
+        var cached <- OInterfaceSnapshot(temporary)
+        m_client.ChangeDocument(m_main_uri, MAIN_TEXT + '\n', 2)
+        Require(not Analyze(), 'An unrelated edit produced diagnostics')
+        Require(cached.Unchanged(temporary), 'An unrelated edit rebuilt unchanged module interfaces')
+        var column : int = RESULT_LINE.IndexOf('VALUE')
+        RequireCompletion(m_client.AwaitReply(m_client.DocumentRequest('completion', m_main_uri, 1, column)), 'VALUE')
+        RequireDefinition(m_client.AwaitReply(m_client.DocumentRequest('definition', m_main_uri, 1, column)), include_uri)
+        m_client.ChangeDocument(include_uri, INCLUDE_TEXT, 2)
+        Require(not Analyze(), 'Identical buffer text produced diagnostics')
+        Require(cached.Unchanged(temporary), 'Identical buffer text invalidated the cache')
+
+        // Keep the new text the same size to test transitive include freshness.
+        m_client.ChangeDocument(include_uri, EDITED_INCLUDE, 3)
+        Require(Analyze(), 'A changed include reused stale declarations')
+        Require(not cached.Unchanged(temporary), 'A changed include did not rebuild its interface')
+        m_client.CloseDocument(include_uri)
+        Require(not Analyze(), 'Closing an unsaved include did not restore disk declarations')
+        Require(FileReadText(include_path) == INCLUDE_TEXT, 'Unsaved include changes leaked to disk')
+
+        FileWriteText(include_path, EDITED_INCLUDE)
+        m_client.ChangeDocument(m_main_uri, MAIN_TEXT + '\n\n', 3)
+        Require(Analyze(), 'A disk edit reused stale declarations')
+        RequireAbsent(root + '/unwritten', 'Analysis created the project output lock directory')
+
+        FileWriteText(include_path, INCLUDE_TEXT)
+        m_client.OpenDocument(m_module_uri, MODULE_TEXT)
+        Require(not Analyze(), 'Restoring the include did not clear diagnostics')
+        CheckIncompleteIncludes()
+        m_client.CloseDocument(m_module_uri)
+        Require(not Analyze(), 'Closing the module overlay did not clear diagnostics')
+        m_client.AwaitReply(m_client.Shutdown())
+        m_client.SendExit()
+        m_client.Finish()
+
+        var remaining <- ODirReader()
+        remaining.Open(temporary, dikAny, '')
+        Require(not remaining.onitem, 'Server did not clean up its private cache')
+    endfunc
+endobject
+
+func RunCache(compiler : str, source_root : str):
+    var root : str = DirCreateTemp('dq-lsp-cache-')
+    var failure : str = ''
+    try:
+        var test <- OCacheTest()
+        test.Run(compiler, root, source_root)
+    except Exception as error:
+        failure = Format('Cache regression: {}', [error.message])
+    finally:
+        DirRemoveTree(root)
+    endtry
+    Require(failure == '', failure)
+    PrintLn('PASS: persistent interfaces, stable overlays, include invalidation, incomplete include edits, recovery, and no output locks')
+endfunc

@@ -1,0 +1,354 @@
+use json
+
+func Require(ok : bool, message : rostr) ..
+func FileUri(path : str) -> str ..
+func HasField(items : OJson, key : rostr, value : rostr) -> bool ..
+func RequireCompletion(reply : OJson, label : rostr) ..
+func RequireDefinition(reply : OJson, uri : rostr) ..
+
+use collections/strstrmap
+use shell
+
+object OLspClient:
+private
+    m_runner <- OShellRunner()
+    m_outgoing <- OJson()
+    m_incoming <- OJson()
+    m_diagnostics <- OStrStrMap()
+    m_batch : bool
+    m_wire : str = ''
+    m_request_id : int = 0
+
+    func Message(method : str) ..
+    func BeginRequest(method : str) ..
+    func Send() ..
+    func ReadMore(deadline : int64) ..
+    func ReadMessage(deadline : int64) ..
+
+public
+    func *Create(abatch : bool) ..
+    func *Destroy() ..
+    func Start(compiler : str, workspace : str, package_override : rostr = '') ..
+    func Finish(timeout_ms : int = 10000) ..
+    func FinishBatch() ..
+
+    func Initialize() -> int ..
+    func Initialized() ..
+    func OpenDocument(uri : str, text : str) ..
+    func ChangeDocument(uri : str, text : str, version : int) ..
+    func CloseDocument(uri : str) ..
+    func DocumentRequest(method : str, uri : str, line : int = -1, column : int = 0) -> int ..
+    func Shutdown() -> int ..
+    func SendExit() ..
+
+    // The returned result belongs to the current reply, until the next read.
+    func AwaitReply(id : int) -> OJson ..
+    func Diagnostics(uri : str, target : OJson) ..
+    func HasDiagnostics(uri : str) -> bool ..
+    func RequireCleanDiagnostics() ..
+endobject
+
+implementation
+
+use file
+use time
+
+func Require(ok : bool, message : rostr):
+    if not ok:
+        raise Exception(message)
+    endif
+endfunc
+
+func FileUri(path : str) -> str:
+    // Keep the spelling of an editor URI, including paths through a symlink.
+    result = 'file://'
+  #ifdef WINDOWS
+    path = PathSlashSeparators(path)
+    if path.length >= 2 and path[1] == ':':
+        result.Append('/')
+        result.Append(path[:2])
+        path.Delete(0, 2)
+    endif
+  #endif
+    for index : int = 0 count path.length:
+        var c : char = path[index]
+        if ('A' <= c <= 'Z') or ('a' <= c <= 'z') or ('0' <= c <= '9')
+           or c == '/' or c == '-' or c == '_' or c == '.' or c == '~':
+            result.Append(c)
+        else:
+            result.AddFmt('%{:02X}', [c])
+        endif
+    endfor
+endfunc
+
+func HasField(items : OJson, key : rostr, value : rostr) -> bool:
+    for index : int = 0 count items.length:
+        var item : OJson = items.Child(index)
+        var field : OJson = item.ChildByName(key)
+        if field <> nil and field.as_str == value:
+            return true
+        endif
+    endfor
+    return false
+endfunc
+
+func RequireCompletion(reply : OJson, label : rostr):
+    var items : OJson = reply.ChildByName('items')
+    if items == nil:
+        items = reply
+    endif
+    Require(HasField(items, 'label', label), Format('Completion omitted {}: {}', [label, reply.json]))
+endfunc
+
+func RequireDefinition(reply : OJson, uri : rostr):
+    Require(reply.length > 0, Format('No definition for {}: {}', [uri, reply.json]))
+    var item : OJson = reply.Child(0)
+    var target : OJson = item.ChildByName('uri')
+    Require(target <> nil and target.as_str == uri,
+            Format('Expected definition in {}: {}', [uri, reply.json]))
+endfunc
+
+func OLspClient.*Create(abatch : bool):
+    m_batch = abatch
+endfunc
+
+func OLspClient.*Destroy():
+    if not m_runner.Finished():
+        m_runner.Kill()
+    endif
+    m_runner.Join()
+endfunc
+
+func OLspClient.Start(compiler : str, workspace : str, package_override : rostr):
+    use *
+    var project : str = workspace + '/app.dqproj'
+    var args : [*]rostr = [compiler, '--langserver', '--no-use-sys', project]
+    if package_override <> '':
+        args.Append(package_override)
+    endif
+    var cwd : str = GetCurrentPath()
+    SetCurrentPath(workspace)
+    try:
+        if m_batch:
+            Require(m_runner.StartBgWithInput(args[:], m_wire) == 0, 'Could not start batch language server')
+        else:
+            Require(m_runner.StartInteractive(args[:]) == 0, 'Could not start interactive language server')
+        endif
+    finally:
+        SetCurrentPath(cwd)
+    endtry
+    if m_batch:
+        Finish(60000)
+        m_wire = m_runner.out
+    endif
+endfunc
+
+func OLspClient.Finish(timeout_ms : int):
+    use *
+    if not m_batch:
+        m_runner.CloseStdin()
+    endif
+    if not m_runner.WaitFinishMs(timeout_ms):
+        m_runner.Kill()
+        m_runner.Join()
+        raise Exception('Language server did not exit: {}', [m_runner.err])
+    endif
+    m_runner.Join()
+    Require(m_runner.exitcode == 0,
+            Format('Language server exited with code {}: {}', [m_runner.exitcode, m_runner.err]))
+endfunc
+
+func OLspClient.Message(method : str):
+    m_outgoing.Clear()
+    m_outgoing.AddStr('jsonrpc', '2.0')
+    m_outgoing.AddStr('method', method)
+endfunc
+
+func OLspClient.BeginRequest(method : str):
+    Message(method)
+    ++m_request_id
+    m_outgoing.AddNum('id', m_request_id)
+endfunc
+
+func OLspClient.Send():
+    use *
+    var body : str = m_outgoing.json
+    var frame : str = Format('Content-Length: {}\r\n\r\n{}', [body.length, body])
+    if m_batch:
+        m_wire.Append(frame)
+    else:
+        Require(m_runner.WriteStdin(frame), 'Language server closed stdin')
+    endif
+endfunc
+
+func OLspClient.Initialize() -> int:
+    BeginRequest('initialize')
+    var params : OJson = m_outgoing.AddObj('params')
+    params.AddNull('processId')
+    params.AddObj('capabilities')
+    Send()
+    return m_request_id
+endfunc
+
+func OLspClient.Initialized():
+    Message('initialized')
+    m_outgoing.AddObj('params')
+    Send()
+endfunc
+
+func OLspClient.OpenDocument(uri : str, text : str):
+    Message('textDocument/didOpen')
+    var doc : OJson = m_outgoing.ForcePath('params/textDocument')
+    doc.AddStr('uri', uri)
+    doc.AddStr('languageId', 'dq')
+    doc.AddNum('version', 1)
+    doc.AddStr('text', text)
+    Send()
+endfunc
+
+func OLspClient.ChangeDocument(uri : str, text : str, version : int):
+    Message('textDocument/didChange')
+    var params : OJson = m_outgoing.AddObj('params')
+    var doc : OJson = params.AddObj('textDocument')
+    doc.AddStr('uri', uri)
+    doc.AddNum('version', version)
+    var changes : OJson = params.AddArr('contentChanges')
+    var change : OJson = changes.AddObj('')
+    change.AddStr('text', text)
+    Send()
+endfunc
+
+func OLspClient.CloseDocument(uri : str):
+    Message('textDocument/didClose')
+    var doc : OJson = m_outgoing.ForcePath('params/textDocument')
+    doc.AddStr('uri', uri)
+    Send()
+endfunc
+
+func OLspClient.DocumentRequest(method : str, uri : str, line : int, column : int) -> int:
+    BeginRequest('textDocument/' + method)
+    var doc : OJson = m_outgoing.ForcePath('params/textDocument')
+    doc.AddStr('uri', uri)
+    if line >= 0:
+        var position : OJson = m_outgoing.ForcePath('params/position')
+        position.AddNum('line', line)
+        position.AddNum('character', column)
+    endif
+    Send()
+    return m_request_id
+endfunc
+
+func OLspClient.Shutdown() -> int:
+    BeginRequest('shutdown')
+    m_outgoing.AddNull('params')
+    Send()
+    return m_request_id
+endfunc
+
+func OLspClient.SendExit():
+    Message('exit')
+    m_outgoing.AddNull('params')
+    Send()
+endfunc
+
+func OLspClient.ReadMore(deadline : int64):
+    use *
+    Require(not m_batch, 'Truncated language-server batch output')
+    var timeout : int64 = deadline - MilliTime()
+    var chunk : str
+    var count : int = -1
+    if timeout > 0:
+        count = m_runner.ReadStdout(chunk, 4096, timeout)
+    endif
+    if count > 0:
+        m_wire.Append(chunk)
+        return
+    endif
+    var error_text : str
+    m_runner.ReadStderr(error_text, 4096, 0)
+    if count == 0:
+        raise Exception('Language server closed stdout while a reply was expected: {}', [error_text])
+    endif
+    raise Exception('Timed out waiting for a language-server reply: {}', [error_text])
+endfunc
+
+func OLspClient.ReadMessage(deadline : int64):
+    use *
+    var headers : [*]str = []
+    var header_end : int = m_wire.IndexOf('\r\n\r\n')
+    while header_end < 0:
+        Require(m_wire.length <= 8192, 'Language-server response header is too large')
+        ReadMore(deadline)
+        header_end = m_wire.IndexOf('\r\n\r\n')
+    endwhile
+    var length : int = -1
+    headers = StrSplit(m_wire[:header_end], '\r\n')
+    for header :? in headers:
+        var colon : int = header.IndexOf(':')
+        if colon >= 0 and header[:colon].Lower() == 'content-length':
+            Require(length == -1, 'Duplicate Content-Length in language-server response')
+            length = StrToInt(header[colon + 1:].Trim(), -1)
+        endif
+    endfor
+    Require(0 < length <= 64 * 1024 * 1024, 'Invalid Content-Length in language-server response')
+    var start : int = header_end + 4
+    while m_wire.length < start + length:
+        ReadMore(deadline)
+    endwhile
+    m_incoming.Parse(m_wire[start:start + length])
+    m_wire.Delete(0, start + length)
+    Require(m_incoming.ChildByName('error') == nil, m_incoming.json)
+    var method : OJson = m_incoming.ChildByName('method')
+    if method <> nil and method.as_str == 'textDocument/publishDiagnostics':
+        var params : OJson = m_incoming.ChildByName('params')
+        var uri : OJson = params.ChildByName('uri')
+        var items : OJson = params.ChildByName('diagnostics')
+        m_diagnostics[uri.as_str] = items.json
+    endif
+endfunc
+
+func OLspClient.AwaitReply(id : int) -> OJson:
+    use *
+    var deadline : int64 = MilliTime() + 60000
+    while true:
+        ReadMessage(deadline)
+        var reply_id : OJson = m_incoming.ChildByName('id')
+        if reply_id <> nil:
+            Require(reply_id.as_int == id,
+                    Format('Expected reply {}, received {}', [id, m_incoming.json]))
+            result = m_incoming.ChildByName('result')
+            Require(result <> nil, Format('Missing result for reply {}', [id]))
+            return
+        endif
+    endwhile
+    return nil
+endfunc
+
+func OLspClient.FinishBatch():
+    use *
+    while m_wire.length > 0:
+        ReadMessage(0)
+        Require(m_incoming.ChildByName('id') == nil, Format('Unexpected reply: {}', [m_incoming.json]))
+    endwhile
+endfunc
+
+func OLspClient.Diagnostics(uri : str, target : OJson):
+    use *
+    var content : str = m_diagnostics[uri]
+    Require(content <> '', Format('Language server did not publish diagnostics for {}', [uri]))
+    target.Parse(content)
+endfunc
+
+func OLspClient.HasDiagnostics(uri : str) -> bool:
+    var items <- OJson()
+    Diagnostics(uri, items)
+    return items.length > 0
+endfunc
+
+func OLspClient.RequireCleanDiagnostics():
+    use *
+    for index : int = 0 count m_diagnostics.length:
+        Require(m_diagnostics.value[index] == '[]',
+                Format('Unexpected diagnostics for {}: {}', [m_diagnostics.key[index], m_diagnostics.value[index]]))
+    endfor
+endfunc

@@ -55,7 +55,8 @@ func FileWriteText(afname : rostr, adata : strslice) ..
 func FileWriteBytes(afname : rostr, adata : []byte) ..
 
 func FileExists(afname : rostr) -> bool ..
-func FileModifiedTime(afname : rostr) -> int64 ..  // Unix timestamp, or -1 on error
+func FileSize(afname : rostr) -> int64 ..  // Size in bytes, or -1 for a directory or on error
+func FileModifiedTime(afname : rostr) -> float64 ..  // Unix time in seconds, or -1 on error
 func FileRemove(afname : rostr) ..
 
 func DirExists(adir : rostr) -> bool ..
@@ -91,7 +92,8 @@ func libc_opendir(name : ^char) -> pointer                           [[external(
 func libc_closedir(dirp : pointer) -> int                             [[external('closedir')]] ..
 
 #ifdef WINDOWS
-struct SWin32FileAttributeData:
+
+struct SFileInfo:  // WIN32_FILE_ATTRIBUTE_DATA
     file_attributes       : uint32
     creation_time_low     : uint32
     creation_time_high    : uint32
@@ -103,37 +105,44 @@ struct SWin32FileAttributeData:
     file_size_low         : uint32
 endstruct
 
-func win_GetFileAttributesExA(filename : ^char, infolevel : int32, info : ^SWin32FileAttributeData) -> int32 [[external('GetFileAttributesExA')]] ..
+func win_GetFileAttributesExA(filename : ^char, infolevel : int32, info : ^SFileInfo) -> int32 [[external('GetFileAttributesExA')]] ..
 func win_GetCurrentDirectoryA(size : uint32, buffer : ^char) -> uint32 [[external('GetCurrentDirectoryA')]] ..
 func win_SetCurrentDirectoryA(path : ^char) -> int32 [[external('SetCurrentDirectoryA')]] ..
 func win_GetFullPathNameA(path : ^char, size : uint32, buffer : ^char, filepart : ^^char) -> uint32 [[external('GetFullPathNameA')]] ..
-#else
+
+#else  // Linux
+
 struct SFileTimespec:
     tv_sec  : int64
-    tv_nsec : int64
+    tv_nsec : uint32
+    __pad   : int32
 endstruct
 
-struct SFileStat:
-    st_dev     : uint64
-    st_ino     : uint64
-    st_nlink   : uint64
-    st_mode    : uint32
-    st_uid     : uint32
-    st_gid     : uint32
-    __pad0     : int32
-    st_rdev    : uint64
-    st_size    : int64
-    st_blksize : int64
-    st_blocks  : int64
-    st_atim    : SFileTimespec
-    st_mtim    : SFileTimespec
-    st_ctim    : SFileTimespec
-    __glibc_reserved : [3]int64
+// statx uses the same layout on every Linux architecture.
+struct SFileInfo:
+    stx_mask            : uint32
+    stx_blksize         : uint32
+    stx_attributes      : uint64
+    stx_nlink           : uint32
+    stx_uid             : uint32
+    stx_gid             : uint32
+    stx_mode            : uint16
+    __pad               : uint16
+    stx_ino             : uint64
+    stx_size            : uint64
+    stx_blocks          : uint64
+    stx_attributes_mask : uint64
+    stx_atime           : SFileTimespec
+    stx_btime           : SFileTimespec
+    stx_ctime           : SFileTimespec
+    stx_mtime           : SFileTimespec
+    __unused           : [16]uint64  // Remaining fields of the 256-byte record
 endstruct
 
-func libc_stat(pathname : ^char, statbuf : ^SFileStat) -> int [[external('stat')]] ..
+func libc_statx(dirfd : int32, pathname : ^char, flags : int32, mask : uint32, info : ^SFileInfo) -> int32 [[external('statx')]] ..
 func libc_getcwd(buffer : ^char, size : uint) -> ^char [[external('getcwd')]] ..
 func libc_chdir(path : ^char) -> int [[external('chdir')]] ..
+
 #endif
 
 //--------------------------------------------------------------------------
@@ -154,24 +163,51 @@ func FileExists(afname : rostr) -> bool:
     return libc_access(afname, ACCESS_EXISTS) == 0
 endfunc
 
-func FileModifiedTime(afname : rostr) -> int64:
+func SFileInfo.Load(afname : rostr) -> bool:
     if afname == '':
+        return false
+    endif
+  #ifdef WINDOWS
+    return @..win_GetFileAttributesExA(afname, 0, %self) <> 0
+  #else
+    const AT_FDCWD : int32 = -100
+    const STATX_BASIC_STATS : uint32 = 0x7FF
+    return @..libc_statx(AT_FDCWD, afname, 0, STATX_BASIC_STATS, %self) == 0
+  #endif
+endfunc
+
+func FileSize(afname : rostr) -> int64:
+    var info : SFileInfo = {}
+    if not info.Load(afname):
         return -1
     endif
   #ifdef WINDOWS
-    var data : SWin32FileAttributeData = {}
-    if win_GetFileAttributesExA(afname, 0, %data) == 0:
+    const FILE_ATTRIBUTE_DIRECTORY : uint32 = 0x10
+    if (info.file_attributes & FILE_ATTRIBUTE_DIRECTORY) <> 0:
         return -1
     endif
-    var filetime : int64 = int64(data.last_write_time_high) * 4294967296
-                            + int64(data.last_write_time_low)
-    return filetime div 10000000 - 11644473600
+    return (int64(info.file_size_high) << 32) | int64(info.file_size_low)
   #else
-    var statbuf : SFileStat = {}
-    if libc_stat(afname, %statbuf) <> 0:
+    const S_IFMT : uint16 = 0xF000
+    const S_IFDIR : uint16 = 0x4000
+    if (info.stx_mode & S_IFMT) == S_IFDIR:
         return -1
     endif
-    return statbuf.st_mtim.tv_sec
+    return info.stx_size
+  #endif
+endfunc
+
+func FileModifiedTime(afname : rostr) -> float64:
+    var info : SFileInfo = {}
+    if not info.Load(afname):
+        return -1
+    endif
+  #ifdef WINDOWS
+    const FILETIME_UNIX_EPOCH : int64 = 116444736000000000
+    var filetime : int64 = (int64(info.last_write_time_high) << 32) | int64(info.last_write_time_low)
+    return float64(filetime - FILETIME_UNIX_EPOCH) / 10000000
+  #else
+    return float64(info.stx_mtime.tv_sec) + float64(info.stx_mtime.tv_nsec) / 1000000000
   #endif
 endfunc
 

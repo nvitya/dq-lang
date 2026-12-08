@@ -105,12 +105,12 @@ func HttpDateFromUnix(atime : int64) -> str:
 endfunc
 
 func FileHttpDate(afname : rostr) -> str:
-    var modified_time : int64 = FileModifiedTime(afname)
+    var modified_time : float64 = FileModifiedTime(afname)
     if modified_time < 0:
         return ''
     endif
 
-    return HttpDateFromUnix(modified_time)
+    return HttpDateFromUnix(Floor(modified_time))
 endfunc
 
 func IsUrlPathSafe(auri : strslice) -> bool:

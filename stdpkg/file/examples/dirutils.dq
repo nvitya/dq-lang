@@ -81,7 +81,7 @@ func ODirReader.Open(adir : strslice):
         raise EFileError('ODirReader.Open: empty directory name')
     endif
 
-    var path : str = adir
+    var path : str = @.PathPlatformSeparators(adir)
     m_handle = @.libc_opendir(path.pchar)
     if m_handle == nil:
         raise EFileError('ODirReader.Open: cannot open directory: {}', [path])

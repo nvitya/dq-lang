@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.12"
+#define DQ_COMPILER_VERSION  "0.99.13"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.99.13:
+  - @file extended with FileSize() and FileModifiedTime() returns float64 @time.Time() compatible timestamp
 v0.99.12:
   - Added .as_int, .GetAsInt(), .SetAsInt() helpers to the OJson
 v0.99.11:

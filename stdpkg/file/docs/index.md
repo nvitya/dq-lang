@@ -9,7 +9,7 @@ FileWriteText("hello.txt", "hello\n")
 var text : str = FileReadText("hello.txt")
 ```
 
-Errors raise `EFileError`.
+The read and write helpers raise `EFileError` if they cannot open the file.
 
 ## `OFile`
 
@@ -49,10 +49,20 @@ FileWriteText(name, text)
 FileWriteBytes(name, bytes)
 
 FileExists(name)
+FileSize(name)
+FileModifiedTime(name)
 FileRemove(name)
 ```
 
 `FileExists` returns false for directories.
+
+`FileSize` returns the size in bytes as an `int64`. It returns `0` for an empty
+file and `-1` for directories, missing files, empty paths, or other lookup errors.
+
+`FileModifiedTime` returns the last modification time as `float64` seconds since
+the Unix epoch, including fractional seconds. It uses the same units as
+`@time.Time()` and returns `-1` on a lookup error.
+
 `FileRemove` removes an existing file and raises `EFileError` for an empty,
 missing, or unremovable file.
 

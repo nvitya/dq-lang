@@ -1092,6 +1092,43 @@ LlValue * OPropertyExpr::GenerateAddress(OScope * scope)
   throw logic_error("A property does not have an address");
 }
 
+OPropertyViewExpr::OPropertyViewExpr(OPropertyExpr * aproperty)
+  : property_expr(aproperty)
+{
+  ptype = property_expr->ResolvedType();
+}
+
+bool OPropertyViewExpr::PrepareTemporary(OStmtBlock * owner)
+{
+  if (property_expr->HasStableStorage() || !ptype->RequiresCleanup()) return true;
+  if (!owner) return false;
+
+  // Slices borrow from the getter result, which must live past the brackets.
+  temporary = owner->AddManagedTemporary(property_expr->property->scpos, ptype, "property.value");
+  return true;
+}
+
+LlValue * OPropertyViewExpr::GenerateAddress(OScope * scope)
+{
+  if (property_expr->HasStableStorage())
+  {
+    OValSymProperty * property = property_expr->property;
+    return property_expr->GenerateFieldAddress(scope, property->read_accessor, property->read_decl_type);
+  }
+
+  LlValue * address = temporary ? temporary->ll_value
+      : CreateEntryBlockAlloca(ptype->GetLlType(), nullptr, "property.value");
+  LlValue * value = property_expr->Generate(scope);
+  if (temporary) temporary->GenerateCleanup(scope);
+  ll_builder.CreateStore(value, address);
+  return address;
+}
+
+void OPropertyViewExpr::FoldChildren()
+{
+  property_expr->FoldChildren();
+}
+
 LlValue * OPropertyExpr::Generate(OScope * scope)
 {
   if (!property || !property->read_accessor)

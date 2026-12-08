@@ -2267,7 +2267,7 @@ bool ODqCompParser::ReadObjectProperty(OTypeObject * object_type, EMemberVisibil
   if (scf->CheckSymbol("["))
   {
     scf->SkipWhite();
-    indexed = !scf->IsIntLiteral();
+    indexed = !scf->CheckSymbol("]", false) && !scf->CheckSymbol("*", false) && !scf->IsIntLiteral();
   }
   scf->SetCurPos(type_start);
 

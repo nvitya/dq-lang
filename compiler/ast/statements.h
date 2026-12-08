@@ -105,7 +105,17 @@ public:
     return astmt;
   }
 
+  OValSym * AddManagedTemporary(OScPosition & pos, OType * type, const string & name)
+  {
+    auto & temporary = managed_temporaries.emplace_back(make_unique<OValSym>(pos, name, type));
+    scope->owned_objects.push_back(temporary.get());
+    return temporary.get();
+  }
+
   void Generate();
+
+private:
+  vector<unique_ptr<OValSym>> managed_temporaries;
 };
 
 class OStmtVarDecl : public OStmt

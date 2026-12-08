@@ -2747,8 +2747,8 @@ void ODqCompParserExpr::HandleUnknownMemberError(
 ODqCompParserExpr::EPostfixResult ODqCompParserExpr::ParsePostfixIndexOrSlice(
     OExpr *& result, OLValueExpr * lval, ETypeKind tk)
 {
-  if (auto * property_expr = dynamic_cast<OPropertyExpr *>(result);
-      property_expr && property_expr->property->IsIndexed() && property_expr->indices.empty()
+  auto * property_expr = dynamic_cast<OPropertyExpr *>(result);
+  if (property_expr && property_expr->property->IsIndexed() && property_expr->indices.empty()
       && scf->CheckSymbol("["))
   {
     if (!ParsePropertyIndices(property_expr))
@@ -2770,17 +2770,18 @@ ODqCompParserExpr::EPostfixResult ODqCompParserExpr::ParsePostfixIndexOrSlice(
       Error(DQERR_MEMBER_UNKNOWN, "default property", result_object_type->name);
       return EPostfixResult::Stop;
     }
-    auto * property_expr = new OPropertyExpr(result, default_property);
-    result = property_expr;
-    if (!ParsePropertyIndices(property_expr))
+    auto * default_expr = new OPropertyExpr(result, default_property);
+    result = default_expr;
+    if (!ParsePropertyIndices(default_expr))
     {
       return EPostfixResult::Stop;
     }
-    CheckPropertyReadable(property_expr);
+    CheckPropertyReadable(default_expr);
     return EPostfixResult::Continue;
   }
 
-  // Array/slice/dynamic-array/embstr/string index on any lvalue: x[i], or slice x[a:b]
+  // Once read, a property's value uses the same brackets as other containers.
+  if (property_expr) tk = resolved_result_type->kind;
   if (lval
       && (TK_ARRAY == tk or TK_ARRAY_SLICE == tk or TK_DYN_ARRAY == tk or TK_EMBSTR == tk
           or TK_DYNSTR == tk or TK_STRSLICE == tk || TK_ROSTR == tk)
@@ -2798,10 +2799,18 @@ ODqCompParserExpr::EPostfixResult ODqCompParserExpr::ParsePostfixIndexOrSlice(
       result = nullptr;
       return EPostfixResult::Stop;
     }
-    if (auto * property = dynamic_cast<OPropertyExpr *>(lval))
+    if (property_expr)
     {
-      Error(DQERR_PROPERTY_NOT_ADDRESSABLE, property->property->name);
-      return EPostfixResult::Stop;
+      if (supress_varinit_check && !unevaluated_operand && !property_expr->property->read_accessor)
+      {
+        Error(DQERR_PROPERTY_WRITE_ONLY, property_expr->property->name);
+      }
+      auto * view = new OPropertyViewExpr(property_expr);
+      if (!unevaluated_operand && !view->PrepareTemporary(curblock && curvsfunc ? curvsfunc->body : nullptr))
+      {
+        Error(DQERR_NOT_SUPPORTED, "indexing or slicing a managed temporary outside a function");
+      }
+      result = lval = view;
     }
     OExpr * indexexpr = nullptr;
     OExpr * endexpr = nullptr;
@@ -2876,7 +2885,15 @@ ODqCompParserExpr::EPostfixResult ODqCompParserExpr::ParsePostfixIndexOrSlice(
     array_index_context_len = prev_context_len;
     array_index_context_lval = prev_context_lval;
     array_index_context_wchar = prev_context_wchar;
-    result = new OLValueIndex(lval, lval->ptype, indexexpr);
+    auto * index = new OLValueIndex(lval, lval->ptype, indexexpr);
+    if (property_expr && (TK_DYNSTR == tk || TK_EMBSTR == tk))
+    {
+      result = new OIndexValueExpr(index);
+    }
+    else
+    {
+      result = index;
+    }
     return EPostfixResult::Continue;
   }
 

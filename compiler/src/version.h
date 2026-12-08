@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.16"
+#define DQ_COMPILER_VERSION  "0.99.17"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.99.17:
+  - Fixing indexing and slicing for non-indexed properties
 v0.99.16:
   - Interactive mode for OShellRunner
 v0.99.15:

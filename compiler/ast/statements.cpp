@@ -61,6 +61,13 @@ void OStmtBlock::Generate()
   llvm::SaveAndRestore<OScope *> current_scope(g_compiler->ll_codegen_scope, scope);
   LlFunction * ll_func = ll_builder.GetInsertBlock()->getParent();
 
+  for (const auto & temporary : managed_temporaries)
+  {
+    LlType * type = temporary->ptype->GetLlType();
+    temporary->ll_value = CreateEntryBlockAlloca(type, nullptr, temporary->name);
+    ll_builder.CreateStore(llvm::Constant::getNullValue(type), temporary->ll_value);
+  }
+
   LlBasicBlock * saved_unwind_lpad_bb = scope->exception_cleanup_bb; // We repurpose exception_cleanup_bb as unwind_lpad_bb
   LlBasicBlock * saved_unwind_cleanup_bb = scope->unwind_cleanup_bb;
 

@@ -28,6 +28,7 @@ LlValue * GenerateFunctionCall(OScope * scope, OValSymFunc * vsfunc,
 
 enum EBinOp : int;
 class OFuncParam;
+class OStmtBlock;
 
 class OExprTypeConv : public OExpr
 {
@@ -206,6 +207,17 @@ public:
   void       CollectDqmIfDeps(const OValSymConstExpr * cexpr, const function<void(OType *)> & on_type, const function<void(OValSym *)> & on_sym) const override;
 };
 
+class OIndexValueExpr : public OExpr
+{
+public:
+  explicit OIndexValueExpr(OLValueIndex * aindex) : index(aindex) { ptype = index->ptype; }
+  LlValue * Generate(OScope * scope) override { return index->Generate(scope); }
+  void FoldChildren() override { index->FoldChildren(); }
+
+private:
+  unique_ptr<OLValueIndex> index;
+};
+
 // A property can be an assignment target, but it is never addressable storage.
 class OPropertyExpr : public OLValueExpr
 {
@@ -229,6 +241,20 @@ public:
   LlValue * GenerateFieldAddress(OScope * scope, OValSym * accessor, OCompoundType * decl_type,
                                  LlValue * ll_receiver = nullptr);
   void FoldChildren() override;
+};
+
+// Storage for applying brackets to the value read from a property.
+class OPropertyViewExpr : public OLValueExpr
+{
+public:
+  explicit OPropertyViewExpr(OPropertyExpr * aproperty);
+  bool PrepareTemporary(OStmtBlock * owner);
+  LlValue * GenerateAddress(OScope * scope) override;
+  void FoldChildren() override;
+
+private:
+  unique_ptr<OPropertyExpr> property_expr;
+  OValSym * temporary = nullptr;
 };
 
 class OArraySliceExpr : public OExpr

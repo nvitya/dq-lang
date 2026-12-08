@@ -1,0 +1,56 @@
+// Brackets can operate on a view returned by a property.
+
+use libc/stdio
+
+object OViews:
+private
+    filename : rostr = 'sample.scfg'
+    values : [3]int = [10, 20, 30]
+    name_calls : int = 0
+
+    func GetName() -> strslice:
+        ++name_calls
+        return filename
+    endfunc
+
+    func GetValues(start : int) -> []int:
+        return values[start:]
+    endfunc
+
+    func GetAll() -> []int:
+        return GetValues(0)
+    endfunc
+
+    func GetDynamic() -> [*]int:
+        return [40, 50, 60]
+    endfunc
+
+public
+    property name : strslice read GetName
+    property full_name : rostr read filename
+    property calls : int read name_calls
+    property all_values : []int read GetAll
+    property fixed_values : [3]int read values
+    property dynamic_values : [*]int read GetDynamic
+    property tail : [start : int][]int default read GetValues
+endobject
+
+func IsStem(text : strslice) -> bool:
+    return text == 'sample'
+endfunc
+
+func *Main():
+    var obj <- OViews()
+    var matches : bool = IsStem(obj.name[:obj.name.IndexOf('.scfg')])
+    printf('property.view.text = %d %d %d %d\n',
+           matches, obj.name[0] == 's', obj.full_name[1] == 'a', obj.calls)
+    //?check('property.view.text', '1 1 1 3')
+
+    var middle : []int = obj.tail[0][1:2]
+    printf('property.view.array = %d %d %d %d\n', middle.length, middle[0], obj[1][1], obj.all_values[0])
+    //?check('property.view.array', '1 20 30 10')
+
+    var tail : []int = obj.dynamic_values[1:]
+    printf('property.value.array = %d %d %d\n', obj.fixed_values[0], obj.dynamic_values[0], tail[0])
+    //?check('property.value.array', '10 40 50')
+endfunc

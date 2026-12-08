@@ -72,8 +72,25 @@ func CheckMetadata() -> bool:
     return ok
 endfunc
 
+func CheckBrackets(obj : OTextProperties) -> bool:
+    var part : strslice = obj.calculated[1:]
+    var ok : bool = obj.direct[0] == 'h' and obj.direct[:2] == 'he'
+    for i : int = 0 count 1001:
+        if i == 1000:
+            return ok and part == 'ello!'
+        endif
+        ok = ok and obj.calculated[5] == '!' and obj.item[7][5] == '7'
+    endfor
+    return false
+endfunc
+
 func *Main():
     var baseline : int64 = heap_allocated_size
     CheckMetadata()
     printf('property.metadata.cleanup = %d\n', heap_allocated_size == baseline) //?check('property.metadata.cleanup', '1')
+
+    var obj <- OTextProperties()
+    baseline = heap_allocated_size
+    printf('property.string.brackets = %d\n', CheckBrackets(obj)) //?check('property.string.brackets', '1')
+    printf('property.string.cleanup = %d\n', heap_allocated_size == baseline) //?check('property.string.cleanup', '1')
 endfunc

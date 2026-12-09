@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.17"
+#define DQ_COMPILER_VERSION  "0.99.18"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.99.18:
+  - Language server fix for object member completitions
 v0.99.17:
   - Fixing indexing and slicing for non-indexed properties
 v0.99.16:

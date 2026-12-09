@@ -193,6 +193,8 @@ public:
   OValSym *          vsresult = nullptr;
   OCompoundType *    owner_compound_type = nullptr;
   OValSym *          receiver_arg = nullptr;
+  OScPosition        scpos_body_start;
+  OScPosition        scpos_body_end;
   OScPosition        scpos_endfunc;
   OStmtBlock *       body;
   string             asm_body;

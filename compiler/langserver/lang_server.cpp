@@ -219,6 +219,15 @@ static bool ReadDocumentSymbol(const TJsonNode & json_symbol, SDocumentSymbol & 
   rsymbol.kind = int(JsonInteger(JsonChild(json_symbol, "kind"), 13));
   rsymbol.line = int(JsonInteger(JsonChild(json_symbol, "line"), 1));
   rsymbol.column = int(JsonInteger(JsonChild(json_symbol, "column"), 1));
+  if (const TJsonNode * body = JsonChild(json_symbol, "body"); body && JsonString(*body, "path", path))
+  {
+    auto start = JsonInteger(JsonChild(*body, "start"), -1);
+    auto end = JsonInteger(JsonChild(*body, "end"), -1);
+    if (start >= 0 && end >= start)
+    {
+      rsymbol.body = {SourcePathIdentity(path).string(), size_t(start), size_t(end)};
+    }
+  }
   const TJsonNode * json_children = JsonChild(json_symbol, "children");
   if (!json_children || json_children->GetKind() != nkArray) return true;
   for (int index = 0; index < json_children->GetCount(); ++index)
@@ -1025,6 +1034,23 @@ static int DocumentSymbolToCompletionKind(int kind)
   return 6; // Variable default
 }
 
+const SDocumentSymbol * ODqLanguageServer::FindMethodOwner(const string & path, size_t cursor) const
+{
+  auto worker = worker_cache.find(path);
+  if (worker == worker_cache.end()) return nullptr;
+  for (const SDocumentSymbol & symbol : worker->second.document_symbols)
+  {
+    for (const SDocumentSymbol & member : symbol.children)
+    {
+      if (member.body && member.body->path == path && member.body->start <= cursor && cursor <= member.body->end)
+      {
+        return &symbol;
+      }
+    }
+  }
+  return nullptr;
+}
+
 void ODqLanguageServer::Handle(const TJsonNode & request)
 {
   string method;
@@ -1164,9 +1190,16 @@ void ODqLanguageServer::Handle(const TJsonNode & request)
     size_t line_end = document.text.find('\n', line_start);
     if (line_end == string::npos) line_end = document.text.size();
     
-    size_t cursor = min(line_end, line_start + character);
+    size_t cursor = line_start;
+    // LSP columns use UTF-16 code units, but method body offsets count bytes.
+    while (cursor < line_end && character > 0)
+    {
+      int bytes = Utf8CharBytes(static_cast<unsigned char>(document.text[cursor]));
+      cursor = min(line_end, cursor + bytes);
+      character -= (bytes == 4 ? 2 : 1);
+    }
     size_t prefix_start = cursor;
-    while (prefix_start > line_start && (isalnum(document.text[prefix_start - 1]) || document.text[prefix_start - 1] == '_'))
+    while (prefix_start > line_start && IsIdentifierChar(document.text[prefix_start - 1]))
     {
       prefix_start--;
     }
@@ -1182,7 +1215,7 @@ void ODqLanguageServer::Handle(const TJsonNode & request)
       else
       {
         size_t ns_start = dot_pos;
-        while (ns_start > line_start && (isalnum(document.text[ns_start - 1]) || document.text[ns_start - 1] == '_'))
+        while (ns_start > line_start && IsIdentifierChar(document.text[ns_start - 1]))
         {
           ns_start--;
         }
@@ -1203,7 +1236,8 @@ void ODqLanguageServer::Handle(const TJsonNode & request)
     }
     
     TJsonNode result(nkArray);
-    const auto local_namespaces = document_local_namespaces.find(SourcePathIdentity(document.path).string());
+    string path = SourcePathIdentity(document.path).string();
+    const auto local_namespaces = document_local_namespaces.find(path);
     auto find_namespace = [&](const string & ns_name) -> const vector<SDocumentSymbol> *
     {
       if ((ns_name == ".") || (ns_name == ".."))
@@ -1222,9 +1256,8 @@ void ODqLanguageServer::Handle(const TJsonNode & request)
       // Unqualified lookup contains the merged core scopes and every module imported with `use`.
       // Keep type member scopes out: they are recorded in `namespaces` too for member completion.
       unordered_set<string> completed_names;
-      auto add_namespace_symbols = [&](const string & ns_name)
+      auto add_symbols = [&](const vector<SDocumentSymbol> * symbols)
       {
-        const vector<SDocumentSymbol> * symbols = find_namespace(ns_name);
         if (!symbols) return;
         for (const auto & symbol : *symbols)
         {
@@ -1235,16 +1268,17 @@ void ODqLanguageServer::Handle(const TJsonNode & request)
         }
       };
 
+      if (const SDocumentSymbol * owner = FindMethodOwner(path, cursor)) add_symbols(&owner->children);
       const char* merged_scopes[] = { "..", ".", "dq", "def" };
       for (const char* ns : merged_scopes)
       {
-        add_namespace_symbols(ns);
+        add_symbols(find_namespace(ns));
       }
       vector<string> used_module_scopes(module_namespaces.begin(), module_namespaces.end());
       std::sort(used_module_scopes.begin(), used_module_scopes.end());
       for (const string & ns : used_module_scopes)
       {
-        add_namespace_symbols(ns);
+        add_symbols(find_namespace(ns));
       }
     }
     else

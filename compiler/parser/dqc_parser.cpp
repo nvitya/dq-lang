@@ -1844,7 +1844,15 @@ void ODqCompParser::ReadFunctionBody(OValSymFunc * bodyfunc)
     return;
   }
 
-  ReadStatementBlock(bodyfunc->body, "endfunc");
+  bool track_body = g_opt.langserver_worker && bodyfunc->receiver_arg;
+  if (track_body) scf->SaveCurPos(bodyfunc->scpos_body_start);
+  string block_end;
+  ReadStatementBlock(bodyfunc->body, "endfunc", track_body ? &block_end : nullptr);
+  if (track_body)
+  {
+    if (block_end.empty()) scf->SaveCurPos(bodyfunc->scpos_body_end);
+    else bodyfunc->scpos_body_end = scf->prevpos;
+  }
 
   bodyfunc->scpos_endfunc = scf->prevpos;
   bodyfunc->has_body = true;

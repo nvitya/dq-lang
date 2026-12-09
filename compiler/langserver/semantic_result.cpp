@@ -219,7 +219,17 @@ void AddCompoundMembers(TJsonNode & json_parent, const OCompoundType & compound)
   TJsonNode & json_members = json_parent.Add("children").GetAsArray();
   for (const SMember & member : members)
   {
-    AddSymbol(json_members, *member.symbol, member.kind);
+    TJsonNode * json_member = nullptr;
+    AddSymbol(json_members, *member.symbol, member.kind, &json_member);
+    const auto * method = dynamic_cast<const OValSymFunc *>(member.symbol);
+    if (!method) continue;
+    const OScPosition & start = method->scpos_body_start;
+    const OScPosition & end = method->scpos_body_end;
+    if (!start.scfile || start.scfile != end.scfile) continue;
+    TJsonNode & body = json_member->Add("body").GetAsObject();
+    body.Add("path", start.scfile->fullpath);
+    body.Add("start", static_cast<long long>(start.pos - start.scfile->pstart));
+    body.Add("end", static_cast<long long>(end.pos - start.scfile->pstart));
   }
 }
 

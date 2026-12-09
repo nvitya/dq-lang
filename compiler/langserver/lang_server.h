@@ -19,6 +19,7 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <unordered_map>
 #include <unordered_set>
@@ -49,12 +50,20 @@ struct SDiagnostic
 
 struct SDocumentSymbol
 {
+  struct SBody
+  {
+    string path;
+    size_t start;
+    size_t end;
+  };
+
   string path;
   string name;
   string type_name;
   int kind = 13;
   int line = 1;
   int column = 1;
+  optional<SBody> body;
   vector<SDocumentSymbol> children;
 };
 
@@ -134,6 +143,7 @@ private:
   void PublishDiagnostics(const SDocument & document, const vector<SDiagnostic> & diagnostics);
   TJsonNode DocumentSymbolsJson(const SDocument & document) const;
   TJsonNode DefinitionJson(const SDocument & document, int line, int character) const;
+  const SDocumentSymbol * FindMethodOwner(const string & path, size_t cursor) const;
   void FlushPendingAnalysis();
   void Reanalyze();
   bool IsWorkerCacheFresh(const SWorkerResult & cached) const;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compiler/LSP regressions for import diagnostics and unsaved source aliases.
+"""Compiler/LSP regressions for imports, unsaved edits, and completion.
 
 Run: python3 tools/test-langserver.py --compiler build/dq-comp
 """
@@ -271,6 +271,33 @@ def run_cache(compiler):
                     assert not analyze() and not diagnostics[module.as_uri()], diagnostics
                 send('textDocument/didClose', {'textDocument': {'uri': module.as_uri()}})
                 assert not analyze(), diagnostics
+
+                filters = root / 'filters.dq'
+                filter_text = '''object OFilter:
+private
+    winsize : int = 1
+public
+    func Next() -> int ..
+endobject
+
+implementation
+
+func OFilter . Next() -> int:
+    return 32 / win
+endfunc
+
+func Outside() -> int { return 32 / win }
+'''
+                open_document(filters, filter_text)
+                for expression, expected in [('    return 32 / win', True),
+                                             ('func Outside() -> int { return 32 / win', False)]:
+                    line = next(i for i, text in enumerate(filter_text.splitlines()) if text.startswith(expression))
+                    items = request('textDocument/completion', {
+                        'textDocument': {'uri': filters.as_uri()},
+                        'position': {'line': line, 'character': len(expression)}
+                    })
+                    assert any(item['label'] == 'winsize' for item in items) == expected, expression
+
                 request('shutdown', None)
                 send('exit')
                 process.wait(timeout=10)
@@ -280,7 +307,7 @@ def run_cache(compiler):
                     process.kill()
                     process.wait()
         assert not list(temporary.iterdir()), 'Server did not clean up its private cache'
-        print('PASS: persistent interfaces, stable overlays, include invalidation, incomplete include edits, recovery, and no output locks')
+        print('PASS: persistent interfaces, stable overlays, include invalidation, recovery, no output locks, and method completion')
 
 
 if __name__ == '__main__':

@@ -172,6 +172,30 @@ private
         endfor
     endfunc
 
+    func CheckEmbeddedArrayDiagnostics(root : str):
+        use *
+        const SOURCE : rostr = '''
+            object OFilter:
+                func Next() -> int { return 1 }
+            endobject
+
+            object OBank:
+                filters <- [2]OFilter()
+                func Read() -> int:
+                    return filters[1].Next()
+                endfunc
+            endobject
+            '''
+        var uri : str = FileUri(root + '/filter_bank.dq')
+        m_client.OpenDocument(uri, SOURCE)
+        m_client.AwaitReply(m_client.DocumentRequest('documentSymbol', uri))
+        Require(not m_client.HasDiagnostics(uri), 'Unexpected diagnostics on an embedded object array')
+
+        m_client.ChangeDocument(uri, StrReplace(SOURCE, 'return filters[1].Next()', 'delete filters[1]'), 2)
+        m_client.AwaitReply(m_client.DocumentRequest('documentSymbol', uri))
+        Require(m_client.HasDiagnostics(uri), 'Expected a diagnostic when deleting an embedded array element')
+    endfunc
+
 public
     func Run(compiler : str, root : str, source_root : str):
         use *
@@ -243,6 +267,7 @@ public
         m_client.CloseDocument(m_module_uri)
         Require(not Analyze(), 'Closing the module overlay did not clear diagnostics')
         CheckMethodCompletion(root)
+        CheckEmbeddedArrayDiagnostics(root)
         m_client.AwaitReply(m_client.Shutdown())
         m_client.SendExit()
         m_client.Finish()
@@ -265,5 +290,5 @@ func RunCache(compiler : str, source_root : str):
         DirRemoveTree(root)
     endtry
     Require(failure == '', failure)
-    PrintLn('PASS: persistent interfaces, stable overlays, include invalidation, recovery, no output locks, and method completion')
+    PrintLn('PASS: persistent interfaces, stable overlays, include invalidation, recovery, no output locks, method completion, and embedded array diagnostics')
 endfunc

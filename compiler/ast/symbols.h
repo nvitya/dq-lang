@@ -317,7 +317,7 @@ private:
   OTypeArraySlice *  slice_type = nullptr;  // cached slice type
   OTypeDynArray *    dyn_array_type = nullptr; // cached dynamic array type
   OTypeAutoFree *    autofree_type = nullptr;  // cached ownership-qualified type
-  map<uint32_t, OTypeArray *>  array_types; // cached fixed-size array types
+  map<pair<uint32_t, bool>, OTypeArray *> array_types; // cached fixed-size array types
 
 public:
   ETypeKind    kind;
@@ -368,7 +368,7 @@ public:
   virtual bool       ContainsManagedStorage() const;
   virtual bool       SupportsUnionStorage() const;
   OTypePointer *     GetPointerType();
-  OTypeArray *       GetArrayType(uint32_t alength);
+  OTypeArray *       GetArrayType(uint32_t alength, bool aembedded_objects = false);
   OTypeArraySlice *  GetSliceType();
   OTypeDynArray *    GetDynArrayType();
   OTypeAutoFree *    GetAutoFreeType();

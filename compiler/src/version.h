@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.99.18"
+#define DQ_COMPILER_VERSION  "0.100.0"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.100.0:
+  - Supporting array of embedded objects: `var objarr <- [3] OSome()`
 v0.99.18:
   - Language server fix for object member completitions
 v0.99.17:

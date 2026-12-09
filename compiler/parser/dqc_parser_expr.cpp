@@ -713,7 +713,7 @@ OType * ODqCompParserExpr::ParseTypeSpec(bool aemit_errors, bool allow_varargs)
       return nullptr;
     }
     OExpr::DeleteTree(arrlen_expr);
-    if (arrlen <= 0)
+    if (arrlen <= 0 || arrlen > numeric_limits<uint32_t>::max())
     {
       if (aemit_errors)
       {
@@ -2098,7 +2098,14 @@ OExpr * ODqCompParserExpr::ParseArrayIndexOfMethod(OExpr * receiver_expr, OLValu
   OType * elemtype = nullptr;
   if (TK_ARRAY == arraytype->kind)
   {
-    elemtype = static_cast<OTypeArray *>(arraytype)->elemtype;
+    auto * array = static_cast<OTypeArray *>(arraytype);
+    if (array->embedded_objects)
+    {
+      Error(DQERR_NOT_SUPPORTED, "IndexOf on an embedded object array");
+      delete receiver_expr;
+      return nullptr;
+    }
+    elemtype = array->elemtype;
   }
   else if (TK_ARRAY_SLICE == arraytype->kind)
   {
@@ -2860,6 +2867,15 @@ ODqCompParserExpr::EPostfixResult ODqCompParserExpr::ParsePostfixIndexOrSlice(
       array_index_context_len = prev_context_len;
       array_index_context_lval = prev_context_lval;
       array_index_context_wchar = prev_context_wchar;
+      if (auto * array = dynamic_cast<OTypeArray *>(lval->ResolvedType()); array && array->embedded_objects)
+      {
+        Error(DQERR_NOT_SUPPORTED, "slicing an embedded object array");
+        OExpr::DeleteTree(indexexpr);
+        OExpr::DeleteTree(endexpr);
+        delete result;
+        result = nullptr;
+        return EPostfixResult::Stop;
+      }
       if (lval->ResolvedType()->IsString())
       {
         result = new OStringSliceExpr(lval, indexexpr, endexpr, inclusive_slice);
@@ -4403,11 +4419,22 @@ bool ODqCompParserExpr::ParseEmbeddedObjectBinding(const string & name, SEmbedde
     return false;
   }
 
-  binding.object_type = dynamic_cast<OTypeObject *>(binding.ptype->ResolveAlias());
+  auto * array_type = dynamic_cast<OTypeArray *>(binding.ptype->ResolveAlias());
+  OType * element_type = array_type ? array_type->elemtype : binding.ptype;
+  binding.object_type = dynamic_cast<OTypeObject *>(element_type->ResolveAlias());
   if (!binding.object_type)
   {
     StatementError(DQERR_TYPE_EXPECTED, "object", binding.ptype->name);
     return false;
+  }
+  if (array_type)
+  {
+    if (!array_type->arraylength || array_type->arraylength > numeric_limits<int32_t>::max())
+    {
+      StatementError(DQERR_ARRAY_SIZESPEC);
+      return false;
+    }
+    binding.ptype = binding.object_type->GetArrayType(array_type->arraylength, true);
   }
   if (binding.object_type->is_abstract)
   {
@@ -4504,6 +4531,30 @@ OLValueExpr * ODqCompParserExpr::CreateImplicitMethodReceiver(OCompoundType * me
   return CreateVarExpr(curvsfunc->receiver_arg);
 }
 
+bool ODqCompParserExpr::CheckEmbeddedElementLifecycle(OValSymFunc * method, OExpr * receiver)
+{
+  auto * index = dynamic_cast<OLValueIndex *>(receiver);
+  if (!index || !index->IsFixedObjectStorageExpr() || OSF_NONE == method->object_specfunc_kind)
+  {
+    return true;
+  }
+
+  auto * field = dynamic_cast<OLValueMember *>(index->base);
+  auto * owner = dynamic_cast<OLValueVar *>(field ? field->base : nullptr);
+  if (OSF_CREATE == method->object_specfunc_kind && curvsfunc && owner
+      && owner->pvalsym == curvsfunc->receiver_arg && field->structtype == curvsfunc->owner_compound_type
+      && OSF_CREATE == curvsfunc->object_specfunc_kind && curblock == curvsfunc->body)
+  {
+    // Constructor validation checks that each element is initialized exactly once.
+    return true;
+  }
+
+  ErrorTxt(DQERR_SPECIAL_FUNC_INVALID, OSF_DESTROY == method->object_specfunc_kind
+           ? "embedded object array elements are destroyed with the array"
+           : "embedded object array elements can only be constructed directly in their owner's constructor");
+  return false;
+}
+
 OExpr * ODqCompParserExpr::ParseExprMethodCall(OValSymFunc * vsfunc, OLValueExpr * receiver)
 {
   if (!vsfunc || !vsfunc->owner_compound_type)
@@ -4540,6 +4591,11 @@ OExpr * ODqCompParserExpr::ParseExprMethodCall(OValSymFunc * vsfunc, OLValueExpr
   rawargs.push_back(std::move(thisarg));
 
   if (!ParseRawCallArguments(vsfunc->name, rawargs))
+  {
+    return nullptr;
+  }
+
+  if (!CheckEmbeddedElementLifecycle(vsfunc, rawargs.front().expr))
   {
     return nullptr;
   }
@@ -4665,6 +4721,12 @@ OExpr * ODqCompParserExpr::ParseExprOverloadCallWithRawArgs(OValSymOverloadSet *
     {
       Error(DQERR_OVERLOAD_NO_MATCH, ovset->name);
     }
+    return nullptr;
+  }
+
+  if (best_func->owner_compound_type && !rawargs.empty()
+      && !CheckEmbeddedElementLifecycle(best_func, rawargs.front().expr))
+  {
     return nullptr;
   }
 

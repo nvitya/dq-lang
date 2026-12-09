@@ -671,7 +671,15 @@ void OTypeObject::GenerateFieldInitializers(OScope * scope, LlValue * ll_object_
 
     if (auto * objmember = dynamic_cast<OVsObject *>(member); objmember && objmember->IsFixedObjectStorage())
     {
+      if (auto * array = objmember->EmbeddedArrayType())
+      {
+        ll_builder.CreateStore(llvm::Constant::getNullValue(array->GetLlType()), ll_field_addr);
+      }
       objmember->GenerateConstructorCall(scope, ll_field_addr);
+      if (objmember->EmbeddedArrayType() && objmember->ObjectCtorCallAtDecl())
+      {
+        objmember->MarkArrayConstructed(scope);
+      }
       continue;
     }
 
@@ -696,6 +704,21 @@ void OTypeObject::GenerateFieldDestructors(OScope * scope, LlValue * ll_object_a
     LlValue * ll_field_addr = ll_builder.CreateStructGEP(GetLlType(), ll_object_addr,
         member->ll_field_index, member->name + ".addr");
     member->GenerateCleanup(scope, ll_field_addr);
+  }
+}
+
+void OTypeObject::GenerateEmbeddedArrayUnwind(OScope * scope, LlValue * ll_object_addr)
+{
+  const auto & liveness = scope->GetFunction()->ll_embedded_array_liveness;
+  for (auto it = member_order.rbegin(); it != member_order.rend(); ++it)
+  {
+    auto * field = dynamic_cast<OVsObject *>(*it);
+    auto alive = liveness.find(field);
+    if (alive != liveness.end())
+    {
+      LlValue * addr = ll_builder.CreateStructGEP(GetLlType(), ll_object_addr, field->ll_field_index);
+      field->GenerateDestructorCall(scope, addr, alive->second);
+    }
   }
 }
 
@@ -833,9 +856,19 @@ OType * OVsObject::GetStorageType() const
   return ((IsRefLike() || IsObjectReference()) ? ptype->GetPointerType() : ptype);
 }
 
+OTypeArray * OVsObject::EmbeddedArrayType() const
+{
+  auto * array = dynamic_cast<OTypeArray *>(ptype->ResolveAlias());
+  return array && array->embedded_objects ? array : nullptr;
+}
+
 OTypeObject * OVsObject::ObjectType() const
 {
-  return dynamic_cast<OTypeObject *>(ptype ? ptype->ResolveAlias() : nullptr);
+  if (auto * array = EmbeddedArrayType())
+  {
+    return static_cast<OTypeObject *>(array->elemtype->ResolveAlias());
+  }
+  return dynamic_cast<OTypeObject *>(ptype->ResolveAlias());
 }
 
 OValSymFunc * OVsObject::FindConstructor() const
@@ -939,15 +972,124 @@ void OVsObject::GenerateConstructorCall(OScope * scope, LlValue * ll_object_addr
     return;
   }
 
-  OTypeObject::GenerateConstructorCall(
-      scope, ll_object_addr, ctor,
-      static_cast<LlFuncType *>(ctor->ptype->GetLlType()),
-      ctor->ll_func, object_ctor_args);
+  auto construct = [&](LlValue * addr)
+  {
+    OTypeObject::GenerateConstructorCall(
+        scope, addr, ctor, static_cast<LlFuncType *>(ctor->ptype->GetLlType()),
+        ctor->ll_func, object_ctor_args);
+  };
+  auto * array = EmbeddedArrayType();
+  if (!array)
+  {
+    construct(ll_object_addr);
+    return;
+  }
+
+  OTypeObject * element_type = ObjectType();
+  LlType * index_type = g_builtins->native_int->GetLlType();
+  LlValue * progress = nullptr;
+  OCallLifetimeCleanup cleanup(scope, {});
+  if (g_opt.exceptions && FindDestructor())
+  {
+    progress = CreateEntryBlockAlloca(index_type, nullptr, name + ".constructed");
+    ll_builder.CreateStore(llvm::ConstantInt::get(index_type, 0), progress);
+    cleanup.Prepare([&]
+    {
+      LlValue * count = ll_builder.CreateLoad(index_type, progress);
+      array->GenerateElementLoop(ll_object_addr, count, true, [&](LlValue * addr, LlValue *)
+      {
+        element_type->GenerateDestructorCall(scope, addr, false);
+      });
+    });
+  }
+  array->GenerateElementLoop(ll_object_addr, llvm::ConstantInt::get(index_type, array->arraylength), false,
+      [&](LlValue * addr, LlValue * index)
+      {
+        construct(addr);
+        if (progress)
+        {
+          ll_builder.CreateStore(ll_builder.CreateAdd(index, llvm::ConstantInt::get(index_type, 1)), progress);
+        }
+      });
+  cleanup.Cleanup();
 }
 
-void OVsObject::GenerateDestructorCall(OScope * scope, LlValue * ll_object_addr) const
+LlValue * OVsObject::CreateArrayLiveness() const
 {
-  if (OTypeObject * object_type = ObjectType())
+  auto * array = EmbeddedArrayType();
+  if (!array || !FindDestructor())
+  {
+    return nullptr;
+  }
+  LlType * type = LlType::getInt1Ty(ll_ctx);
+  if (!ObjectCtorCallAtDecl())
+  {
+    type = llvm::ArrayType::get(type, array->arraylength);
+  }
+  LlValue * alive = CreateEntryBlockAlloca(type, nullptr, name + ".constructed");
+  ll_builder.CreateStore(llvm::Constant::getNullValue(type), alive);
+  return alive;
+}
+
+void OVsObject::MarkArrayConstructed(OScope * scope, LlValue * index) const
+{
+  const auto & liveness = scope->GetFunction()->ll_embedded_array_liveness;
+  auto it = liveness.find(this);
+  if (it == liveness.end())
+  {
+    return;
+  }
+  LlValue * alive = it->second;
+  if (index)
+  {
+    LlType * flags_type = cast<llvm::AllocaInst>(alive)->getAllocatedType();
+    auto * zero = llvm::ConstantInt::get(index->getType(), 0);
+    alive = ll_builder.CreateGEP(flags_type, alive, {zero, index});
+  }
+  ll_builder.CreateStore(llvm::ConstantInt::getTrue(ll_ctx), alive);
+}
+
+void OVsObject::GenerateDestructorCall(OScope * scope, LlValue * ll_object_addr, LlValue * alive) const
+{
+  if (!FindDestructor())
+  {
+    return;
+  }
+  OTypeObject * object_type = ObjectType();
+  if (auto * array = EmbeddedArrayType())
+  {
+    LlType * index_type = g_builtins->native_int->GetLlType();
+    LlType * flag_type = LlType::getInt1Ty(ll_ctx);
+    LlValue * count = llvm::ConstantInt::get(index_type, array->arraylength);
+    if (alive && ObjectCtorCallAtDecl())
+    {
+      LlValue * constructed = ll_builder.CreateLoad(flag_type, alive);
+      count = ll_builder.CreateSelect(constructed, count, llvm::ConstantInt::get(index_type, 0));
+      alive = nullptr;
+    }
+    array->GenerateElementLoop(ll_object_addr, count, true, [&](LlValue * addr, LlValue * index)
+    {
+      LlBasicBlock * next = nullptr;
+      if (alive)
+      {
+        // Deferred elements can be initialized in any index order.
+        LlType * flags_type = cast<llvm::AllocaInst>(alive)->getAllocatedType();
+        LlValue * flag = ll_builder.CreateGEP(flags_type, alive, {llvm::ConstantInt::get(index_type, 0), index});
+        LlFunction * func = ll_builder.GetInsertBlock()->getParent();
+        LlBasicBlock * destroy = LlBasicBlock::Create(ll_ctx, "arr.life.destroy", func);
+        next = LlBasicBlock::Create(ll_ctx, "arr.life.next", func);
+        ll_builder.CreateCondBr(ll_builder.CreateLoad(flag_type, flag), destroy, next);
+        ll_builder.SetInsertPoint(destroy);
+      }
+      object_type->GenerateDestructorCall(scope, addr, false);
+      if (next)
+      {
+        ll_builder.CreateBr(next);
+        ll_builder.SetInsertPoint(next);
+      }
+    });
+  }
+  else
   {
     object_type->GenerateDestructorCall(scope, ll_object_addr, false);
   }

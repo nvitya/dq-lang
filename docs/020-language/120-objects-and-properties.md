@@ -367,6 +367,42 @@ object to `delete`. The [composed objects example](#lifetime-of-composed-objects
 shows how to use this pattern to give an embedded object a reference back to its
 container.
 
+### Fixed Arrays of Embedded Objects
+
+Use `<- [N]ObjectType(...)` to store a fixed array of objects inline. The length
+must be a positive compile-time integer.
+
+```dq
+object OCar:
+    engines <- [2]OEngine(120)
+endobject
+```
+
+Construction runs in increasing index order and evaluates the constructor
+arguments separately for each element. The containing object destroys the
+elements in decreasing index order. Local arrays are destroyed when their scope
+exits. Global arrays are initialized with their module, following the lifetime
+rules for global embedded objects.
+
+Use `engines[0]` as an embedded object, for example to call a method, change
+`engines[0].power`, or pass it as an object reference. The array and its elements
+cannot be reassigned, and an element cannot be deleted independently.
+
+For a field that needs different constructor arguments per element, declare it
+with `..` and call `Create` once for each constant index directly in the
+containing object's constructor.
+
+```dq
+object OCar:
+    engines <- [2]OEngine ..
+
+    func *Create(left_power : int, right_power : int):
+        engines[0].Create(left_power)
+        engines[1].Create(right_power)
+    endfunc
+endobject
+```
+
 ## Member Visibility
 
 By default, all members of an object (its fields, methods, and properties) are

@@ -1,0 +1,36 @@
+//?notest
+
+var sequence : int
+var destroyed : int
+
+func NextValue() -> int:
+    sequence += 1
+    return sequence
+endfunc
+
+object OElement:
+    value : int
+
+    func *Create(initial : int):
+        value = initial
+    endfunc
+
+    func *Destroy():
+        @.destroyed = @.destroyed * 10 + value
+    endfunc
+endobject
+
+object OAutomatic:
+    items <- [2]OElement(NextValue())
+endobject
+
+object ODeferred:
+    items <- [2]OElement ..
+
+    func *Create(initial : int):
+        items[0].Create(initial)
+        items[1].Create(initial + 1)
+    endfunc
+endobject
+
+var global_items <- [2]OElement(0)

@@ -143,6 +143,7 @@ public:
   void GenerateDestructorCall(OScope * scope, LlValue * ll_object_addr, bool virtual_dispatch) const;
   void GenerateFieldInitializers(OScope * scope, LlValue * ll_object_addr);
   void GenerateFieldDestructors(OScope * scope, LlValue * ll_object_addr);
+  void GenerateEmbeddedArrayUnwind(OScope * scope, LlValue * ll_object_addr);
   LlValue * GenerateInstanceOf(OScope * scope, OTypeObject * src_obj, LlValue * ll_src);
   LlValue * GenerateDynamicCast(OScope * scope, OTypeObject * src_obj, LlValue * ll_src);
 
@@ -210,9 +211,12 @@ public:
   bool RequiresCleanup() const override;
   void GenerateCleanup(OScope * scope, LlValue * addr = nullptr) override;
 
+  OTypeArray * EmbeddedArrayType() const;
   OTypeObject * ObjectType() const;
   OValSymFunc * FindConstructor() const;
   OValSymFunc * FindDestructor() const;
   void GenerateConstructorCall(OScope * scope, LlValue * ll_object_addr) const;
-  void GenerateDestructorCall(OScope * scope, LlValue * ll_object_addr) const;
+  void GenerateDestructorCall(OScope * scope, LlValue * ll_object_addr, LlValue * alive = nullptr) const;
+  LlValue * CreateArrayLiveness() const;
+  void MarkArrayConstructed(OScope * scope, LlValue * index = nullptr) const;
 };

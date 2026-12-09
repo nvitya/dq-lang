@@ -195,6 +195,7 @@ public:
   bool       TryCalculateConstantAddress(SConstAddress & raddress) const override;
   LlValue *  Generate(OScope * scope) override;
   bool       IsObjectReferenceExpr() const override;
+  bool       IsFixedObjectStorageExpr() const override;
   bool       RequiresVolatileMemoryAccess() const override;
   OValSym *  NoReadSymbol() const override;
   OValSym *  NoWriteSymbol() const override;
@@ -1127,6 +1128,7 @@ private:
   unique_ptr<OCallLifetimeCleanup> argument_cleanup;
   vector<OExpr *> temporaries;
   vector<LlValue *> temporary_dynstrs;
+  function<void()> unwind_cleanup;
   LlBasicBlock * saved_lpad_bb = nullptr;
   LlBasicBlock * saved_scope_cleanup_bb = nullptr;
   LlBasicBlock * next_cleanup_bb = nullptr;
@@ -1140,7 +1142,7 @@ public:
   OCallLifetimeCleanup(OScope * ascope, const vector<OExpr *> & args);
   ~OCallLifetimeCleanup() = default;
 
-  void Prepare();
+  void Prepare(function<void()> aunwind_cleanup = {});
   void Cleanup();
 
   void CaptureArgument(OExpr * expr, LlValue * val, OFuncParam * param = nullptr);

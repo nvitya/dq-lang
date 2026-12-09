@@ -215,6 +215,7 @@ public:
 
   LlFunction *       ll_func = nullptr;
   LlDiSubPrg *       di_func = nullptr;
+  map<const OVsObject *, LlValue *> ll_embedded_array_liveness;
 
   OValSymFunc(OScPosition & apos, const string aname, OTypeFunc * atype, OScope * aparentscope = nullptr)
   :

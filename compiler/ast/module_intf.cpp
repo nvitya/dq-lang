@@ -2258,7 +2258,8 @@ bool OModuleIntf::ReadTypeSpecInner(ODqmIfReader & reader, OType *& rtype, TDqmI
     return true;
   }
 
-  if (DQMIF_TYPE_SPEC_ARRAY_BEGIN == reader.recid)
+  bool embedded_array = (DQMIF_TYPE_SPEC_EMBEDDED_ARRAY_BEGIN == reader.recid);
+  if (embedded_array || (DQMIF_TYPE_SPEC_ARRAY_BEGIN == reader.recid))
   {
     int32_t arraylen = 0;
     if (!reader.ReadI32(arraylen) || (arraylen < 0))
@@ -2275,7 +2276,11 @@ bool OModuleIntf::ReadTypeSpecInner(ODqmIfReader & reader, OType *& rtype, TDqmI
     {
       return false;
     }
-    rtype = elemtype->GetArrayType(uint32_t(arraylen));
+    if (embedded_array && (!arraylen || !dynamic_cast<OTypeObject *>(elemtype->ResolveAlias())))
+    {
+      return reader.Fail("Invalid DQM interface embedded object array");
+    }
+    rtype = elemtype->GetArrayType(uint32_t(arraylen), embedded_array);
     return true;
   }
 
@@ -2914,6 +2919,7 @@ bool OModuleIntf::ReadFunctionParam(ODqmIfReader & reader, OTypeFunc * asigtype)
              || (DQMIF_TYPE_SPEC_OBJECT_TYPE == reader.recid)
              || (DQMIF_TYPE_SPEC_OBJECT_TYPE_QUAL == reader.recid)
              || (DQMIF_TYPE_SPEC_PTR == reader.recid)
+             || (DQMIF_TYPE_SPEC_EMBEDDED_ARRAY_BEGIN == reader.recid)
              || (DQMIF_TYPE_SPEC_ARRAY_BEGIN == reader.recid) || (DQMIF_TYPE_SPEC_SLICE_BEGIN == reader.recid)
              || (DQMIF_TYPE_SPEC_DYN_ARRAY_BEGIN == reader.recid) || (DQMIF_TYPE_SPEC_AUTOFREE_BEGIN == reader.recid))
     {

@@ -1441,23 +1441,40 @@ void OValSymFunc::GenerateFuncBody()
 
   auto * owner_object = dynamic_cast<OTypeObject *>(owner_compound_type);
 
+  OCallLifetimeCleanup array_fields(body->scope, {});
   if (OSF_CREATE == object_specfunc_kind && owner_object && receiver_arg)
   {
     OLValueVar this_expr(receiver_arg);
-    owner_object->GenerateVTableStore(this_expr.GenerateAddress(body->scope));
-  }
-
-  if (!owner_object || !owner_object->base_type)
-  {
-    if (OSF_CREATE == object_specfunc_kind && owner_object && receiver_arg)
+    LlValue * receiver = this_expr.GenerateAddress(body->scope);
+    if (g_opt.exceptions)
     {
-      OLValueVar this_expr(receiver_arg);
-      owner_object->GenerateFieldInitializers(body->scope, this_expr.GenerateAddress(body->scope));
+      for (OValSym * member : owner_object->member_order)
+      {
+        auto * field = dynamic_cast<OVsObject *>(member);
+        if (LlValue * alive = field ? field->CreateArrayLiveness() : nullptr)
+        {
+          ll_embedded_array_liveness[field] = alive;
+        }
+      }
+      if (!ll_embedded_array_liveness.empty())
+      {
+        array_fields.Prepare([this, owner_object, receiver]
+        {
+          owner_object->GenerateEmbeddedArrayUnwind(body->scope, receiver);
+        });
+      }
+    }
+    owner_object->GenerateVTableStore(receiver);
+    if (!owner_object->base_type)
+    {
+      owner_object->GenerateFieldInitializers(body->scope, receiver);
     }
   }
 
   // STATEMENTS
   body->Generate();
+  array_fields.Cleanup();
+  ll_embedded_array_liveness.clear();
 
   // Add implicit return
   if (!ll_builder.GetInsertBlock()->getTerminator())

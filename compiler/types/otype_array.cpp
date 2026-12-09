@@ -611,12 +611,67 @@ bool OValueArray::CalculateConstant(OExpr * expr, bool emit_errors)
 
 OValue * OTypeArray::CreateValue()
 {
-  return new OValueArray(this);
+  return embedded_objects ? nullptr : new OValueArray(this);
+}
+
+OValSym * OTypeArray::CreateValSym(OScPosition & apos, const string aname)
+{
+  if (embedded_objects)
+  {
+    return new OVsObject(apos, aname, this, VSK_VARIABLE, OSK_OBJECT_FIXED);
+  }
+  return super::CreateValSym(apos, aname);
+}
+
+LlValue * OTypeArray::GenerateElementAddress(LlValue * addr, LlValue * index)
+{
+  auto * zero = llvm::ConstantInt::get(index->getType(), 0);
+  return ll_builder.CreateGEP(GetLlType(), addr, {zero, index}, "arr.elem");
+}
+
+void OTypeArray::GenerateElementLoop(LlValue * addr, LlValue * count, bool reverse,
+                                     const function<void(LlValue *, LlValue *)> & emit_element)
+{
+  LlBasicBlock * entry = ll_builder.GetInsertBlock();
+  LlFunction * func = entry->getParent();
+  LlBasicBlock * check = LlBasicBlock::Create(ll_ctx, "arr.life.check", func);
+  LlBasicBlock * body = LlBasicBlock::Create(ll_ctx, "arr.life.body", func);
+  LlBasicBlock * done = LlBasicBlock::Create(ll_ctx, "arr.life.done", func);
+  LlValue * zero = llvm::ConstantInt::get(count->getType(), 0);
+  LlValue * one = llvm::ConstantInt::get(count->getType(), 1);
+
+  ll_builder.CreateBr(check);
+  ll_builder.SetInsertPoint(check);
+  auto * cursor = ll_builder.CreatePHI(count->getType(), 2, "arr.life.cursor");
+  cursor->addIncoming(reverse ? count : zero, entry);
+  LlValue * more = reverse ? ll_builder.CreateICmpNE(cursor, zero)
+                           : ll_builder.CreateICmpULT(cursor, count);
+  ll_builder.CreateCondBr(more, body, done);
+  ll_builder.SetInsertPoint(body);
+  LlValue * index = reverse ? ll_builder.CreateSub(cursor, one) : cursor;
+  emit_element(GenerateElementAddress(addr, index), index);
+  LlValue * next = reverse ? index : ll_builder.CreateAdd(cursor, one);
+  cursor->addIncoming(next, ll_builder.GetInsertBlock());
+  ll_builder.CreateBr(check);
+  ll_builder.SetInsertPoint(done);
+}
+
+void OTypeArray::EnsureLayout()
+{
+  elemtype->EnsureLayout();
+  uint64_t size = uint64_t(StorageElementSize()) * arraylength;
+  if (embedded_objects && size > numeric_limits<uint32_t>::max())
+  {
+    throw logic_error(format("Embedded object array {} exceeds maximum storage size", name));
+  }
+  bytesize = uint32_t(size);
+  alignsize = elemtype->alignsize;
 }
 
 LlType * OTypeArray::CreateLlType()
 {
-  return llvm::ArrayType::get(elemtype->GetLlType(), arraylength);
+  LlType * storage = embedded_objects && !elemtype->bytesize ? LlType::getInt8Ty(ll_ctx) : elemtype->GetLlType();
+  return llvm::ArrayType::get(storage, arraylength);
 }
 
 LlDiType * OTypeArray::CreateDiType()
@@ -1053,7 +1108,11 @@ static OType * ArrayLikeElemType(OType * type)
 {
   switch (type->kind)
   {
-    case TK_ARRAY:        return static_cast<OTypeArray *>(type)->elemtype;
+    case TK_ARRAY:
+    {
+      auto * array = static_cast<OTypeArray *>(type);
+      return array->embedded_objects ? nullptr : array->elemtype;
+    }
     case TK_DYN_ARRAY:    return static_cast<OTypeDynArray *>(type)->elemtype;
     case TK_ARRAY_SLICE:  return static_cast<OTypeArraySlice *>(type)->elemtype;
     default:              return nullptr;
@@ -1115,6 +1174,10 @@ int OTypeArray::AnalyzeConversion(OExpr ** rexpr, uint32_t aflags, bool convert)
   }
 
   OTypeArray * arrsrc = static_cast<OTypeArray *>(resolved_src);
+  if (embedded_objects || arrsrc->embedded_objects)
+  {
+    return ConversionError(resolved_src, aflags);
+  }
   if (this->elemtype->ResolveAlias() != arrsrc->elemtype->ResolveAlias())
   {
     if (aflags & EXPCF_GENERATE_ERRORS) g_compiler->Error(DQERR_ARR_ELEM_TYPE_MISM, this->elemtype->ResolveAlias()->name, arrsrc->elemtype->ResolveAlias()->name);

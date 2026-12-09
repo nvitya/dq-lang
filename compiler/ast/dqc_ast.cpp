@@ -1027,6 +1027,7 @@ void ODqCompAst::ValidateConstructorEmbeddedObjects(OValSymFunc * vsfunc)
   }
 
   vector<bool> constructed(object_type->member_order.size(), false);
+  map<uint32_t, set<int64_t>> constructed_elements;
 
   for (size_t i = 0; i < object_type->member_order.size(); ++i)
   {
@@ -1048,7 +1049,8 @@ void ODqCompAst::ValidateConstructorEmbeddedObjects(OValSymFunc * vsfunc)
     }
 
     auto * objaddr = dynamic_cast<OObjectAddrExpr *>(callexpr->args[0]);
-    auto * memberref = dynamic_cast<OLValueMember *>(objaddr ? objaddr->target : nullptr);
+    auto * element = dynamic_cast<OLValueIndex *>(objaddr ? objaddr->target : nullptr);
+    auto * memberref = dynamic_cast<OLValueMember *>(element ? element->base : (objaddr ? objaddr->target : nullptr));
     if (!memberref || (memberref->structtype != object_type) || (memberref->memberindex >= object_type->member_order.size()))
     {
       continue;
@@ -1058,6 +1060,33 @@ void ODqCompAst::ValidateConstructorEmbeddedObjects(OValSymFunc * vsfunc)
     auto * objmember = dynamic_cast<OVsObject *>(member);
     if (!objmember || !objmember->IsFixedObjectStorage())
     {
+      continue;
+    }
+
+    if (auto * array = objmember->EmbeddedArrayType())
+    {
+      auto * receiver = dynamic_cast<OLValueVar *>(memberref->base);
+      int64_t index = 0;
+      if (!element || !receiver || receiver->pvalsym != vsfunc->receiver_arg)
+      {
+        continue;
+      }
+      if (!TryCalculateIntConstant(element->indexexpr, index) || index < 0 || index >= array->arraylength)
+      {
+        ErrorTxt(DQERR_SPECIAL_FUNC_INVALID, "embedded object array construction requires a constant in-range index",
+                 &stmt->scpos);
+        continue;
+      }
+      auto & elements = constructed_elements[memberref->memberindex];
+      if (objmember->ObjectCtorCallAtDecl() || !elements.insert(index).second)
+      {
+        ErrorTxt(DQERR_SPECIAL_FUNC_INVALID, format("embedded object \"{}[{}]\" is constructed twice", member->name, index),
+                 &stmt->scpos);
+      }
+      if (elements.size() == array->arraylength)
+      {
+        constructed[memberref->memberindex] = true;
+      }
       continue;
     }
 
@@ -1553,8 +1582,8 @@ bool ODqCompAst::BindCallArguments(const string & callname, OTypeFunc * tfunc, v
         if (ref_object_type)
         {
           auto * root_obj = dynamic_cast<OVsObject *>(rootvalsym);
-          if (!hidden_receiver_arg && root_obj && root_obj->IsFixedObjectStorage()
-              && (FPM_REFIN != fparam->mode))
+          bool fixed_storage = arglval->IsFixedObjectStorageExpr() || (root_obj && root_obj->IsFixedObjectStorage());
+          if (!hidden_receiver_arg && fixed_storage && (FPM_REFIN != fparam->mode))
           {
             Error(DQERR_FUNC_ARG_REF_BIND, to_string(pcnt + 1), callname);
             OExpr::DeleteTree(argexpr);

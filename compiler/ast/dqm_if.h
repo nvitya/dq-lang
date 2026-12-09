@@ -21,7 +21,7 @@
 using namespace std;
 
 //                                    MAJOR          MINOR
-const uint32_t  DQMIF_VERSION      ( (    1 << 16) |    36 );  // generated version
+const uint32_t  DQMIF_VERSION      ( (    1 << 16) |    37 );  // generated version
 const uint32_t  DQMIF_MIN_VERSION  ( (    1 << 16) |    36 );  // minimal required version
 
 struct TDqmIfHeader // compact global header (32 bytes)
@@ -117,6 +117,7 @@ TDqmIfRecId  DQMIF_TYPE_SPEC_NAME         = 0x8002;  // str, named type inside c
 TDqmIfRecId  DQMIF_TYPE_SPEC_PTR          = 0x8003;  // 0: pointer wrapper inside complex type spec
 TDqmIfRecId  DQMIF_TYPE_SPEC_QUALIFIED    = 0x8004;  // str pair: canonical module id, type name
 TDqmIfRecId  DQMIF_TYPE_SPEC_ARRAY_BEGIN  = 0x8010;  // int32: fixed array wrapper begin
+TDqmIfRecId  DQMIF_TYPE_SPEC_EMBEDDED_ARRAY_BEGIN = 0x8011; // int32: inline object array
 TDqmIfRecId  DQMIF_TYPE_SPEC_ARRAY_END    = 0x801F;  // 0
 TDqmIfRecId  DQMIF_TYPE_SPEC_SLICE_BEGIN  = 0x8020;  // 0: array slice wrapper begin
 TDqmIfRecId  DQMIF_TYPE_SPEC_SLICE_END    = 0x802F;  // 0

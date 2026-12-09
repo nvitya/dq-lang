@@ -637,12 +637,7 @@ LlValue * OLValueIndex::GenerateAddress(OScope * scope)
 
   if (TK_ARRAY == containertype->kind)
   {
-    // Fixed array: GEP with {0, index} into [N x T]
-    LlValue * baseaddr = base->GenerateAddress(scope);
-    LlValue * ll_zero = LlNativeIntConst(0);
-    return ll_builder.CreateGEP(
-        containertype->GetLlType(), baseaddr,
-        {ll_zero, ll_index}, "arr.elem");
+    return static_cast<OTypeArray *>(containertype)->GenerateElementAddress(base->GenerateAddress(scope), ll_index);
   }
   else if (TK_ARRAY_SLICE == containertype->kind)
   {
@@ -700,7 +695,7 @@ bool OLValueIndex::TryCalculateConstantAddress(SConstAddress & raddress) const
   }
   auto * arrtype = static_cast<OTypeArray *>(ctype);
   arrtype->elemtype->EnsureLayout();
-  raddress.AddByteOffset(idx * int64_t(arrtype->elemtype->bytesize));
+  raddress.AddByteOffset(idx * int64_t(arrtype->StorageElementSize()));
   return true;
 }
 
@@ -711,12 +706,18 @@ LlValue * OLValueIndex::Generate(OScope * scope)
   {
     return strtype->GenerateGetChar(scope, base, ToNativeInt(indexexpr->Generate(scope), indexexpr->ResolvedType()));
   }
-  if (IsObjectReferenceExpr())
+  if (IsObjectReferenceExpr() || IsFixedObjectStorageExpr())
   {
     return GenerateObjectAddress(scope);
   }
 
   return OLValueExpr::Generate(scope);
+}
+
+bool OLValueIndex::IsFixedObjectStorageExpr() const
+{
+  auto * array = dynamic_cast<OTypeArray *>(containertype->ResolveAlias());
+  return array && array->embedded_objects;
 }
 
 bool OLValueIndex::IsObjectReferenceExpr() const
@@ -2450,6 +2451,10 @@ void OCallLifetimeCleanup::GenerateExceptionCleanup()
   {
     g_builtins->type_str->GenerateDestroy(scope, temporary_dynstr);
   }
+  if (unwind_cleanup)
+  {
+    unwind_cleanup();
+  }
   if (next_cleanup_bb)
   {
     ll_builder.CreateBr(next_cleanup_bb);
@@ -2483,9 +2488,10 @@ OCallLifetimeCleanup::OCallLifetimeCleanup(OScope * ascope, const vector<OExpr *
   }
 }
 
-void OCallLifetimeCleanup::Prepare()
+void OCallLifetimeCleanup::Prepare(function<void()> aunwind_cleanup)
 {
-  if (!HasCleanups() || !g_opt.exceptions)
+  unwind_cleanup = std::move(aunwind_cleanup);
+  if ((!HasCleanups() && !unwind_cleanup) || !g_opt.exceptions)
   {
     return;
   }
@@ -2502,7 +2508,7 @@ void OCallLifetimeCleanup::Prepare()
 
 void OCallLifetimeCleanup::Cleanup()
 {
-  if (!HasCleanups())
+  if (!HasCleanups() && !unwind_cleanup)
   {
     if (argument_cleanup) argument_cleanup->Cleanup();
     return;
@@ -2876,6 +2882,20 @@ LlValue * OCallExpr::Generate(OScope * scope)
   cleanup.Prepare();
   LlValue * result = GenerateFunctionCall(scope, vsfunc, ll_args, force_direct);
   cleanup.Cleanup();
+  if (OValSymFunc * caller = scope->GetFunction();
+      OSF_CREATE == vsfunc->object_specfunc_kind && !args.empty()
+      && caller && !caller->ll_embedded_array_liveness.empty())
+  {
+    auto * receiver = dynamic_cast<OObjectAddrExpr *>(args.front());
+    auto * element = dynamic_cast<OLValueIndex *>(receiver ? receiver->target : nullptr);
+    auto * member = dynamic_cast<OLValueMember *>(element ? element->base : nullptr);
+    auto * field = dynamic_cast<OVsObject *>(member ? member->MemberSymbol() : nullptr);
+    int64_t index = 0;
+    if (field && field->EmbeddedArrayType() && g_compiler->TryCalculateIntConstant(element->indexexpr, index))
+    {
+      field->MarkArrayConstructed(scope, LlNativeIntConst(index));
+    }
+  }
   return result;
 }
 

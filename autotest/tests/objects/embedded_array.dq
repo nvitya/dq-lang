@@ -1,0 +1,100 @@
+use libc/stdio
+use ./embedded_array_mod
+
+object OThrowingElement:
+    value : int
+
+    func *Create():
+        value = @.NextValue()
+        if value == 4:
+            raise Exception("element constructor")
+        endif
+    endfunc
+
+    func *Destroy():
+        @.destroyed = @.destroyed * 10 + value
+    endfunc
+endobject
+
+object OThrowingOwner:
+    items <- [3]OThrowingElement()
+endobject
+
+object OThrowingAfterFields:
+    items <- [2]OElement(NextValue())
+
+    func *Create():
+        var local <- OElement(3)
+        raise Exception("parent constructor")
+    endfunc
+endobject
+
+object OThrowingDeferred:
+    items <- [3]OThrowingElement ..
+
+    func *Create():
+        items[2].Create()
+        items[1].Create()
+        items[0].Create()
+    endfunc
+endobject
+
+object OEmpty:
+endobject
+
+func ExerciseArrays():
+    var owner <- OAutomatic()
+    var manual <- ODeferred(5)
+    var local <- [1 + 1]OElement(NextValue())
+    var index : int = 1
+    local[index].value = 7
+    var alias : OElement = local[index]
+    printf("embedded.values = %d%d/%d%d/%d%d/%d%d\n",
+           owner.items[0].value, owner.items[1].value,
+           manual.items[0].value, manual.items[1].value,
+           local[0].value, alias.value,
+           global_items[0].value, global_items[1].value) //?check("embedded.values", "12/56/37/00")
+    printf("embedded.length = %d\n", local.length) //?check("embedded.length", 2)
+endfunc
+
+func *Main():
+    var empty <- [2]OEmpty()
+    if empty[0] <> empty[1]:
+        printf("embedded.empty = distinct\n") //?check("embedded.empty", "distinct")
+    endif
+
+    ExerciseArrays()
+    printf("embedded.destroyed = %d\n", destroyed) //?check("embedded.destroyed", 736521)
+
+    sequence = 2
+    destroyed = 0
+    try:
+        var owner <- OThrowingOwner()
+    except Exception:
+        printf("embedded.partial_field = %d\n", destroyed) //?check("embedded.partial_field", 3)
+    endtry
+
+    sequence = 1
+    destroyed = 0
+    try:
+        var local <- [3]OThrowingElement()
+    except Exception:
+        printf("embedded.partial_local = %d\n", destroyed) //?check("embedded.partial_local", 32)
+    endtry
+
+    sequence = 0
+    destroyed = 0
+    try:
+        var owner <- OThrowingAfterFields()
+    except Exception:
+        printf("embedded.unwind_owner = %d\n", destroyed) //?check("embedded.unwind_owner", 321)
+    endtry
+
+    sequence = 2
+    destroyed = 0
+    try:
+        var owner <- OThrowingDeferred()
+    except Exception:
+        printf("embedded.unwind_deferred = %d\n", destroyed) //?check("embedded.unwind_deferred", 3)
+    endtry
+endfunc

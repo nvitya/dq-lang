@@ -44,24 +44,30 @@ private:
 public:
   OType *      elemtype;
   uint32_t     arraylength;
+  bool         embedded_objects;
 
-  OTypeArray(OType * aelemtype, uint32_t alength)
+  OTypeArray(OType * aelemtype, uint32_t alength, bool aembedded_objects)
   :
-    super("[" + to_string(alength) + "]" + aelemtype->name, TK_ARRAY),
+    super((aembedded_objects ? "<- [" : "[") + to_string(alength) + "]" + aelemtype->name, TK_ARRAY),
     elemtype(aelemtype),
-    arraylength(alength)
+    arraylength(alength),
+    embedded_objects(aembedded_objects)
   {
-    bytesize = aelemtype->bytesize * alength;
+    bytesize = StorageElementSize() * alength;
     alignsize = aelemtype->alignsize;
   }
 
   OValue * CreateValue() override;
-  void EnsureLayout() override
+  OValSym * CreateValSym(OScPosition & apos, const string aname) override;
+  LlValue * GenerateElementAddress(LlValue * addr, LlValue * index);
+  void GenerateElementLoop(LlValue * addr, LlValue * count, bool reverse,
+                           const function<void(LlValue *, LlValue *)> & emit_element);
+  uint32_t StorageElementSize() const
   {
-    elemtype->EnsureLayout();
-    bytesize = elemtype->bytesize * arraylength;
-    alignsize = elemtype->alignsize;
+    // Empty embedded objects still need distinct addresses.
+    return embedded_objects ? max<uint32_t>(elemtype->bytesize, 1) : elemtype->bytesize;
   }
+  void EnsureLayout() override;
   bool ContainsManagedStorage() const override
   {
     return elemtype && elemtype->ContainsManagedStorage();

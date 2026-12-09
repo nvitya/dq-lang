@@ -63,6 +63,7 @@ public: // expressions
   bool ParseCallArguments(const string & callname, OTypeFunc * tfunc, vector<OExpr *> & rargs);
   bool ParseRawCallArguments(const string & callname, vector<TRawCallArg> & rargs);
   bool ParseEmbeddedObjectBinding(const string & name, SEmbeddedObjectBinding & binding);
+  bool CheckEmbeddedElementLifecycle(OValSymFunc * method, OExpr * receiver);
   OExpr * ParseExprFuncCall(OValSymFunc * vsfunc);
   OExpr * ParseExprConstExprCall(OValSymConstExpr * vscexpr);
   OExpr * ParseExprMethodCall(OValSymFunc * vsfunc, OLValueExpr * receiver);

@@ -188,15 +188,16 @@ OTypePointer * OType::GetPointerType()
   return ptr_type;
 }
 
-OTypeArray * OType::GetArrayType(uint32_t alength)
+OTypeArray * OType::GetArrayType(uint32_t alength, bool aembedded_objects)
 {
-  auto it = array_types.find(alength);
+  auto key = make_pair(alength, aembedded_objects);
+  auto it = array_types.find(key);
   if (it != array_types.end())
   {
     return it->second;
   }
-  OTypeArray * result = new OTypeArray(this, alength);
-  array_types[alength] = result;
+  OTypeArray * result = new OTypeArray(this, alength, aembedded_objects);
+  array_types[key] = result;
   return result;
 }
 
@@ -409,7 +410,8 @@ bool OType::WriteDqmIfTypeSpecInner(ODqmIfWriter & writer) const
       return writer.Fail(format("Array type {} is too large for DQM interface: {}",
           arrtype->name, arrtype->arraylength));
     }
-    if (!writer.AddRecI32(DQMIF_TYPE_SPEC_ARRAY_BEGIN, int32_t(arrtype->arraylength))) return false;
+    TDqmIfRecId recid = arrtype->embedded_objects ? DQMIF_TYPE_SPEC_EMBEDDED_ARRAY_BEGIN : DQMIF_TYPE_SPEC_ARRAY_BEGIN;
+    if (!writer.AddRecI32(recid, int32_t(arrtype->arraylength))) return false;
     if (!arrtype->elemtype || !arrtype->elemtype->WriteDqmIfTypeSpecInner(writer)) return false;
     return writer.AddRecEmpty(DQMIF_TYPE_SPEC_ARRAY_END);
   }

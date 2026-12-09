@@ -1,0 +1,29 @@
+object OElement:
+    func *Create():
+    endfunc
+endobject
+
+object OMissing:
+    items <- [2]OElement ..
+
+    func *Create():
+        items[0].Create()
+    endfunc //?error(SpecialFuncInvalid)
+endobject
+
+object ODuplicate:
+    items <- [2]OElement ..
+
+    func *Create():
+        items[0].Create()
+        items[1].Create()
+        items[1].Create() //?error(SpecialFuncInvalid)
+    endfunc
+endobject
+
+func *Main():
+    var items <- [2]OElement()
+    items[0] = nil //?error(RefReadonly)
+    delete items[1] //?error(RefReadonly)
+    items[1].Create() //?error(SpecialFuncInvalid)
+endfunc

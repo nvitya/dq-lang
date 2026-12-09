@@ -207,6 +207,11 @@ void ODqCompParserStmt::ParseStmtVar(bool arootstmt)
       return;
     }
     ptype = embedded_binding.ptype;
+    if (dynamic_cast<OTypeArray *>(ptype) && !embedded_binding.ctor_call_at_decl)
+    {
+      StatementError(DQERR_NOT_SUPPORTED, "deferred embedded object arrays outside object fields");
+      return;
+    }
   }
   else if (scf->CheckSymbol(":"))
   {
@@ -320,6 +325,12 @@ void ODqCompParserStmt::ParseStmtVar(bool arootstmt)
 
   CheckStatementClose();
 
+  if (fixed_object && dynamic_cast<OTypeArray *>(ptype) && initexpr)
+  {
+    StatementError(DQERR_REF_ASSIGN_READONLY, sid);
+    delete initexpr;
+    return;
+  }
   if (fixed_object && !embedded_binding.ValidateConstructor(this))
   {
     return;
@@ -1962,7 +1973,15 @@ void ODqCompParserStmt::ParseStmtFor()
     OType * elemtype = nullptr;
     if (TK_ARRAY == arraytype->kind)
     {
-      elemtype = static_cast<OTypeArray *>(arraytype)->elemtype;
+      auto * array = static_cast<OTypeArray *>(arraytype);
+      if (ref_loopvar && array->embedded_objects)
+      {
+        Error(DQERR_NOT_SUPPORTED, "writable reference iteration over an embedded object array");
+        OExpr::DeleteTree(arrayexpr);
+        abort_for();
+        return;
+      }
+      elemtype = array->elemtype;
     }
     else if (TK_ARRAY_SLICE == arraytype->kind)
     {

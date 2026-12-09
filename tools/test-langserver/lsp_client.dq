@@ -3,7 +3,7 @@ use json
 func Require(ok : bool, message : rostr) ..
 func FileUri(path : str) -> str ..
 func HasField(items : OJson, key : rostr, value : rostr) -> bool ..
-func RequireCompletion(reply : OJson, label : rostr) ..
+func RequireCompletion(reply : OJson, label : rostr, expected : bool = true) ..
 func RequireDefinition(reply : OJson, uri : rostr) ..
 
 use collections/strstrmap
@@ -92,12 +92,17 @@ func HasField(items : OJson, key : rostr, value : rostr) -> bool:
     return false
 endfunc
 
-func RequireCompletion(reply : OJson, label : rostr):
+func RequireCompletion(reply : OJson, label : rostr, expected : bool):
     var items : OJson = reply.ChildByName('items')
     if items == nil:
         items = reply
     endif
-    Require(HasField(items, 'label', label), Format('Completion omitted {}: {}', [label, reply.json]))
+    var present : bool = HasField(items, 'label', label)
+    if expected:
+        Require(present, Format('Completion omitted {}: {}', [label, reply.json]))
+    else:
+        Require(not present, Format('Completion unexpectedly included {}', [label]))
+    endif
 endfunc
 
 func RequireDefinition(reply : OJson, uri : rostr):

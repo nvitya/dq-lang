@@ -138,6 +138,40 @@ private
         endfor
     endfunc
 
+    func CheckMethodCompletion(root : str):
+        use *
+        const RETURN_EXPRESSION : rostr = 'return 32 / win'
+        const FILTER_TEXT : rostr = '''
+            object OFilter:
+            private
+                winsize : int = 1
+            public
+                func Next() -> int ..
+            endobject
+
+            implementation
+
+            func OFilter . Next() -> int:
+                \{RETURN_EXPRESSION}
+            endfunc
+
+            func Outside() -> int { \{RETURN_EXPRESSION} }
+
+            '''
+        var uri : str = FileUri(root + '/filters.dq')
+        m_client.OpenDocument(uri, FILTER_TEXT)
+        var lines : [*]str = StrSplit(FILTER_TEXT, '\n')
+        for line : int = 0 count lines.length:
+            var start : int = lines[line].IndexOf(RETURN_EXPRESSION)
+            if start >= 0:
+                var column : int = start + RETURN_EXPRESSION.length
+                var inside_method : bool = lines[line].Trim() == RETURN_EXPRESSION
+                var reply : OJson = m_client.AwaitReply(m_client.DocumentRequest('completion', uri, line, column))
+                RequireCompletion(reply, 'winsize', inside_method)
+            endif
+        endfor
+    endfunc
+
 public
     func Run(compiler : str, root : str, source_root : str):
         use *
@@ -208,6 +242,7 @@ public
         CheckIncompleteIncludes()
         m_client.CloseDocument(m_module_uri)
         Require(not Analyze(), 'Closing the module overlay did not clear diagnostics')
+        CheckMethodCompletion(root)
         m_client.AwaitReply(m_client.Shutdown())
         m_client.SendExit()
         m_client.Finish()
@@ -230,5 +265,5 @@ func RunCache(compiler : str, source_root : str):
         DirRemoveTree(root)
     endtry
     Require(failure == '', failure)
-    PrintLn('PASS: persistent interfaces, stable overlays, include invalidation, incomplete include edits, recovery, and no output locks')
+    PrintLn('PASS: persistent interfaces, stable overlays, include invalidation, recovery, no output locks, and method completion')
 endfunc

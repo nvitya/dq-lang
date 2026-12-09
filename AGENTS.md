@@ -21,6 +21,16 @@ In general try to find the most elegant solution (least code), which is not alwa
 - single tests can be run like `build/dq-atrun --clean -c build/dq-comp autotest/tests/basic/printf.dq` which provides more detailed output
 - module recompilation can be tested without the `--clean` flag: `build/dq-atrun -c build/dq-comp -r autotest/tests`
 
+## DQ Language Server Testing
+
+Add and update language-server regression tests in the DQ suite under `tools/test-langserver/`. The Python script `tools/test-langserver.py` is the legacy runner.
+
+Run the DQ suite from the repository root. Pass `-o` so `dq-run` launches the executable at the project's configured output path.
+
+```bash
+build/dq-run -o build/test-langserver.exe tools/test-langserver/test-langserver.dqproj
+```
+
 ## DQ Single File Run and Debugging
 
 - You can compile and run single files with `build/dq-run file.dq`. This way no autotest markers are required in the file.

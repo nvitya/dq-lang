@@ -388,7 +388,24 @@ Use `engines[0]` as an embedded object, for example to call a method, change
 `engines[0].power`, or pass it as an object reference. The array and its elements
 cannot be reassigned, and an element cannot be deleted independently.
 
-For a field that needs different constructor arguments per element, declare it
+To choose a constructor per element, put a bracketed list after the object
+type. Each parenthesized entry supplies the arguments for one element, in
+index order.
+
+```dq
+object OCar:
+    engines <- [2]OEngine [
+        (120),
+        (180)
+    ]
+endobject
+```
+
+An explicit `()` calls the zero-argument constructor. With a fixed bound,
+omitted trailing elements also use that constructor. Extra entries are an
+error. Use `[?]OEngine [(120), (180)]` to infer the length from a nonempty list.
+
+For a field that needs arguments from the containing object's constructor, declare it
 with `..` and call `Create` once for each constant index directly in the
 containing object's constructor.
 

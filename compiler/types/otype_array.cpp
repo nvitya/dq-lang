@@ -630,7 +630,7 @@ LlValue * OTypeArray::GenerateElementAddress(LlValue * addr, LlValue * index)
 }
 
 void OTypeArray::GenerateElementLoop(LlValue * addr, LlValue * count, bool reverse,
-                                     const function<void(LlValue *, LlValue *)> & emit_element)
+                                     const function<void(LlValue *, LlValue *)> & emit_element, LlValue * start)
 {
   LlBasicBlock * entry = ll_builder.GetInsertBlock();
   LlFunction * func = entry->getParent();
@@ -643,7 +643,7 @@ void OTypeArray::GenerateElementLoop(LlValue * addr, LlValue * count, bool rever
   ll_builder.CreateBr(check);
   ll_builder.SetInsertPoint(check);
   auto * cursor = ll_builder.CreatePHI(count->getType(), 2, "arr.life.cursor");
-  cursor->addIncoming(reverse ? count : zero, entry);
+  cursor->addIncoming(reverse ? count : (start ? start : zero), entry);
   LlValue * more = reverse ? ll_builder.CreateICmpNE(cursor, zero)
                            : ll_builder.CreateICmpULT(cursor, count);
   ll_builder.CreateCondBr(more, body, done);

@@ -61,7 +61,7 @@ public:
   OValSym * CreateValSym(OScPosition & apos, const string aname) override;
   LlValue * GenerateElementAddress(LlValue * addr, LlValue * index);
   void GenerateElementLoop(LlValue * addr, LlValue * count, bool reverse,
-                           const function<void(LlValue *, LlValue *)> & emit_element);
+                           const function<void(LlValue *, LlValue *)> & emit_element, LlValue * start = nullptr);
   uint32_t StorageElementSize() const
   {
     // Empty embedded objects still need distinct addresses.

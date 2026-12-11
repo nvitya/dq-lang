@@ -27,3 +27,18 @@ func *Main():
     delete items[1] //?error(RefReadonly)
     items[1].Create() //?error(SpecialFuncInvalid)
 endfunc
+
+func InvalidLists():
+    var extra <- [1]OElement [(), ()] //?error(ArrSize)
+    var empty <- [?]OElement [] //?error(ArraySizeSpec)
+    var bare <- [1]OElement [1] //?error(OpenParen)
+endfunc
+
+object ORequired:
+    func *Create(value : int):
+    endfunc
+endobject
+
+func MissingDefault():
+    var missing_default <- [2]ORequired [(1)] //?error(OverloadNoMatch)
+endfunc

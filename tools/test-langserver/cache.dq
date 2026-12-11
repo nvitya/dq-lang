@@ -180,7 +180,7 @@ private
             endobject
 
             object OBank:
-                filters <- [2]OFilter()
+                filters <- [?]OFilter [(), ()]
                 func Read() -> int:
                     return filters[1].Next()
                 endfunc

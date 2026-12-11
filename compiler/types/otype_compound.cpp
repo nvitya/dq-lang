@@ -823,32 +823,20 @@ LlValue * OTypeObject::GenerateConversion(OScope * scope, OExpr * src)
 
 
 
-OVsObject::~OVsObject()
+SObjectInitializer::~SObjectInitializer()
 {
-  for (OExpr *& arg : object_ctor_args)
-  {
-    OExpr::DeleteTree(arg);
-    arg = nullptr;
-  }
-  object_ctor_args.clear();
+  for (OExpr * arg : args) OExpr::DeleteTree(arg);
 }
 
-void OVsObject::SetObjectCtorArgs(vector<OExpr *> aargs)
+void SObjectInitializer::Generate(OScope * scope, LlValue * addr, OTypeObject * object_type) const
 {
-  for (OExpr *& arg : object_ctor_args)
+  // A forward declaration may acquire its default constructor after this declaration is parsed.
+  OValSymFunc * target = ctor ? ctor : object_type->FindConstructorForArgs(args);
+  if (target && target->ll_func)
   {
-    OExpr::DeleteTree(arg);
-    arg = nullptr;
+    OTypeObject::GenerateConstructorCall(scope, addr, target, static_cast<LlFuncType *>(target->ptype->GetLlType()),
+                                         target->ll_func, args);
   }
-  object_ctor_args = std::move(aargs);
-}
-
-void OVsObject::ConfigureFixedStorage(vector<OExpr *> aargs, bool actor_call_at_decl)
-{
-  SetObjectStorage(OSK_OBJECT_FIXED);
-  SetObjectCtorArgs(std::move(aargs));
-  SetObjectCtorCallAtDecl(actor_call_at_decl);
-  initialized = true;
 }
 
 OType * OVsObject::GetStorageType() const
@@ -869,12 +857,6 @@ OTypeObject * OVsObject::ObjectType() const
     return static_cast<OTypeObject *>(array->elemtype->ResolveAlias());
   }
   return dynamic_cast<OTypeObject *>(ptype->ResolveAlias());
-}
-
-OValSymFunc * OVsObject::FindConstructor() const
-{
-  OTypeObject * object_type = ObjectType();
-  return (object_type ? object_type->FindConstructorForArgs(object_ctor_args) : nullptr);
 }
 
 OValSymFunc * OVsObject::FindDestructor() const
@@ -961,27 +943,11 @@ void OTypeObject::GenerateDestructorCall(OScope * scope, LlValue * ll_object_add
 
 void OVsObject::GenerateConstructorCall(OScope * scope, LlValue * ll_object_addr) const
 {
-  if (!object_ctor_call_at_decl)
-  {
-    return;
-  }
-
-  OValSymFunc * ctor = FindConstructor();
-  if (!ctor || !ctor->ll_func)
-  {
-    return;
-  }
-
-  auto construct = [&](LlValue * addr)
-  {
-    OTypeObject::GenerateConstructorCall(
-        scope, addr, ctor, static_cast<LlFuncType *>(ctor->ptype->GetLlType()),
-        ctor->ll_func, object_ctor_args);
-  };
+  if (initializers.empty()) return;
   auto * array = EmbeddedArrayType();
   if (!array)
   {
-    construct(ll_object_addr);
+    initializers.front().Generate(scope, ll_object_addr, ObjectType());
     return;
   }
 
@@ -1002,15 +968,31 @@ void OVsObject::GenerateConstructorCall(OScope * scope, LlValue * ll_object_addr
       });
     });
   }
-  array->GenerateElementLoop(ll_object_addr, llvm::ConstantInt::get(index_type, array->arraylength), false,
-      [&](LlValue * addr, LlValue * index)
-      {
-        construct(addr);
-        if (progress)
-        {
-          ll_builder.CreateStore(ll_builder.CreateAdd(index, llvm::ConstantInt::get(index_type, 1)), progress);
-        }
-      });
+  auto construct = [&](const SObjectInitializer & init, LlValue * addr, LlValue * index)
+  {
+    init.Generate(scope, addr, element_type);
+    if (progress)
+    {
+      ll_builder.CreateStore(ll_builder.CreateAdd(index, llvm::ConstantInt::get(index_type, 1)), progress);
+    }
+  };
+  // The final initializer also covers a repeated constructor or a default-initialized tail.
+  size_t prefix = initializers.size() - 1;
+  for (size_t i = 0; i < prefix; ++i)
+  {
+    LlValue * index = llvm::ConstantInt::get(index_type, i);
+    construct(initializers[i], array->GenerateElementAddress(ll_object_addr, index), index);
+  }
+  LlValue * start = llvm::ConstantInt::get(index_type, prefix);
+  if (prefix + 1 == array->arraylength)
+  {
+    construct(initializers.back(), array->GenerateElementAddress(ll_object_addr, start), start);
+  }
+  else
+  {
+    array->GenerateElementLoop(ll_object_addr, llvm::ConstantInt::get(index_type, array->arraylength), false,
+        [&](LlValue * addr, LlValue * index) { construct(initializers.back(), addr, index); }, start);
+  }
   cleanup.Cleanup();
 }
 

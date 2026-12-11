@@ -176,6 +176,17 @@ public:
   bool WriteDqmIfTypeSpec(ODqmIfWriter & writer) override;
 };
 
+struct SObjectInitializer
+{
+  vector<OExpr *> args;
+  OValSymFunc * ctor = nullptr;
+
+  SObjectInitializer() = default;
+  SObjectInitializer(SObjectInitializer &&) noexcept = default;
+  ~SObjectInitializer();
+  void Generate(OScope * scope, LlValue * addr, OTypeObject * object_type) const;
+};
+
 class OVsObject : public OValSym
 {
 private:
@@ -183,8 +194,7 @@ private:
 
 public:
   EObjectStorageKind object_storage = OSK_OBJECT_REF;
-  vector<OExpr *>    object_ctor_args;
-  bool               object_ctor_call_at_decl = false;
+  vector<SObjectInitializer> initializers;
   LlValue *          ll_alive_flag = nullptr;
 
   OVsObject(OScPosition & apos, const string aname, OType * atype,
@@ -195,25 +205,17 @@ public:
   {
   }
 
-  ~OVsObject() override;
-
   EObjectStorageKind ObjectStorage() const { return object_storage; }
   void SetObjectStorage(EObjectStorageKind astorage) { object_storage = astorage; }
   bool IsObjectReference() const { return (OSK_OBJECT_REF == object_storage); }
   bool IsFixedObjectStorage() const { return (OSK_OBJECT_FIXED == object_storage); }
-  bool ObjectCtorCallAtDecl() const { return object_ctor_call_at_decl; }
-  void SetObjectCtorCallAtDecl(bool acall) { object_ctor_call_at_decl = acall; }
-  vector<OExpr *> & ObjectCtorArgs() { return object_ctor_args; }
-  const vector<OExpr *> & ObjectCtorArgs() const { return object_ctor_args; }
-  void SetObjectCtorArgs(vector<OExpr *> aargs);
-  void ConfigureFixedStorage(vector<OExpr *> aargs, bool actor_call_at_decl);
+  bool ObjectCtorCallAtDecl() const { return !initializers.empty(); }
   OType * GetStorageType() const override;
   bool RequiresCleanup() const override;
   void GenerateCleanup(OScope * scope, LlValue * addr = nullptr) override;
 
   OTypeArray * EmbeddedArrayType() const;
   OTypeObject * ObjectType() const;
-  OValSymFunc * FindConstructor() const;
   OValSymFunc * FindDestructor() const;
   void GenerateConstructorCall(OScope * scope, LlValue * ll_object_addr) const;
   void GenerateDestructorCall(OScope * scope, LlValue * ll_object_addr, LlValue * alive = nullptr) const;

@@ -21,10 +21,7 @@ struct SEmbeddedObjectBinding
 {
   OType * ptype = nullptr;
   OTypeObject * object_type = nullptr;
-  vector<OExpr *> ctor_args;
-  bool ctor_call_at_decl = false;
-
-  ~SEmbeddedObjectBinding();
+  vector<SObjectInitializer> initializers;
 
   void ApplyTo(OValSym * sym);
   bool ValidateConstructor(ODqCompAst * ast);
@@ -87,7 +84,7 @@ public: // expressions
   OExpr * ParseStructLit();
 
 public: // type parsing
-  OType * ParseTypeSpec(bool aemit_errors = true, bool allow_varargs = false);  // parses type after ":" — handles ^T, [N]T, []T
+  OType * ParseTypeSpec(bool aemit_errors = true, bool allow_varargs = false, bool allow_ctor_list = false);  // parses type after ":" — handles ^T, [N]T, []T
   OTypeFunc * ParseFunctionType(bool aemit_errors = true, const string & aowner_name = "func");
 
 public: // utility from parser that are needed early

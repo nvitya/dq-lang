@@ -572,7 +572,7 @@ bool ODqCompParserExpr::CheckSpecialReservedRootName(const string & aname)
   return false;
 }
 
-OType * ODqCompParserExpr::ParseTypeSpec(bool aemit_errors, bool allow_varargs)
+OType * ODqCompParserExpr::ParseTypeSpec(bool aemit_errors, bool allow_varargs, bool allow_ctor_list)
 {
   // Parses type specification after ":"
   // Handles prefix type constructors: ^type, [N]type, []type
@@ -682,7 +682,7 @@ OType * ODqCompParserExpr::ParseTypeSpec(bool aemit_errors, bool allow_varargs)
         }
         return nullptr;
       }
-      OType * elemtype = ParseTypeSpec(aemit_errors);
+      OType * elemtype = ParseTypeSpec(aemit_errors, false, allow_ctor_list);
       if (!elemtype)
       {
         return nullptr;
@@ -731,7 +731,7 @@ OType * ODqCompParserExpr::ParseTypeSpec(bool aemit_errors, bool allow_varargs)
       return nullptr;
     }
 
-    OType * elemtype = ParseTypeSpec(aemit_errors);
+    OType * elemtype = ParseTypeSpec(aemit_errors, false, allow_ctor_list);
     if (!elemtype)
     {
       return nullptr;
@@ -929,7 +929,7 @@ OType * ODqCompParserExpr::ParseTypeSpec(bool aemit_errors, bool allow_varargs)
   {
     return ptype;
   }
-  if (scf->CheckSymbol("[", false))
+  if (!allow_ctor_list && scf->CheckSymbol("[", false))
   {
     if (aemit_errors)
     {
@@ -4377,14 +4377,6 @@ bool ODqCompParserExpr::ParseRawCallArguments(const string & callname, vector<TR
   return true;
 }
 
-SEmbeddedObjectBinding::~SEmbeddedObjectBinding()
-{
-  for (OExpr * arg : ctor_args)
-  {
-    delete arg;
-  }
-}
-
 void SEmbeddedObjectBinding::ApplyTo(OValSym * sym)
 {
   auto * objsym = dynamic_cast<OVsObject *>(sym);
@@ -4392,23 +4384,23 @@ void SEmbeddedObjectBinding::ApplyTo(OValSym * sym)
   {
     throw logic_error(format("Embedded object \"{}\" was not created as OVsObject", sym ? sym->name : ""));
   }
-  objsym->ConfigureFixedStorage(std::move(ctor_args), ctor_call_at_decl);
-  ctor_args.clear();
+  objsym->SetObjectStorage(OSK_OBJECT_FIXED);
+  objsym->initializers = std::move(initializers);
+  objsym->initialized = true;
 }
 
 bool SEmbeddedObjectBinding::ValidateConstructor(ODqCompAst * ast)
 {
-  if (ctor_call_at_decl)
+  for (auto & init : initializers)
   {
-    OValSymFunc * ctor = nullptr;
-    return ast->CheckObjectCtorArgs(object_type, ctor_args, ctor);
+    if (!ast->CheckObjectCtorArgs(object_type, init.args, init.ctor)) return false;
   }
   return true;
 }
 
 bool ODqCompParserExpr::ParseEmbeddedObjectBinding(const string & name, SEmbeddedObjectBinding & binding)
 {
-  binding.ptype = ParseTypeSpec();
+  binding.ptype = ParseTypeSpec(true, false, true);
   if (!binding.ptype)
   {
     return false;
@@ -4427,15 +4419,6 @@ bool ODqCompParserExpr::ParseEmbeddedObjectBinding(const string & name, SEmbedde
     StatementError(DQERR_TYPE_EXPECTED, "object", binding.ptype->name);
     return false;
   }
-  if (array_type)
-  {
-    if (!array_type->arraylength || array_type->arraylength > numeric_limits<int32_t>::max())
-    {
-      StatementError(DQERR_ARRAY_SIZESPEC);
-      return false;
-    }
-    binding.ptype = binding.object_type->GetArrayType(array_type->arraylength, true);
-  }
   if (binding.object_type->is_abstract)
   {
     StatementError(DQERR_NOT_SUPPORTED, format("constructing abstract object \"{}\"", binding.object_type->name));
@@ -4443,18 +4426,48 @@ bool ODqCompParserExpr::ParseEmbeddedObjectBinding(const string & name, SEmbedde
   }
 
   scf->SkipWhite(true);
-  if (scf->CheckSymbol("("))
+  auto parse_entry = [&]()
   {
-    binding.ctor_call_at_decl = true;
     vector<TRawCallArg> rawargs;
-    if (!ParseRawCallArguments(name, rawargs))
+    if (!ParseRawCallArguments(name, rawargs)) return false;
+    auto & init = binding.initializers.emplace_back();
+    for (auto & arg : rawargs) init.args.push_back(arg.TakeExpr());
+    return true;
+  };
+
+  size_t length = array_type ? array_type->arraylength : 0;
+  if (array_type && scf->CheckSymbol("["))
+  {
+    scf->SkipWhite();
+    while (!scf->CheckSymbol("]"))
     {
+      if (!scf->CheckSymbol("("))
+      {
+        StatementError(DQERR_MISSING_OPEN_PAREN_FOR, "array element constructor");
+        return false;
+      }
+      if (!parse_entry()) return false;
+      scf->SkipWhite();
+      if (scf->CheckSymbol("]")) break;
+      if (!scf->CheckSymbol(","))
+      {
+        StatementError(DQERR_MISSING_COMMA_IN, "constructor list");
+        return false;
+      }
+      scf->SkipWhite();
+    }
+    size_t entries = binding.initializers.size();
+    if (!length) length = entries;
+    if (entries > length)
+    {
+      StatementError(DQERR_ARR_SIZE_MISM, to_string(length), to_string(entries));
       return false;
     }
-    for (TRawCallArg & rawarg : rawargs)
-    {
-      binding.ctor_args.push_back(rawarg.TakeExpr());
-    }
+    if (entries < length) binding.initializers.emplace_back();
+  }
+  else if (scf->CheckSymbol("("))
+  {
+    if (!parse_entry()) return false;
   }
   else if (!scf->CheckSymbol(".."))
   {
@@ -4463,6 +4476,15 @@ bool ODqCompParserExpr::ParseEmbeddedObjectBinding(const string & name, SEmbedde
     return false;
   }
 
+  if (array_type)
+  {
+    if (!length || length > numeric_limits<int32_t>::max())
+    {
+      StatementError(DQERR_ARRAY_SIZESPEC);
+      return false;
+    }
+    binding.ptype = binding.object_type->GetArrayType(length, true);
+  }
   return true;
 }
 

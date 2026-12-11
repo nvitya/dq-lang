@@ -1,0 +1,52 @@
+use libc/stdio
+
+var sequence : int
+var destroyed : int
+
+func Next() -> int:
+    sequence += 1
+    return sequence
+endfunc
+
+object OPin:
+    value : int
+
+    func *Create() [[overload]]:
+        value = 8
+    endfunc
+    func *Create(pin : int) [[overload]]:
+        if pin < 0:
+            raise Exception("invalid pin")
+        endif
+        value = pin
+    endfunc
+    func *Create(port : int, pin : int) [[overload]]:
+        value = port * 10 + pin
+    endfunc
+    func *Destroy():
+        @.destroyed = @.destroyed * 10 + value
+    endfunc
+endobject
+
+const MAX_PINS : int = 5
+object OBoard:
+    pins <- [MAX_PINS]OPin [
+        (Next(), Next()),
+        (),
+        (Next()),
+    ]
+endobject
+
+var globals <- [?]OPin [(4), (5)]
+
+func *Main():
+    var board <- OBoard()
+    printf("field = %d %d %d %d %d\n", board.pins[0].value, board.pins[1].value,
+           board.pins[2].value, board.pins[3].value, board.pins[4].value) //?check("field", "12 8 3 8 8")
+    printf("global = %d %d %d\n", globals.length, globals[0].value, globals[1].value) //?check("global", "2 4 5")
+    try:
+        var local <- [?]OPin [(1), (2), (-1), (Next())]
+    except Exception:
+        printf("unwind = %d %d\n", destroyed, sequence) //?check("unwind", "21 3")
+    endtry
+endfunc

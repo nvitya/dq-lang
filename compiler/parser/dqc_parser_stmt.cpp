@@ -207,7 +207,7 @@ void ODqCompParserStmt::ParseStmtVar(bool arootstmt)
       return;
     }
     ptype = embedded_binding.ptype;
-    if (dynamic_cast<OTypeArray *>(ptype) && !embedded_binding.ctor_call_at_decl)
+    if (dynamic_cast<OTypeArray *>(ptype) && embedded_binding.initializers.empty())
     {
       StatementError(DQERR_NOT_SUPPORTED, "deferred embedded object arrays outside object fields");
       return;

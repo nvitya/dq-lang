@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.100.1"
+#define DQ_COMPILER_VERSION  "0.100.2"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.100.2:
+  - Allow deferred construction of global (.bss) embbedded objects from *ModuleInit()
 v0.100.1:
   - Supporting constructor list for the array of embedded objects: `var objarr <- [3] OSome [ (0), (1), () ] `
 v0.100.0:

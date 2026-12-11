@@ -340,14 +340,7 @@ vector<OValSymFunc *> OModule::ModuleInitCallList(bool include_self)
 
 void OModule::FinalizeModuleInitFunc()
 {
-  if (!module_init_func || module_init_prefix_added)
-  {
-    return;
-  }
-
-  vector<OValSymFunc *> init_calls = ModuleInitCallList(false);
-  module_init_func->body->stlist.insert(module_init_func->body->stlist.begin(),
-      new OStmtModuleInitCalls(module_init_func->scpos, module_init_guard, init_calls));
+  if (module_init_prefix_added) return;
 
   vector<OStmt *> global_object_init_stmts;
   for (ODecl * decl : declarations)
@@ -357,46 +350,38 @@ void OModule::FinalizeModuleInitFunc()
       continue;
     }
     OValSym * vs = decl->pvalsym;
+    if (!vs || vs->kind != VSK_VARIABLE) continue;
     auto * objsym = dynamic_cast<OVsObject *>(vs);
     if (objsym && objsym->IsFixedObjectStorage())
     {
       global_object_init_stmts.push_back(new OStmtConstructFixedObject(vs->scpos, vs));
     }
-    else if (vs && vs->ptype && (TK_DYN_ARRAY == vs->ptype->ResolveAlias()->kind))
+    else if (vs->ptype && (TK_DYN_ARRAY == vs->ptype->ResolveAlias()->kind))
     {
       global_object_init_stmts.push_back(new OStmtConstructDynArray(vs->scpos, vs));
     }
   }
+  // An explicit ModuleInit can follow the globals that need startup code.
+  if (!module_init_func)
+  {
+    if (global_object_init_stmts.empty()) return;
+    OScPosition & pos = global_object_init_stmts.front()->scpos;
+    auto * init = new OValSymFunc(pos, "ModuleInit", new OTypeFunc("ModuleInit"), scope_priv);
+    init->scpos_endfunc.Assign(pos);
+    init->has_body = true;
+    init->special_kind = SFK_MODULE_INIT;
+    DeclareHiddenValSym(true, init);
+    RegisterSpecialFunction(init);
+  }
+
+  vector<OValSymFunc *> init_calls = ModuleInitCallList(false);
+  module_init_func->body->stlist.insert(module_init_func->body->stlist.begin(),
+      new OStmtModuleInitCalls(module_init_func->scpos, module_init_guard, init_calls));
+
   module_init_func->body->stlist.insert(module_init_func->body->stlist.begin() + 1,
       global_object_init_stmts.begin(), global_object_init_stmts.end());
 
   module_init_prefix_added = true;
-}
-
-OValSymFunc * OModule::EnsureModuleInitFunc(OScPosition & scpos)
-{
-  if (module_init_func)
-  {
-    return module_init_func;
-  }
-
-  OTypeFunc * sigtype = new OTypeFunc("ModuleInit");
-  module_init_func = new OValSymFunc(scpos, "ModuleInit", sigtype, scope_priv);
-  module_init_func->scpos.Assign(scpos);
-  module_init_func->scpos_endfunc.Assign(scpos);
-  module_init_func->has_body = true;
-  module_init_func->special_kind = SFK_MODULE_INIT;
-  module_init_linkage_name = module_init_func->GetLinkageName(true);
-  DeclareHiddenValSym(true, module_init_func);
-
-  if (!module_init_guard)
-  {
-    module_init_guard = new OValSym(scpos, DQ_MODULE_INIT_GUARD_NAME, g_builtins->type_bool, VSK_VARIABLE);
-    module_init_guard->scpos.Assign(scpos);
-    DeclareHiddenValSym(false, module_init_guard);
-  }
-
-  return module_init_func;
 }
 
 OValSymFunc * OModule::EnsureAppInitFunc(OScPosition & scpos)

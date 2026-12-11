@@ -108,7 +108,6 @@ public:
   void DiscardTypeDeclaration(OType * atype);
   void RegisterSpecialFunction(OValSymFunc * afunc);
   OValSymFunc * FindSpecialFunction(ESpecialFuncKind akind) const;
-  OValSymFunc * EnsureModuleInitFunc(OScPosition & scpos);
   OValSymFunc * EnsureAppInitFunc(OScPosition & scpos);
   void FinalizeModuleInitFunc();
   LlDiScope * GetDiScope();

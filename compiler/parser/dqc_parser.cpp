@@ -526,10 +526,10 @@ void ODqCompParser::ParseModule()
     }
   }
 
-  if (!g_opt.ifgen && !fatal_error)
+  if (!fatal_error)
   {
     g_module->FinalizeModuleInitFunc();
-    ValidateModuleForwardFuncDecls(g_module);
+    if (!g_opt.ifgen) ValidateModuleForwardFuncDecls(g_module);
   }
 
   if (g_opt.verblevel >= VERBLEVEL_DEBUG)

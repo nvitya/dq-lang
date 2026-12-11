@@ -190,6 +190,18 @@ For an embedded field, the constructor call can be delayed: write
 the containing object's constructor. See
 [Embedding Objects in Fields](#embedding-objects-in-fields) for an example.
 
+A module-level embedded object can also defer construction. Declare it before
+`*ModuleInit()` and call its constructor there. Automatically constructed globals
+are ready when the module initializer body runs.
+
+```dq
+var pin_led <- OGpioPin ..
+
+func *ModuleInit():
+    pin_led.Create(7)
+endfunc
+```
+
 ### Constructors and Destructors
 
 A **constructor** is a special method named `*Create`. It runs automatically

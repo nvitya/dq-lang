@@ -356,11 +356,6 @@ void ODqCompParserStmt::ParseStmtVar(bool arootstmt)
     if (fixed_object)
     {
       embedded_binding.ApplyTo(vdecl->pvalsym);
-      g_module->EnsureModuleInitFunc(scpos_statement_start);
-    }
-    else if (vdecl->pvalsym->ptype && (TK_DYN_ARRAY == vdecl->pvalsym->ptype->ResolveAlias()->kind))
-    {
-      g_module->EnsureModuleInitFunc(scpos_statement_start);
     }
     else if (auto * objsym = dynamic_cast<OVsObject *>(vdecl->pvalsym))
     {

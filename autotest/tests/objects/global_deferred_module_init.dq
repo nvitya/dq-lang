@@ -1,0 +1,24 @@
+use libc/stdio
+
+var calls : int
+
+object OGpioPin:
+    value : int
+
+    func *Create(pin : int):
+        @.calls += 1
+        value = pin
+    endfunc
+endobject
+
+var pin_led <- OGpioPin ..
+var first <- OGpioPin(3)
+
+func *ModuleInit():
+    printf("before = %d %d\n", calls, first.value) //?check("before", "1 3")
+    pin_led.Create(7)
+endfunc
+
+func *Main():
+    printf("after = %d %d\n", calls, pin_led.value) //?check("after", "2 7")
+endfunc

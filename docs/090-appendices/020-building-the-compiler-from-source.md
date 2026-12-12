@@ -13,6 +13,7 @@ You need:
 | GNU Make | used by the repository build wrapper |
 | A C++23 compiler and standard library | **GCC 14 or newer**; needed for `std::print` and backtrace support |
 | LLVM 21 development files | CMake must be able to find LLVM 21's `LLVMConfig.cmake` |
+| Clang, LLD, and libbacktrace on Linux | used by the newly built `dq-comp` to link `dq-pkg` |
 | LLVM support library headers | zlib, zstd, libedit, curl, libxml2, and libffi development packages |
 
 The compiler is currently developed and tested with LLVM 21. Older LLVM
@@ -114,6 +115,7 @@ directory:
 build/dq-comp
 build/dq-run
 build/dq-atrun
+build/dq-pkg
 ```
 
 ## Install
@@ -124,7 +126,7 @@ Install the built tools and standard packages:
 sudo make install
 ```
 
-On Linux, the install target installs `dq-comp`, `dq-run`, and `dq-atrun` into
+On Linux, the install target installs `dq-comp`, `dq-run`, `dq-atrun`, and `dq-pkg` into
 `lib/dq/bin` and creates relative symlinks to them in `bin` under the chosen
 CMake install prefix. Standard DQ packages are installed into `lib/dq/stdpkg`.
 The default prefix is usually `/usr/local`.

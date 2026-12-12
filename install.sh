@@ -7,7 +7,7 @@ SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PREFIX=/usr/local
 DEST_ROOT="${DESTDIR:-}"
 STAGE_DIR=
-TOOLS=(dq-comp dq-run dq-atrun)
+TOOLS=(dq-comp dq-run dq-atrun dq-pkg)
 COMPONENTS=(bin stdpkg gcclibs toolchain dq-env.sh LICENSE.txt README-LINUX.txt)
 
 usage() {

@@ -1,0 +1,3 @@
+main = 'src/main_dqpkg.dq'
+target = 'x86_64-win'
+output = '../build/dq-pkg.exe'

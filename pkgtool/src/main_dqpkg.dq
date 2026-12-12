@@ -2,7 +2,6 @@
 use print
 use file
 use shell
-use strutils
 
 use ./version
 
@@ -10,19 +9,41 @@ var comp_path : str
 
 var shrun <- OShellRunner()
 
+#ifdef WINDOWS
+func win_GetModuleFileNameW(module : pointer, name : ^char16, size : uint32) -> uint32 [[external('GetModuleFileNameW')]] ..
+#else
+func libc_readlink(path : ^char, buffer : ^char, size : uint) -> int [[external('readlink')]] ..
+#endif
+
+func ExecutablePath() -> str:
+  #ifdef WINDOWS
+    var buffer : [32768]char16
+    var length : uint32 = win_GetModuleFileNameW(nil, %buffer[0], buffer.length)
+    if length > 0 and length < buffer.length:
+        return StrFromUtf16Ptr(%buffer[0], length)
+    endif
+  #else
+    var buffer : [4096]char
+    var length : int = libc_readlink('/proc/self/exe', %buffer[0], buffer.length)
+    if length > 0 and length < buffer.length:
+        return StrSlice(%buffer[0], length)
+    endif
+  #endif
+    return PathToAbsolute(ArgStr(0))
+endfunc
+
 func *Main():
     PrintLn('DQ Package Tool - v{}', [PRG_VERSION])
 
-    // detect compiler path
-    var cmdline : str = ArgStr(0)
+    var exe_path : str = ExecutablePath()
 
-    comp_path = PathDirName(PathToAbsolute(cmdline))+'/dq-comp'
+    comp_path = PathDirName(exe_path)+'/dq-comp'
   #ifdef WINDOWS
     comp_path.Append('.exe')
   #endif
 
-    PrintLn('ArgStr(0)={}', [cmdline])
-    PrintLn('Absolute path={}', [PathToAbsolute(cmdline)])
+    PrintLn('ArgStr(0)={}', [ArgStr(0)])
+    PrintLn('Absolute path={}', [exe_path])
     PrintLn('Compiler: {}', [comp_path])
 
     shrun.Run([comp_path, '--version'])

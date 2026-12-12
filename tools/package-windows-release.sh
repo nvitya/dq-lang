@@ -98,9 +98,10 @@ install_windows_toolchain() {
   require_file "$dst/LICENSE.TXT"
 }
 
-require_file "$BUILD_DIR/bin/dq-comp.exe"
-require_file "$BUILD_DIR/bin/dq-run.exe"
-require_file "$BUILD_DIR/bin/dq-atrun.exe"
+TOOLS=(dq-comp.exe dq-run.exe dq-atrun.exe dq-pkg.exe)
+for tool in "${TOOLS[@]}"; do
+  require_file "$BUILD_DIR/bin/$tool"
+done
 require_file "$ROOT_DIR/LICENSE"
 require_file "$ROOT_DIR/README.md"
 require_file "$ROOT_DIR/tools/vscode-dq/dq-syntax-0.0.1.vsix"
@@ -121,9 +122,9 @@ trap cleanup EXIT
 mkdir -p "$STAGE/bin" "$STAGE/doc"
 install_windows_toolchain
 
-cp "$BUILD_DIR/bin/dq-comp.exe" "$STAGE/bin/"
-cp "$BUILD_DIR/bin/dq-run.exe" "$STAGE/bin/"
-cp "$BUILD_DIR/bin/dq-atrun.exe" "$STAGE/bin/"
+for tool in "${TOOLS[@]}"; do
+  cp "$BUILD_DIR/bin/$tool" "$STAGE/bin/"
+done
 cp "$STAGE/toolchain/llvm-mingw/x86_64-w64-mingw32/bin/libc++.dll" "$STAGE/bin/"
 cp "$STAGE/toolchain/llvm-mingw/x86_64-w64-mingw32/bin/libunwind.dll" "$STAGE/bin/"
 if [[ -f "$STAGE/toolchain/llvm-mingw/x86_64-w64-mingw32/bin/libwinpthread-1.dll" ]]; then
@@ -159,9 +160,7 @@ Quick start:
   Keep the package directories together so dq-comp can find its toolchain.
 
 Included:
-  bin/dq-comp.exe
-  bin/dq-run.exe
-  bin/dq-atrun.exe
+$(printf '  bin/%s\n' "${TOOLS[@]}")
   bin/libc++.dll
   bin/libunwind.dll
   toolchain/llvm-mingw/

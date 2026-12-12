@@ -63,11 +63,55 @@ endif()
 add_subdirectory(compiler build/compiler)
 add_subdirectory(autotest/atrunner build/autotest/atrunner)
 
+set(DQ_PKG_PROJECT "${CMAKE_SOURCE_DIR}/pkgtool/dq-pkg.dqproj")
+set(DQ_PKG_EXECUTABLE "${DQ_BUILD_DIR}/dq-pkg${CMAKE_EXECUTABLE_SUFFIX}")
+set(DQ_PKG_COMPILER "$<TARGET_FILE:dq-comp>")
+set(DQ_PKG_ARGS --pkg-path "${CMAKE_SOURCE_DIR}/stdpkg")
+if(CMAKE_CROSSCOMPILING)
+  set(DQ_HOST_COMPILER_NAME dq-comp)
+  if(CMAKE_HOST_WIN32)
+    set(DQ_HOST_COMPILER_NAME dq-comp.exe)
+  endif()
+  set(DQ_HOST_COMPILER "${CMAKE_SOURCE_DIR}/build/${DQ_HOST_COMPILER_NAME}" CACHE FILEPATH
+    "Native DQ compiler used to cross-build dq-pkg")
+  set(DQ_PKG_COMPILER "${DQ_HOST_COMPILER}")
+
+  if(WIN32)
+    set(DQ_PKG_PROJECT "${CMAKE_SOURCE_DIR}/pkgtool/dq-pkg-windows.dqproj")
+    if(DQ_MINGW_ROOT)
+      set(DQ_PKG_COMPILER "${CMAKE_COMMAND}" -E env "DQ_MINGW_ROOT=${DQ_MINGW_ROOT}" "${DQ_HOST_COMPILER}")
+    endif()
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+      list(APPEND DQ_PKG_ARGS --target=arm64-linux)
+    elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
+      list(APPEND DQ_PKG_ARGS --target=armhf-linux)
+    elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "riscv64")
+      list(APPEND DQ_PKG_ARGS --target=rv64g-linux)
+    else()
+      list(APPEND DQ_PKG_ARGS "--target=${CMAKE_SYSTEM_PROCESSOR}-linux")
+    endif()
+  endif()
+  if(CMAKE_SYSROOT)
+    list(APPEND DQ_PKG_ARGS --sysroot "${CMAKE_SYSROOT}")
+  endif()
+endif()
+
+# dq-comp tracks the project's standard packages and module dependencies itself.
+add_custom_target(dq-pkg ALL
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "${DQ_BUILD_DIR}"
+  COMMAND ${DQ_PKG_COMPILER} ${DQ_PKG_ARGS} --build-root "${CMAKE_BINARY_DIR}/build/pkgtool"
+    -o "${DQ_PKG_EXECUTABLE}" "${DQ_PKG_PROJECT}"
+  BYPRODUCTS "${DQ_PKG_EXECUTABLE}"
+  VERBATIM
+)
+install(PROGRAMS "${DQ_PKG_EXECUTABLE}" DESTINATION "${DQ_TOOL_INSTALL_DIR}")
+
 if(UNIX)
   # Keep the tools beside their supporting files and expose relocatable links.
   install(CODE [[
     file(MAKE_DIRECTORY "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin")
-    foreach(tool dq-comp dq-run dq-atrun)
+    foreach(tool dq-comp dq-run dq-atrun dq-pkg)
       execute_process(
         COMMAND "${CMAKE_COMMAND}" -E create_symlink "../lib/dq/bin/${tool}"
           "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/${tool}"

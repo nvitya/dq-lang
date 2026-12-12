@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.100.3"
+#define DQ_COMPILER_VERSION  "0.100.4"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.100.4:
+  - The dq-pkg compilation and release added to the existing build and distribute processes
 v0.100.3:
   - VerStrCmp() function added for version string comparisons
 v0.100.2:

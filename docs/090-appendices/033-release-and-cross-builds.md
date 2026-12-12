@@ -20,7 +20,7 @@ make -j"$(nproc)" package-arm64-linux
 
 This uses the `cross-aarch64-linux` build and creates
 `dist/dq-<version>-arm64-linux.tar.gz`. The archive includes `dq-comp`, `dq-run`,
-`dq-atrun`, and the standard packages. The destination needs a 64-bit ARM Linux system,
+`dq-atrun`, `dq-pkg`, and the standard packages. The destination needs a 64-bit ARM Linux system,
 the tools' runtime dependencies, and a compatible native Clang/linker.
 Pass `CMAKE_EXTRA_ARGS` to select the ARM64 LLVM development libraries when
 cross-building, as described in the cross-compilation guide below.
@@ -153,6 +153,10 @@ Instead, use the official pre-built LLVM binaries for the target architecture, o
 
 We have added specific Make targets that simplify the CMake configuration for cross-compiling. The toolchain files are located in `toolchains/`.
 
+The cross-build targets first build a native `dq-comp` to compile `dq-pkg` for
+the destination. When configuring a cross-build directly with CMake, build the
+native compiler first or set `-DDQ_HOST_COMPILER=/path/to/native/dq-comp`.
+
 #### Supported Targets
 
 - `make cross-aarch64-linux`
@@ -218,6 +222,16 @@ make cross-x86_64-win CMAKE_EXTRA_ARGS="\
 `DQ_MINGW_ROOT` points CMake at the llvm-mingw cross compiler and target
 headers/libraries. `LLVM_DIR` must point at the LLVM CMake package for LLVM
 libraries that are linkable into the Windows `dq-comp.exe`.
+
+To cross-build `dq-pkg` by itself, run the following with a native `dq-comp` and
+the Linux-hosted llvm-mingw toolchain:
+
+```bash
+DQ_MINGW_ROOT="$PWD/sysroots/llvm-mingw-x86_64" \
+  build/dq-comp pkgtool/dq-pkg-windows.dqproj
+```
+
+This writes `build/dq-pkg.exe`.
 
 #### Important Limitation
 
@@ -287,6 +301,7 @@ It contains:
 - `bin/dq-comp.exe`
 - `bin/dq-run.exe`
 - `bin/dq-atrun.exe`
+- `bin/dq-pkg.exe`
 - the required llvm-mingw runtime DLLs
 - the Windows-hosted llvm-mingw linker SDK under `toolchain/llvm-mingw/`
 - `stdpkg/`
@@ -337,6 +352,7 @@ now build as Windows executables with the llvm-mingw toolchain:
 - `dq-comp.exe`
 - `dq-run.exe`
 - `dq-atrun.exe`
+- `dq-pkg.exe`
 
 The compiler sources now guard Linux-only backtrace support, use portable
 executable discovery, and provide a Windows implementation of the process
@@ -361,7 +377,7 @@ This will:
 3. Compile the project for the `aarch64` target.
 
 The tools are written to `build-cross/aarch64-linux/bin/`, including `dq-comp`,
-`dq-run`, and `dq-atrun`. They run on the target host, rather than on the build
+`dq-run`, `dq-atrun`, and `dq-pkg`. They run on the target host, rather than on the build
 machine.
 
 ### Toolchain Files

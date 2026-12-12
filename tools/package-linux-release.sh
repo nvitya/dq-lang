@@ -272,7 +272,7 @@ copy_vscode_extension() {
     done
 }
 
-TOOLS=(dq-comp dq-run dq-atrun)
+TOOLS=(dq-comp dq-run dq-atrun dq-pkg)
 TEST_TOOLS=(dq-inline-asm-test dq-projectfile-test)
 for tool in "${TOOLS[@]}" "${TEST_TOOLS[@]}"; do
   require_file "$BUILD_DIR/$tool"

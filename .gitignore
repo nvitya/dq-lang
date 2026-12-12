@@ -19,6 +19,8 @@ tools/vscode-dq/node_modules/
 /install_manifest.txt
 /.vscode/numbered-bookmarks.json
 
+numbered-bookmarks.json
+
 .dqbuild
 __pycache__
 *.map

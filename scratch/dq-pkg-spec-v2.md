@@ -1,5 +1,38 @@
 # DQ Package Manager (`dq-pkg`)
 
+## Scratchpad
+
+```
+dq-pkg install pkg=i2c   # error, no source specified
+
+dq-pkg link "pkg=i2c local=/workvc/dqutils/i2c"
+dq-pkg link "local=/workvc/dqutils"
+dq-pkg remove "pkg=i2c"
+dq-pkg remove "pkg=configfile,i2c"
+
+dq-pkg install gitrepo=https://github.com/nvitya/dq-lang.git..branch=experimental
+dq-pkg install gitrepo=git@github.com:nvitya/dq-lang.git
+dq-pkg install "svnrepo=svn+ssh://homesvn/svnroot/dqutils2/trunk..revision=3456"
+
+dq-pkg install "pkg=i2c svnrepo=svn+ssh://homesvn/svnroot/dqutils2/trunk"
+
+dq-pkg update
+
+dq-pkg update pkg=i2c
+
+dq-pkg info
+dq-pkg info pkg=i2c
+```
+
+The repo names should be converted into valid directory names with a re-usable function,
+replacing invalid / problematic with `+`:
+
+```
+svn..svn+ssh+++homesvn+svnroot+dqutils2+trunk..revision=3456
+git..git@github.com+nvitya+dq-lang.git..branch=b
+git..https+++github.com+nvitya+dq-lang.git..branch=experimental
+```
+
 ## 1. Purpose
 
 `dq-pkg` is a serverless package management utility for the DQ programming language. It simplifies installation, registration, updating and reproduction of package environments across development computers and CI systems.

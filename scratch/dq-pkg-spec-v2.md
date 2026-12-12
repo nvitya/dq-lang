@@ -542,7 +542,6 @@ The lock-file schema and its command-line properties remain open.
 ## 13. Open points
 
 - Escaping a literal selector marker in a source descriptor.
-- Manifest placement and linking rules for single-file packages.
 - Existing checkout detection for nested Git repositories and SVN
   working-copy subdirectories.
 - Catalog reconciliation when a package disappears or is renamed, including

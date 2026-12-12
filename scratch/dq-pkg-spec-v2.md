@@ -3,24 +3,35 @@
 ## Scratchpad
 
 ```
+dq-pkg install root=packages gitrepo=https://github.com/nvitya/dqutils.git coroot=/workvc/dqrepos
+dq-pkg install root=packages gitrepo=https://github.com/nvitya/dqutils.git codest=/workvc/dqutils
+
+# configuration variables for a package root:
+
+dq-pkg config root=packages coroot=.dqrepos   # relative directory should be converted relative to package root or absolute path
+
+dq-pkg config root=packages coroot=           # set back to default = .co, `.co` subdir in the packages
+
 dq-pkg install pkg=i2c   # error, no source specified
 
-dq-pkg link "pkg=i2c local=/workvc/dqutils/i2c"
-dq-pkg link "local=/workvc/dqutils"
-dq-pkg remove "pkg=i2c"
-dq-pkg remove "pkg=configfile,i2c"
+dq-pkg link pkg=i2c local=/workvc/dqutils/i2c
+dq-pkg link local=/workvc/dqutils
+dq-pkg remove pkg=i2c
+dq-pkg remove pkg=configfile,i2c
 
-dq-pkg install gitrepo=https://github.com/nvitya/dq-lang.git..branch=experimental
+dq-pkg install gitrepo=https://github.com/nvitya/dq-lang.git..branch=experimental..option2=xyz
 dq-pkg install gitrepo=git@github.com:nvitya/dq-lang.git
-dq-pkg install "svnrepo=svn+ssh://homesvn/svnroot/dqutils2/trunk..revision=3456"
+dq-pkg install svnrepo=svn+ssh://homesvn/svnroot/dqutils2/trunk..revision=3456
 
-dq-pkg install "pkg=i2c svnrepo=svn+ssh://homesvn/svnroot/dqutils2/trunk"
+dq-pkg install pkg=i2c svnrepo=svn+ssh://homesvn/svnroot/dqutils2/trunk
 
 dq-pkg update
+dq-pkg update root=./packages  # changing to local root
 
-dq-pkg update pkg=i2c
+dq-pkg update pkg=i2c  # updates the repository that contains i2c, if the repo contains more installed packages, then those will be updated too
 
-dq-pkg info
+dq-pkg info  # default root=~/.dq/packages
+dq-pkg info root=../packages  # changing to local root
 dq-pkg info pkg=i2c
 ```
 

@@ -3,10 +3,10 @@
 ## Scratchpad
 
 ```
-dq-pkg install root=packages gitrepo=https://github.com/nvitya/dqutils.git coroot=/workvc/dqrepos
-dq-pkg install root=packages gitrepo=https://github.com/nvitya/dqutils.git codest=/workvc/dqutils
+dq-pkg install root=packages git=https://github.com/nvitya/dqutils.git coroot=/workvc/dqrepos
+dq-pkg install root=packages git=https://github.com/nvitya/dqutils.git codest=/workvc/dqutils
 
-# configuration variables for a package root:
+# Configuration for a package root
 
 dq-pkg config root=packages coroot=.dqrepos   # relative directory should be converted relative to package root or absolute path
 
@@ -19,11 +19,12 @@ dq-pkg link local=/workvc/dqutils
 dq-pkg remove pkg=i2c
 dq-pkg remove pkg=configfile,i2c
 
-dq-pkg install gitrepo=https://github.com/nvitya/dq-lang.git..branch=experimental..option2=xyz
-dq-pkg install gitrepo=git@github.com:nvitya/dq-lang.git
-dq-pkg install svnrepo=svn+ssh://homesvn/svnroot/dqutils2/trunk..revision=3456
+dq-pkg install git=https://github.com/nvitya/dq-lang.git..branch=experimental
+dq-pkg install git=git@github.com:nvitya/dq-lang.git
+dq-pkg install svn=svn+ssh://homesvn/svnroot/dqutils2/trunk..revision=3456
 
-dq-pkg install pkg=i2c svnrepo=svn+ssh://homesvn/svnroot/dqutils2/trunk
+dq-pkg install pkg=i2c svn=svn+ssh://homesvn/svnroot/dqutils2/trunk
+dq-pkg install pkg=i2c_nvitya:i2c svn=svn+ssh://homesvn/svnroot/dqutils2/trunk
 
 dq-pkg update
 dq-pkg update root=./packages  # changing to local root
@@ -35,8 +36,7 @@ dq-pkg info root=../packages  # changing to local root
 dq-pkg info pkg=i2c
 ```
 
-The repo names should be converted into valid directory names with a re-usable function,
-replacing invalid / problematic with `+`:
+Use the same checkout naming function to replace problematic characters with `+`.
 
 ```
 svn..svn+ssh+++homesvn+svnroot+dqutils2+trunk..revision=3456
@@ -44,489 +44,509 @@ git..git@github.com+nvitya+dq-lang.git..branch=b
 git..https+++github.com+nvitya+dq-lang.git..branch=experimental
 ```
 
+### Dependencies
+
+```json
+{
+    "packages": [
+        {"pkg":"configfile,i2c", "git":"https://github.com/nvitya/dqutils.git"},
+        {"pkg":"coolstuff", "svn":"svn+ssh://homesvn/svnroot/coolstuff/trunk..revision=3"}
+    ]
+}
+```
+
+With version checking.
+
+```json
+{
+    "packages": [
+        {"pkg":"configfile(>=1.2, <1.5),i2c", "git":"https://github.com/nvitya/dqutils.git"}
+    ]
+}
+```
+
+With aliases.
+
+```json
+{
+    "packages": [
+        {"pkg":"configfile_nvitya:configfile(>=1.2)",  "git":"https://github.com/nvitya/dqutils.git"},
+        {"pkg":"configfile_john:configfile(<3.5)",   "git":"https://github.com/john/dqtools.git"}
+    ]
+}
+```
+
+```
+dq-pkg instdep
+dq-pkg instdep depfile=dq-depfile.json
+dq-pkg instdep root=packages pkg=i2c depfile=dq-depfile.json  # ensure i2c is installed in the local root
+```
+
+### Package Source Manifests
+
+`dq-catalog.json` lives at the package source root.
+
+```json
+{
+    "packages": [
+        {"name": "configfile", "path":"misc/configfile"},
+        {"name": "i2c",        "path":"i2c"}
+    ]
+}
+```
+
+`dq-package.json` lives at the individual package root.
+
+```json
+{
+    "version": "1.0",
+    "dependencies": ["configfile"]
+}
+```
+
 ## 1. Purpose
 
-`dq-pkg` is a serverless package management utility for the DQ programming language. It simplifies installation, registration, updating and reproduction of package environments across development computers and CI systems.
+`dq-pkg` is a serverless package management utility for DQ. It installs and
+registers packages from Git, SVN, and local directories, and manages the
+checkouts that provide them.
 
-Packages are distributed through existing Git and SVN repositories. No dedicated package server, central registry or publishing infrastructure is required.
+- A **package source** can provide one or more DQ packages. Its **source descriptor**
+  identifies the source and, for Git or SVN, can also select a version-control
+  reference.
+- A **checkout** is the local directory containing the source. A **registration**
+  is the entry in a package root that makes a package available to `use`.
+- `dq-pkg` downloads a source once per compatible checkout and exposes its
+  packages through filesystem links.
+- The compiler uses its existing package search paths. Downloading, updating,
+  and registering packages are `dq-pkg` operations.
 
-Design principles:
+## 2. Package roots and checkout locations
 
-- Use Git and SVN for downloading and version management.
-- Register packages using symbolic links (or suitable Windows equivalents).
-- Allow existing checkouts and newly downloaded checkouts to be managed uniformly.
-- Support repositories containing multiple DQ packages, such as `dqutils`.
-- Use JSON for descriptors, requirements, databases and optional lock files.
-- Keep package management independent of compilation. The compiler does not download or update packages.
-- Keep the initial implementation simple; semantic version solving and automatic transitive dependency resolution are not required initially.
-
-## 2. Managed package directory
-
-Every `dq-pkg` operation works within one selected package directory. The default is the user's standard DQ package directory:
-
-```text
-~/.dq/packages/
-```
-
-The global command-line option `--pkg-dir <directory>` overrides this location for any command:
+Each command operates on one package root. The default is `~/.dq/packages`.
+Use `root=<directory>` to select another root. Resolve a relative `root=`
+against the current working directory.
 
 ```sh
-dq-pkg list
-dq-pkg --pkg-dir /work/packages list
-dq-pkg --pkg-dir .packages install
+dq-pkg info
+dq-pkg info root=../packages
+dq-pkg instdep root=packages
 ```
-
-There are no separate global and project-local operating modes. The selected directory defines the complete package management environment.
 
 ### 2.1 Directory layout
 
 ```text
-~/.dq/packages/
-├── .checkouts/
-│   ├── dqutils/
-│   │   ├── .git/
-│   │   ├── dq-repo.json
-│   │   ├── collections/
-│   │   └── serial/
-│   └── dqgui/
+packages/
+├── .co/
+│   └── git..https+++github.com+nvitya+dqutils.git/
 │       ├── .git/
-│       └── gui/
+│       ├── dq-catalog.json
+│       ├── i2c/
+│       └── misc/configfile/
 ├── .pkgdb.json
-├── collections -> .checkouts/dqutils/collections
-├── serial      -> .checkouts/dqutils/serial
-├── gui         -> .checkouts/dqgui/gui
-└── mylib       -> /work/development/mylib
+├── configfile_nvitya → .co/git..https+++github.com+nvitya+dqutils.git/misc/configfile
+└── i2c              → .co/git..https+++github.com+nvitya+dqutils.git/i2c
 ```
-
-The package names in the examples are illustrative, not a description of the actual contents of `dqutils`.
 
 | Entry | Purpose |
 | --- | --- |
-| `.checkouts/` | Default storage location for downloaded repositories |
-| `.pkgdb.json` | Local repository and package registration database |
+| `.co/` | Default parent directory for downloaded checkouts |
+| `.pkgdb.json` | Root configuration, source records, and package registrations |
 | `.pkgdb.lock` | Optional interprocess lock for database modifications |
-| `.tmp/` | Optional temporary working directory for incomplete operations |
-| Non-hidden entries | DQ packages, normally links but potentially ordinary files or directories |
+| `.tmp/` | Optional working directory for incomplete operations |
+| Non-hidden entries | DQ packages, commonly registration links |
 
-All entries whose names begin with a dot are reserved for tooling and must not be interpreted as packages by package discovery or completion mechanisms.
+The management entries beginning with a dot are reserved. Links to checkouts
+within the package root should use relative paths. Links to external checkouts
+should use absolute paths.
 
-Links to internal checkouts should use relative paths. Links to external checkouts should use absolute paths. This makes internally managed package directories relocatable.
+### 2.2 Choosing a checkout location
 
-No separate global configuration file or centralized checkout database is required for the initial implementation.
+| Property | Meaning |
+| --- | --- |
+| `coroot=` | Parent directory for checkouts. `dq-pkg` appends the generated checkout name. |
+| `codest=` | Complete checkout path. `dq-pkg` uses this path directly. |
 
-## 3. Repositories and packages
-
-A repository is the distribution and versioning unit. A package is the compilation and import unit.
-
-One repository may provide multiple DQ packages. It is downloaded and updated only once, regardless of the number of registered packages it provides.
-
-A repository can also contain documentation, examples, tests and other files that are not packages.
-
-### 3.1 Repository descriptor: `dq-repo.json`
-
-A repository can declare its packages explicitly using a JSON descriptor in its root directory:
-
-```json
-{
-    "name": "dqutils",
-    "description": "DQ utility packages",
-    "packages": {
-        "collections": "collections",
-        "serial": "serial"
-    }
-}
-```
-
-The keys in `packages` are DQ import names. The values are paths relative to the repository root. They may refer to package directories or single-file packages, including nested paths. A value of `"."` refers to the repository root.
-
-For example, a single-package repository may declare:
-
-```json
-{
-    "name": "dqgui",
-    "packages": {
-        "gui": "."
-    }
-}
-```
-
-The descriptor should be optional to preserve support for existing repositories and simple packages. When it is absent, allow explicit package registration rather than guessing which subdirectories are packages. The exact fallback command-line syntax is an implementation decision.
-
-Package names and descriptor paths must be validated. Package names must be valid DQ import names, must not start with a dot and must not contain path separators. Relative package paths must not escape the repository root.
-
-## 4. Checkout and registration operations
-
-Three basic installation scenarios are supported:
-
-| Operation | Source acquisition | Storage location |
-| --- | --- | --- |
-| `link` | Existing checkout or local source | User-specified |
-| `install` | Download from Git or SVN | `<pkg-dir>/.checkouts/<repository>` |
-| `install --path` | Download from Git or SVN | User-specified |
-
-Examples (repository URLs are illustrative):
+An `install` command accepts at most one of these properties. In their absence,
+`dq-pkg` uses the selected root's configured `coroot`, which defaults to `.co`.
+Relative `coroot` values are resolved from the package root. A relative `codest`
+is resolved from the current working directory.
 
 ```sh
-# Download to the default checkout directory
-dq-pkg install https://github.com/nvitya/dqutils.git
+dq-pkg install root=packages git=https://github.com/nvitya/dqutils.git coroot=/workvc/dqrepos
+dq-pkg install root=packages git=https://github.com/nvitya/dqutils.git codest=/workvc/dqutils
 
-# Download to a custom checkout directory
-dq-pkg install https://github.com/nvitya/dqutils.git --path /work/dqutils
-
-# Register an existing checkout
-dq-pkg link /work/dqutils
-
-# Register only selected packages from a repository
-dq-pkg link /work/dqutils --packages collections,serial
+dq-pkg config root=packages coroot=.dqrepos
+dq-pkg config root=packages coroot=
 ```
 
-All operations register packages by creating links in the selected package directory. After registration, the same update, status, version selection and removal operations are available regardless of how the checkout was acquired.
+The first command generates a checkout name under `/workvc/dqrepos`. The second
+uses `/workvc/dqutils` as the entire checkout path. The `config` commands set
+the root's default checkout parent to `packages/.dqrepos` and restore it to
+`packages/.co`, respectively.
 
-`dq-pkg link` should detect Git or SVN working copies and retrieve available repository information. Local directories or files without version control may also be registered; VCS-specific operations are unavailable for these sources.
+## 3. Source descriptors and checkout names
 
-A repository may be registered with all its declared packages or with an explicitly selected subset. Store this selection policy so an update can reconcile the registrations with the repository descriptor. Newly declared packages can be registered automatically for an all-packages selection, subject to conflict checks.
+Use `git=` for a Git source, `svn=` for an SVN source, and `local=` for an
+existing checkout or package directory. Git accepts both URLs and SSH-style
+addresses such as `git@github.com:nvitya/dq-lang.git`.
 
-Never silently replace an existing package link or ordinary package file/directory belonging to another source.
+Git and SVN selectors are part of the descriptor value. Each selector starts
+with `..` followed by its property name and `=`. Recognize full markers such
+as `..branch=` so ordinary dots in a repository location remain intact.
 
-### 4.1 Ownership and removal
+| Source | Selector | Policy |
+| --- | --- | --- |
+| Git | Omitted | Track the default branch |
+| Git | `..branch=<name>` | Track a named branch |
+| Git | `..tag=<name>` | Pin to a tag |
+| Git | `..commit=<id>` | Pin to a commit |
+| SVN | Omitted | Track HEAD |
+| SVN | `..revision=<number>` | Pin to a revision |
 
-There is no need for separate manual and managed update modes. However, the database should retain source ownership for safe deletion:
+A Git branch may accompany a commit. The commit pins the checkout, and the
+branch records its intended origin.
 
-- `owned: false`: source existed before registration (`link`).
-- `owned: true`: source was created by `dq-pkg` (`install`), including custom checkout locations.
+```sh
+dq-pkg install git=https://github.com/nvitya/dq-lang.git..branch=experimental
+dq-pkg install git=git@github.com:nvitya/dq-lang.git..branch=b
+dq-pkg install svn=svn+ssh://homesvn/svnroot/dqutils2/trunk..revision=3456
+```
 
-Ordinary removal unregisters packages and removes their links, leaving the checkout intact.
+### 3.1 Generated checkout directory names
 
-An optional explicit purge operation may delete a package-manager-owned checkout only when it is safe to do so. Never delete an externally linked checkout, a checkout with local modifications or unpushed commits, or a checkout still referenced by another package. References from other managed directories cannot in general be detected; this makes automatic checkout deletion unsafe for externally shared checkouts. Purge can be deferred from the initial implementation.
+Prefix the descriptor value with `git..` or `svn..`. Use the same naming
+function on all platforms. Replace each Windows-reserved filename character
+(`< > : " / \ | ? *`), ASCII control character, and trailing dot or space with
+`+`. Apply the replacement character by character, so `://` becomes `+++`.
+Keep `@`, existing `+` characters, and the `..key=value` selector suffixes
+where they are valid in a directory name.
 
-## 5. Local database: `.pkgdb.json`
+```text
+svn..svn+ssh+++homesvn+svnroot+dqutils2+trunk..revision=3456
+git..git@github.com+nvitya+dq-lang.git..branch=b
+git..https+++github.com+nvitya+dq-lang.git..branch=experimental
+```
 
-The database belongs to the selected package directory and records repositories, their update policies and the package registrations managed by `dq-pkg`.
+Verify that an existing checkout matches the source descriptor before reusing
+its path.
 
-Example:
+## 4. Package source manifests
+
+### 4.1 Package catalog (`dq-catalog.json`)
+
+A package source root used for catalog-based installation or linking must
+contain `dq-catalog.json`. The catalog gives each package a name and a path
+relative to that root. `.` means the source root itself.
+
+```json
+{
+    "packages": [
+        {"name": "configfile", "path": "misc/configfile"},
+        {"name": "i2c", "path": "i2c"}
+    ]
+}
+```
+
+Catalog names must be unique within the source and valid DQ package names.
+Package paths must stay within the source root.
+
+### 4.2 Package manifest (`dq-package.json`)
+
+Each package directory must have a `dq-package.json` at its root. It describes
+the package version and any declared package dependencies.
+
+```json
+{
+    "version": "1.0",
+    "dependencies": ["configfile"]
+}
+```
+
+The catalog supplies the source's package name. The package root registration
+supplies the name used by DQ imports, so `dq-package.json` has no `name` field.
+The initial implementation installs the explicitly selected packages. Recursive
+installation of package-level dependencies can be added later.
+
+## 5. Installation, linking, and package selection
+
+`install` takes exactly one `git=` or `svn=` source, obtains a compatible
+checkout, and registers packages in the selected root. `link` uses `local=`
+to register packages from an existing source. It can detect Git or SVN working
+copies so linked checkouts can participate in VCS updates.
+
+With a catalog, omitting `pkg=` selects all catalog entries. With `pkg=`, the
+command selects only the named entries. Later installs can add registrations
+from the same compatible checkout. A direct `link` can also point to a single
+package directory containing `dq-package.json` and supply its registration name
+through `pkg=`.
+
+```sh
+dq-pkg install git=https://github.com/nvitya/dqutils.git
+dq-pkg install pkg=configfile,i2c git=https://github.com/nvitya/dqutils.git
+dq-pkg link local=/workvc/dqutils
+dq-pkg link pkg=i2c local=/workvc/dqutils/i2c
+```
+
+`dq-pkg install pkg=i2c` is an error because it supplies no source.
+
+### 5.1 Package selectors and aliases
+
+A package selector has the form `[alias:]name[(comparisons)]`. `name` is the
+catalog name. The alias, when present, becomes the name of the registration
+link and the name used in `use`. Both names must be valid DQ package names.
+
+```sh
+dq-pkg install pkg=i2c_nvitya:i2c svn=svn+ssh://homesvn/svnroot/dqutils2/trunk
+dq-pkg install "pkg=configfile(>=1.2, <1.5),i2c" git=https://github.com/nvitya/dqutils.git
+```
+
+The first command links the catalog's `i2c` package as `i2c_nvitya`, so code
+can write `use i2c_nvitya`. `dq-pkg` implements the alias by naming the
+registration link. The compiler resolves it through ordinary package lookup.
+Code that imports `i2c` continues to look up that name.
+
+Commas outside parentheses separate packages. Commas inside parentheses
+separate comparisons that must all match the version declared in
+`dq-package.json`. The comparison operators are `=`, `<`, `<=`, `>`, and
+`>=`. Compare dotted numeric components as integers and treat missing trailing
+components as zero, so `1.2` compares equal to `1.2.0`. Version-policy extensions
+such as prerelease versions can be specified later.
+
+The second command requires `configfile` to be at least `1.2` and below `1.5`.
+It also selects `i2c` without a version constraint. Quote the full `pkg=`
+argument when using parentheses or spaces in a shell command.
+
+### 5.2 Ownership and removal
+
+Record whether a checkout existed before registration (`owned: false`) or was
+created by `dq-pkg` (`owned: true`), including checkouts installed to an
+explicit `codest`.
+
+```sh
+dq-pkg remove pkg=i2c
+dq-pkg remove pkg=configfile_nvitya,i2c
+```
+
+`remove` selects installed names, removes their registration links, and
+leaves the checkout intact. Preserve unregistered entries and report a
+conflict if an existing entry belongs to a different source.
+
+An explicit checkout purge can be added later. It must protect external
+checkouts, local changes, unpushed commits, and checkouts referenced by other
+registrations or package roots.
+
+## 6. Package database (`.pkgdb.json`)
+
+The database belongs to the selected package root. It records that root's
+configuration, the source descriptors and checkout locations, and the link
+registrations. One possible representation follows.
 
 ```json
 {
     "format_version": 1,
-    "repositories": {
+    "config": {
+        "coroot": ".dqrepos"
+    },
+    "sources": {
         "dqutils": {
-            "vcs": "git",
-            "url": "https://github.com/nvitya/dqutils.git",
-            "path": ".checkouts/dqutils",
-            "branch": "main",
+            "git": "https://github.com/nvitya/dqutils.git",
+            "path": ".dqrepos/git..https+++github.com+nvitya+dqutils.git",
             "owned": true,
-            "packages": "*"
-        },
-        "mylib": {
-            "vcs": "git",
-            "url": "https://example.com/mylib.git",
-            "path": "/work/development/mylib",
-            "branch": "main",
-            "owned": false,
-            "packages": ["mylib"]
+            "selection": "selected"
         }
     },
     "packages": {
-        "collections": {
-            "repo": "dqutils",
-            "subdir": "collections"
+        "configfile_nvitya": {
+            "source": "dqutils",
+            "name": "configfile",
+            "path": "misc/configfile"
         },
-        "serial": {
-            "repo": "dqutils",
-            "subdir": "serial"
-        },
-        "mylib": {
-            "repo": "mylib",
-            "subdir": "."
+        "i2c": {
+            "source": "dqutils",
+            "name": "i2c",
+            "path": "i2c"
         }
     }
 }
 ```
 
-Relative database paths are resolved relative to the selected package directory, not the current working directory. Internal checkout paths should be relative; external checkout paths should be absolute.
+The top-level `packages` keys are registration names. Keep the original catalog
+name in each record so updates can find the package again and preserve any
+alias. Record whether the source was registered in full or by explicit
+selection to guide catalog reconciliation during an update.
 
-The repository-level `packages` field expresses the selection policy (`"*"` or an array of names). The top-level `packages` object records actual registrations. A repository update must reconcile the two consistently.
+Relative checkout paths are interpreted from the package root. Paths in
+registration records are relative to the source root. Live checkout status such
+as the current commit, dirty state, or ahead/behind status comes from the VCS.
 
-The `subdir` field represents a repository-relative package path and can also refer to a single file.
+Write the database atomically where possible and serialize concurrent
+modifications to a package root. Report link and database inconsistencies
+and support repairing a missing link from its registration record.
 
-Do not persist transient VCS status information that can be obtained from the checkout, such as the current commit, dirty state or ahead/behind status. The intended branch, tag, commit or revision policy should be retained.
-
-The database must be written atomically where possible, and concurrent modifying operations on the same package directory should be serialized. Failures must not silently leave invalid registrations; report inconsistencies and support repairing missing links from the database.
-
-Unregistered regular files and directories in a package search directory remain usable by the compiler and must not be modified by `dq-pkg` without explicit registration.
-
-## 6. Version selection and updates
-
-Use native Git and SVN version selectors rather than implementing a semantic version resolver.
-
-| VCS | Selector | Update policy |
-| --- | --- | --- |
-| Git | Default or named branch | Track branch |
-| Git | Tag | Pinned |
-| Git | Commit | Pinned |
-| SVN | HEAD | Track latest revision |
-| SVN | Revision | Pinned |
-| Local | None | Not applicable |
-
-Example commands:
+## 7. Updating packages
 
 ```sh
-dq-pkg install <git-url> --branch develop
-dq-pkg install <git-url> --tag v1.2.0
-dq-pkg install <git-url> --commit <commit-id>
-dq-pkg install <svn-url> --revision 1705
-dq-pkg update dqutils
-dq-pkg update --all
-```
-
-Update rules:
-
-- Update each selected repository only once, not once per package.
-- Existing linked checkouts can be updated just like downloaded checkouts.
-- Skip pinned repositories during normal updates.
-- Check for local modifications and skip dirty working copies by default.
-- Use fast-forward-only Git updates (`git pull --ff-only` or an equivalent explicit fetch and fast-forward operation) against the intended upstream.
-- Use `svn update` for tracking SVN working copies.
-- Never force-reset, discard modifications, switch branches unexpectedly, or overwrite an incompatible development checkout.
-- Detect a missing checkout, mismatched source or unexpected branch and report it rather than silently changing the source.
-- Reconcile package registrations with the repository descriptor after a successful update, without overwriting conflicting registrations.
-- Report updated, unchanged, skipped and failed repositories separately.
-
-Use the installed `git` and `svn` command-line utilities, rather than introducing additional VCS libraries. Authentication is handled by the native VCS tools. Do not store credentials in package descriptors, the local database or requirements files.
-
-## 7. Project requirements: `dq-requirements.json`
-
-A DQ project can declare its required repositories, versions and packages in a portable JSON file committed to the project's source repository.
-
-```json
-{
-    "format_version": 1,
-    "repositories": {
-        "dqutils": {
-            "vcs": "git",
-            "url": "https://github.com/nvitya/dqutils.git",
-            "branch": "main",
-            "packages": "*"
-        },
-        "dqgui": {
-            "vcs": "git",
-            "url": "https://example.com/dqgui.git",
-            "tag": "v1.2.0",
-            "packages": ["gui"]
-        },
-        "machine": {
-            "vcs": "svn",
-            "url": "https://svn.example.com/machine/trunk",
-            "revision": 1705,
-            "packages": "*"
-        }
-    }
-}
-```
-
-The requirements file does not normally contain machine-specific checkout paths or ownership information.
-
-### 7.1 Installing requirements
-
-```sh
-# Read dq-requirements.json from the current directory
-dq-pkg install
-
-# Use an explicitly specified requirements file
-dq-pkg install -r dq-requirements.json
-
-# Install into an independent package directory
-dq-pkg --pkg-dir .packages install
-```
-
-For each requirement, `dq-pkg` should:
-
-1. Read and validate the requirements.
-2. Look for an existing compatible repository registration in the selected package directory.
-3. Reuse its checkout if the source and version requirements are satisfied, regardless of ownership or storage location.
-4. Download missing repositories into `.checkouts/` by default.
-5. Read the repository descriptor and register the requested packages.
-6. Report incompatible versions, source mismatches, missing packages and package name conflicts without silently modifying incompatible existing checkouts.
-
-Repeated installations should be idempotent. Installing requirements should not update already satisfactory tracking checkouts just because a newer revision is available; updating is an explicit operation.
-
-The initial implementation needs only explicitly declared requirements. Automatic discovery or recursive installation of transitive dependencies can be added later.
-
-## 8. Independent project environments
-
-The `--pkg-dir` option allows different projects to have independent package versions without additional environment-management machinery.
-
-```text
-project-a/
-├── dq-requirements.json
-├── .packages/
-│   ├── .pkgdb.json
-│   ├── .checkouts/dqutils/     # version A
-│   └── serial -> .checkouts/dqutils/serial
-└── ...
-
-project-b/
-├── dq-requirements.json
-├── .packages/
-│   ├── .pkgdb.json
-│   ├── .checkouts/dqutils/     # version B
-│   └── serial -> .checkouts/dqutils/serial
-└── ...
-```
-
-Typical setup and compilation:
-
-```sh
-git clone <project-url>
-cd project-a
-dq-pkg --pkg-dir .packages install
-dq-comp --pkg-path .packages ...
-```
-
-Add the generated environment to `.gitignore`:
-
-```gitignore
-/.packages/
-```
-
-Commit the requirements file and, if used, the requirements lock file.
-
-The compiler's existing `--pkg-path` option can select the project package directory. To avoid selecting a conflicting global package, the explicit project package path must take precedence over user-global packages. Strict isolation from undeclared global packages is a separate compiler search-path concern; it may require a compiler option if the existing mechanism always searches global directories.
-
-### 8.1 Shared external checkouts
-
-Multiple independent package directories may link to the same external development checkout:
-
-```text
-/work/project-a/.packages/serial -> /work/dqutils/serial
-/work/project-b/.packages/serial -> /work/dqutils/serial
-~/.dq/packages/serial            -> /work/dqutils/serial
-```
-
-Updating a shared checkout affects every environment referencing it. No centralized checkout cache, cross-environment reference counting or cross-environment locking is required initially. Users must account for shared checkout changes and avoid concurrent modifying operations on the same shared checkout.
-
-## 9. Optional requirements lock file
-
-For reproducible installations, introduce `dq-requirements.lock.json` as a later extension. The requirements file describes the desired version policy; the lock file records the exact resolved source state and package selection.
-
-```json
-{
-    "format_version": 1,
-    "repositories": {
-        "dqutils": {
-            "vcs": "git",
-            "url": "https://github.com/nvitya/dqutils.git",
-            "commit": "a13bf92705c1428dd614e234fac673a58c0a217e",
-            "packages": ["collections", "serial"]
-        }
-    }
-}
-```
-
-For SVN use the exact revision. If mixed-revision working copies, switched paths or externals are present, reject locking unless their exact state is also recorded and reproducible. Similarly, Git submodules must be restored to the recorded commits, and dirty checkouts or other non-reproducible local source changes must not be accepted for locking.
-
-Proposed operations:
-
-```sh
-dq-pkg lock
-dq-pkg install --locked
 dq-pkg update
+dq-pkg update root=packages
+dq-pkg update root=packages pkg=i2c
 ```
 
-A locked installation must require a valid lock file consistent with the requirements and reproduce its exact revisions, or fail explicitly. Normal installation should honor a valid lock file if one exists. Updating project requirements may regenerate the lock after a successful update.
+With `pkg=`, select the source through an installed name, including an alias.
+Update each selected checkout once. Updating a checkout affects every
+registered package it provides. Without `pkg=`, consider all sources in the
+selected root.
 
-Locking provides source-version reproducibility; it does not by itself guarantee bit-identical builds or remote availability of recorded revisions.
+- Update tracking Git branches with fast-forward-only operations and tracking
+  SVN checkouts with `svn update`.
+- Skip pinned and dirty checkouts during normal updates. Report missing
+  checkouts, mismatched sources, and unexpected branches.
+- Reconcile registrations with the updated catalog. Preserve existing
+  registration names and report conflicts. A full-source registration may
+  pick up newly cataloged packages.
+- Report which sources were updated, unchanged, skipped, or failed.
+
+Use the installed `git` and `svn` command-line utilities and their native
+authentication. Pass argument arrays when invoking them. Keep credentials
+out of manifests and the database.
+
+## 8. Project dependencies (`dq-depfile.json`)
+
+A project can commit a dependency file containing a `packages` array. Each
+entry supplies `pkg` and exactly one of `git` or `svn`, with the same selector
+and source descriptor syntax used on the command line.
+
+```json
+{
+    "packages": [
+        {"pkg": "configfile(>=1.2, <1.5),i2c", "git": "https://github.com/nvitya/dqutils.git"},
+        {"pkg": "configfile_nvitya:configfile", "git": "https://github.com/nvitya/dqutils.git"},
+        {"pkg": "configfile_john:configfile(<3.5)", "git": "https://github.com/john/dqtools.git"},
+        {"pkg": "coolstuff", "svn": "svn+ssh://homesvn/svnroot/coolstuff/trunk..revision=3"}
+    ]
+}
+```
+
+Package version comparisons check the selected checkout's package manifest.
+A branch, tag, commit, or revision in the source descriptor determines the VCS
+selection. Keep machine-specific checkout paths in the package root's
+configuration.
+
+### 8.1 Installing declared dependencies
+
+```sh
+dq-pkg instdep
+dq-pkg instdep depfile=another-depfile.json
+dq-pkg instdep root=packages pkg=i2c depfile=dq-depfile.json
+```
+
+`instdep` reads `dq-depfile.json` from the current working directory by default.
+`depfile=` selects a different file. The default destination is the global
+package root, as for `install`. `root=packages` explicitly selects the local
+root, where `instdep` checks for existing registrations and creates missing ones.
+
+`pkg=` filters the file by final registration name. For an aliased entry use
+the alias. In the example, selecting `i2c` uses the first entry's source and
+registers only `i2c`. Report a requested name that is missing from the
+dependency file.
+
+For each selected source:
+
+1. Check the destination root for matching registrations and a compatible
+   checkout. Reuse an installation that satisfies the selected dependencies.
+2. Reuse a compatible checkout, or download a checkout when needed.
+3. If a matching tracking checkout needs a newer package version, try one
+   normal update and recheck all selected packages it provides. A source
+   descriptor mismatch is a conflict. For a pinned checkout or an unsatisfied
+   version after updating, report the version mismatch.
+4. Validate the selected packages before adding missing registrations. Report
+   missing packages, conflicts, and unsupported updates. Preserve existing
+   incompatible registrations and local changes.
+
+Repeated installs reuse satisfactory checkouts. `update` can be used to
+refresh tracking checkouts explicitly.
+
+## 9. Project-local package roots
+
+A project can keep `dq-depfile.json` alongside its `.dqproj` file and add
+this property to the project file.
+
+```text
+pkg_path = 'packages'
+```
+
+Run `dq-pkg instdep root=packages` from the project directory to install into
+that root. The compiler already checks the last matching package root first.
+When the project adds `packages/` after the global roots, the local
+registrations take precedence. Packages absent locally can still be resolved
+from the global roots. The project can commit `dq-depfile.json` and ignore the
+generated `/packages/` directory.
+
+Several package roots can link to one external development checkout. Updating
+that checkout affects all of its registrations. A centralized checkout cache
+and cross-root reference tracking can be deferred.
 
 ## 10. Command-line overview
 
-The following is a proposed initial CLI. Exact option parsing and unambiguous selection of repositories versus individual packages can be finalized during implementation.
+The first argument is the command. Each following argument is a
+`property=value` pair. Split the argument at its first `=` so descriptor
+selectors and version comparisons can contain further equals signs.
 
-| Command | Operation |
+| Command | Properties in addition to `root=` |
 | --- | --- |
-| `dq-pkg install <url>` | Download a repository and register packages |
-| `dq-pkg install <url> --path <path>` | Download to a custom checkout location |
-| `dq-pkg link <path>` | Register an existing checkout or local source |
-| `dq-pkg install` | Install project requirements |
-| `dq-pkg install -r <file>` | Install requirements from a specified JSON file |
-| `dq-pkg update <repo>` | Update a registered repository |
-| `dq-pkg update --all` | Update all registered repositories in the selected directory |
-| `dq-pkg update` | Update the current project's requirements |
-| `dq-pkg list` | List registered packages |
-| `dq-pkg repos` | List registered repositories |
-| `dq-pkg info <name>` | Display detailed registration information |
-| `dq-pkg status` | Check checkout and registration status |
-| `dq-pkg check` | Verify project requirements without modifying sources |
-| `dq-pkg remove <name>` | Remove registration and associated links, not source files |
-| `dq-pkg export` | Generate a portable requirements file from registrations |
-| `dq-pkg lock` | Generate an exact source-version lock file (later) |
+| `install` | One of `git=` or `svn=`. Optional `pkg=` and one of `coroot=` or `codest=`. |
+| `link` | `local=` and optional `pkg=`. |
+| `instdep` | Optional `depfile=` and `pkg=`. |
+| `update` | Optional `pkg=` to select the sources behind installed names. |
+| `remove` | `pkg=` with one or more installed names. |
+| `info` | Optional `pkg=`. Without it, show information for the selected root. |
+| `config` | `coroot=` to set the default checkout parent. An empty value restores `.co`. |
 
-Global option:
-
-```text
---pkg-dir <directory>     Default: ~/.dq/packages
-```
-
-Repository installation and linking options:
-
-```text
---path <directory>        Custom checkout destination (install)
---packages <a,b,...>      Select a subset of declared packages
---branch <name>           Git tracking branch
---tag <name>              Pinned Git tag
---commit <id>             Pinned Git commit
---revision <number>       Pinned SVN revision
-```
-
-A repository installed with a subset can later have other packages registered without another checkout. The command syntax for modifying package selections and for explicitly changing version policy remains open.
+Additional listing, source status, dependency checking, and export commands
+can use the same property syntax. The syntax for switching an existing
+registration to a different source or VCS selection remains open.
 
 ## 11. Compiler and platform integration
 
-The DQ compiler continues to resolve packages through its existing package search paths. It does not need to understand `.pkgdb.json`, `dq-repo.json`, requirements or VCS metadata.
+`dq-pkg` exposes packages through filesystem entries in the selected root.
+The compiler resolves them the same way it resolves ordinary package
+directories and continues to work offline.
 
-The compiler and related discovery tooling must ignore reserved hidden entries in package directories. Project-specific package search precedence should be verified before relying on independent environments.
+- On POSIX systems, use symbolic links.
+- On Windows, consider directory junctions for local directory targets or
+  symbolic links where permitted. Report unsupported linking configurations
+  to preserve the live-checkout behavior.
+- Keep package documentation such as `docs/` and `mkdocs.yml` accessible
+  through the registration link.
 
-- Linux and other POSIX systems: use symbolic links.
-- Windows: consider directory junctions for local directory targets or symbolic links where permitted. Single-file packages and paths not supported by junctions need separate handling. Report unsupported linking configurations rather than silently copying sources, which would break live-checkout semantics.
-- The compiler should remain usable with ordinary, unmanaged package directories and work offline.
-- Invoke VCS commands with argument arrays and validate paths; do not interpolate repository URLs or paths into shell commands.
+## 12. Implementation priorities
 
-## 12. Documentation
+The initial implementation covers package roots and checkout placement,
+catalog and package manifests, source descriptors, registration aliases,
+Git/SVN and local sources, and `instdep` with package version checks. It also
+covers safe updates, non-destructive removal, and database consistency.
 
-Preserve the existing DQ package documentation convention where applicable: a package may contain a `docs/` directory and a `mkdocs.yml` file at its root. Package registration should expose these files unchanged alongside package sources. Aggregation of package documentation into the main DQ documentation is independent of the package manager and is not specified here.
+Possible extensions include recursive package-level dependencies, portable
+dependency export, explicit checkout purging, dependency locking, and a shared
+package index hosted in an ordinary Git repository.
 
-## 13. Implementation priorities
+### 12.1 Optional dependency lock file
 
-### Initial implementation
+A later lock file, provisionally `dq-depfile.lock.json`, can record the exact
+Git commits or SVN revisions and the selected package registrations. A locked
+install must reproduce the recorded source state or report a failure.
 
-- Managed package directory selection and `.checkouts/` storage.
-- JSON database and repository descriptor.
-- Git and SVN installation, linking of existing checkouts, and local sources.
-- Multiple packages per repository, including selected package subsets.
-- Safe updates, version selectors, status, listing and non-destructive removal.
-- JSON project requirements installation and checkout reuse.
-- Conflict detection, database consistency and basic recovery.
-- Project-local environments through `--pkg-dir` and existing compiler package paths.
+Locking must account for Git submodules and SVN mixed revisions, switched
+paths, and externals. Reject a dirty or otherwise unrecordable checkout.
+The lock-file schema and its command-line properties remain open.
 
-### Subsequent extensions
+## 13. Open points
 
-- Requirements locking and reproducible installation.
-- Exporting portable requirements and richer diagnostics.
-- Explicit checkout purging with safe ownership and reference checks.
-- Optional package-level dependency declarations and transitive resolution.
-- Optional repository catalogue hosted in an ordinary Git repository; no dedicated server required.
+- Escaping a literal selector marker in a source descriptor.
+- Manifest placement and linking rules for single-file packages.
+- Existing checkout detection for nested Git repositories and SVN
+  working-copy subdirectories.
+- Catalog reconciliation when a package disappears or is renamed, including
+  preserving explicit removals from full-source registrations.
+- Windows link behavior and the final registration database format.
 
-## 14. Decisions and open points
-
-The agreed architecture is a serverless tool using JSON, Git/SVN checkouts and package links, with one selectable managed directory and `.checkouts/` as the proposed default checkout location. Existing and newly downloaded checkouts are handled uniformly, and `dqutils` motivates first-class multi-package repositories.
-
-The precise JSON field names, descriptor fallback rules, CLI command syntax, ownership flag, locking and purge behavior in this document are design proposals rather than a finalized compatibility contract. The following points should be finalized before implementation or before declaring the formats stable:
-
-- Actual `dqutils` descriptor contents and the registration syntax for descriptor-less repositories.
-- Repository identifier collisions, explicit version switching and package versus repository removal syntax.
-- Reliable Git/SVN detection for existing checkouts, particularly nested repositories and SVN working-copy subdirectories.
-- Reconciliation rules when packages disappear or are renamed in a repository descriptor.
-- Windows directory and single-file linking behavior.
-- Compiler search-path precedence and optional strict isolation from global packages.
-- Exact lock-file schema and validation, if implemented.
-
-The example repository URLs, package names, revisions and directory layouts are illustrative and have not been verified against the actual repositories or current compiler implementation.
+The URLs, package names, revisions, and layouts in the examples are illustrative.

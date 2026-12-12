@@ -1,0 +1,24 @@
+//?compargs('--no-dynstrings')
+//?build_suffix('version-compare-no-dynstrings')
+
+use libc/stdio
+use rtl/strfunc
+
+func *Main():
+    printf("version_order = %d\n", VerStrCmp("1.10", "1.9") > 0
+        and VerStrCmp("1.9", "1.10") < 0
+        and VerStrCmp("1.2.3.4.5", "1.2.3.4.6") < 0) //?check("version_order", 1)
+
+    printf("version_zeroes = %d\n", VerStrCmp("01.002", "1.2") == 0
+        and VerStrCmp("1.2.0", "1.2") > 0
+        and VerStrCmp("", "0") < 0
+        and VerStrCmp("", "") == 0) //?check("version_zeroes", 1)
+
+    printf("version_invalid = %d\n", VerStrCmp("1.2x", "1") == 0
+        and VerStrCmp("1..3", "1.0") < 0
+        and VerStrCmp("1.x", "1.-2") == 0) //?check("version_invalid", 1)
+
+    var raw : [4]char = ['1', '.', '2', '9']
+    var version : strslice = StrSlice(%raw[0], 3)
+    printf("version_slice = %d\n", VerStrCmp(version, "1.2") == 0) //?check("version_slice", 1)
+endfunc

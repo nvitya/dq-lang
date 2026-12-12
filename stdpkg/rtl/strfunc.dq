@@ -39,6 +39,8 @@ func PcharLen(pc : ^char) -> int [[overload]] ..
 func PcharLen(pc : ^char, maxlen : uint) -> int [[overload]] ..
 func StrSlice(data : ^char, length : int) -> strslice ..
 func StrSliceCmp(a : strslice, b : strslice) -> int ..
+// Compare dot-separated decimal int components. A missing or invalid component ends the version.
+func VerStrCmp(va : strslice, vb : strslice) -> int ..
 func StrfEncodeUtf8(wc : wchar, dst : refout [4]char) -> int ..
 func StrToInt(sv : strslice) -> int [[overload]] ..
 func StrToInt(sv : strslice, defvalue : int) -> int [[overload]] ..
@@ -479,6 +481,50 @@ func StrSliceCmp(a : strslice, b : strslice) -> int:
         ++i
     endwhile
     return alen - blen
+endfunc
+
+object OVerStrParser:
+private
+    readp  : ^char
+    bufend : ^char
+
+public
+    func *Create(version : strslice):
+        readp = version.pchar
+        bufend = readp + version.length
+    endfunc
+
+    func Next() -> int:
+        var startp : ^char = readp
+        result = 0
+        while readp <> bufend and ('0' <= readp^ <= '9'):
+            result = result * 10 + (Ord(readp^) - Ord('0'))
+            ++readp
+        endwhile
+        if readp == startp or (readp <> bufend and readp^ <> '.'):
+            return -1
+        endif
+        if readp <> bufend:
+            ++readp
+        endif
+    endfunc
+endobject
+
+func VerStrCmp(va : strslice, vb : strslice) -> int:
+    var a <- OVerStrParser(va)
+    var b <- OVerStrParser(vb)
+    while true:
+        var ac : int = a.Next()
+        var bc : int = b.Next()
+        if ac < bc:
+            return -1
+        elif ac > bc:
+            return 1
+        elif ac == -1:
+            break
+        endif
+    endwhile
+    return 0
 endfunc
 
 func StrfByte(text : strslice, index : int) -> uint32:

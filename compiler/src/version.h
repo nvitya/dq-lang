@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.100.2"
+#define DQ_COMPILER_VERSION  "0.100.3"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.100.3:
+  - VerStrCmp() function added for version string comparisons
 v0.100.2:
   - Allow deferred construction of global (.bss) embbedded objects from *ModuleInit()
 v0.100.1:

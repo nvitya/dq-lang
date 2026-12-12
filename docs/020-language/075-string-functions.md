@@ -99,6 +99,7 @@ dynamic-string support.
 | [`StrToFloat(text : strslice)`](#strtoint-and-strtofloat)<br>[`StrToFloat(text : strslice, defvalue : float)`](#strtoint-and-strtofloat) | `float` | Parse a number; raise on invalid input or return a fallback |
 | [`StrToInt(text : strslice)`](#strtoint-and-strtofloat)<br>[`StrToInt(text : strslice, defvalue : int)`](#strtoint-and-strtofloat) | `int` | Parse an integer; raise on invalid input or return a fallback |
 | [`StrUpper(text : strslice)`](#strupper-and-strlower) | `str` | Copy with ASCII letters in uppercase |
+| [`VerStrCmp(va : strslice, vb : strslice)`](#verstrcmp) | `int` | Compare dot-separated version numbers |
 
 ## Text Operators
 
@@ -158,6 +159,29 @@ var before : bool = StrSliceCmp(a, b) < 0     // true: compares text
 A raw `^char` operand compares text when paired with a string value or, for
 ordering, a text literal. Two raw pointer variables compare their addresses;
 use `StrSliceCmp` to compare their text contents explicitly.
+
+### VerStrCmp
+
+```text
+VerStrCmp(va : strslice, vb : strslice) -> int
+```
+
+`VerStrCmp` compares dot-separated version components numerically from left to
+right. It returns `-1` if `va` sorts before `vb`, `0` if they compare equal, and
+`1` if `va` sorts after `vb`.
+
+Each component consists of one or more ASCII decimal digits and must fit in an
+`int`. Leading zeros are ignored. An empty or invalid component ends the
+version at that point. If all preceding components match, the version with no
+further valid component sorts first. The function works with dynamic strings
+disabled.
+
+```dq
+var newer : int = VerStrCmp("1.10", "1.9")    // 1
+var same : int = VerStrCmp("1.02", "1.2")     // 0
+var shorter : int = VerStrCmp("1.2", "1.2.0") // -1
+var invalid : int = VerStrCmp("1.2x", "1")    // 0
+```
 
 ## Standalone String Helpers
 

@@ -24,7 +24,7 @@ dq-pkg install git=git@github.com:nvitya/dq-lang.git
 dq-pkg install svn=svn+ssh://homesvn/svnroot/dqutils2/trunk..revision=3456
 
 dq-pkg install pkg=i2c svn=svn+ssh://homesvn/svnroot/dqutils2/trunk
-dq-pkg install pkg=i2c_nvitya:i2c svn=svn+ssh://homesvn/svnroot/dqutils2/trunk
+dq-pkg install pkg=i2c@nvitya svn=svn+ssh://homesvn/svnroot/dqutils2/trunk
 
 dq-pkg update
 dq-pkg update root=./packages  # changing to local root
@@ -65,15 +65,20 @@ With version checking.
 }
 ```
 
-With aliases.
+With side-by-side registrations selected through `pkgalias`.
 
 ```json
 {
     "packages": [
-        {"pkg":"configfile_nvitya:configfile(>=1.2)",  "git":"https://github.com/nvitya/dqutils.git"},
-        {"pkg":"configfile_john:configfile(<3.5)",   "git":"https://github.com/john/dqtools.git"}
+        {"pkg":"configfile@nvitya(>=1.2)", "git":"https://github.com/nvitya/dqutils.git"},
+        {"pkg":"configfile@john(<3.5)", "git":"https://github.com/john/dqtools.git"}
     ]
 }
+```
+
+Project file:
+```ini
+pkgalias = 'configfile@john'
 ```
 
 ```
@@ -113,8 +118,8 @@ checkouts that provide them.
 - A **package provider** makes one or more DQ packages available. A **provider
   reference** identifies the provider and can include a Git or SVN version selector.
 - A **checkout** is the local directory containing the provider's packages. A
-  **registration** is the entry in a package root that makes a package available
-  to `use`.
+  **registration** is its package entry in a package root. Suffixed registrations
+  let several variants of one package coexist.
 - `dq-pkg` reuses compatible checkouts and exposes their packages through
   filesystem links.
 - The compiler uses its existing package search paths. Downloading, updating,
@@ -143,7 +148,7 @@ packages/
 │       ├── i2c/
 │       └── misc/configfile/
 ├── .pkgdb.json
-├── configfile_nvitya → .co/git..https+++github.com+nvitya+dqutils.git/misc/configfile
+├── configfile@nvitya → .co/git..https+++github.com+nvitya+dqutils.git/misc/configfile
 └── i2c              → .co/git..https+++github.com+nvitya+dqutils.git/i2c
 ```
 
@@ -262,8 +267,8 @@ the package version and any declared package dependencies.
 }
 ```
 
-The catalog supplies the provider's package name. The package root registration
-supplies the name used by DQ imports, so `dq-package.json` has no `name` field.
+The catalog supplies the package name used by DQ imports. The package manifest
+describes the version and dependencies, so `dq-package.json` has no `name` field.
 The initial implementation installs the explicitly selected packages. Recursive
 installation of package-level dependencies can be added later.
 
@@ -277,8 +282,8 @@ SVN working copies so linked checkouts can participate in VCS updates.
 With a catalog, omitting `pkg=` selects all catalog entries. With `pkg=`, the
 command selects only the named entries. Later installs can add registrations
 from the same compatible checkout. A direct `link` can also point to a single
-package directory containing `dq-package.json` and supply its registration name
-through `pkg=`.
+package directory containing `dq-package.json` and supply its package name
+and optional registration suffix through `pkg=`.
 
 ```sh
 dq-pkg install git=https://github.com/nvitya/dqutils.git
@@ -291,19 +296,19 @@ dq-pkg link pkg=i2c local=/workvc/dqutils/i2c
 
 ### 5.1 Package selectors and aliases
 
-A package selector has the form `[alias:]name[(comparisons)]`. `name` is the
-catalog name. The alias, when present, becomes the name of the registration
-link and the name used in `use`. Both names must be valid DQ package names.
+A package selector has the form `name[@suffix][(comparisons)]`. `name` is the
+catalog name and must be a valid DQ package name. An optional suffix such as
+`john` gives the registration link a distinct name in the package root.
 
 ```sh
-dq-pkg install pkg=i2c_nvitya:i2c svn=svn+ssh://homesvn/svnroot/dqutils2/trunk
+dq-pkg install pkg=i2c@nvitya svn=svn+ssh://homesvn/svnroot/dqutils2/trunk
 dq-pkg install "pkg=configfile(>=1.2, <1.5),i2c" git=https://github.com/nvitya/dqutils.git
 ```
 
-The first command links the catalog's `i2c` package as `i2c_nvitya`, so code
-can write `use i2c_nvitya`. `dq-pkg` implements the alias by naming the
-registration link. The compiler resolves it through ordinary package lookup.
-Code that imports `i2c` continues to look up that name.
+The first command links the catalog's `i2c` directory as `i2c@nvitya`. A
+project can select it with `pkgalias = 'i2c@nvitya'` and import it with
+`use i2c`. The compiler uses `i2c.dq` as the entry module. See
+[Compiler and platform integration](#11-compiler-and-platform-integration).
 
 Commas outside parentheses separate packages. Commas inside parentheses
 separate comparisons that must all match the version declared in
@@ -324,11 +329,11 @@ explicit `codest`.
 
 ```sh
 dq-pkg remove pkg=i2c
-dq-pkg remove pkg=configfile_nvitya,i2c
+dq-pkg remove pkg=configfile@nvitya,i2c
 ```
 
-`remove` selects installed names, removes their registration links, and
-leaves the checkout intact. Preserve unregistered entries and report a
+`remove` selects registration names, including any `@suffix`, and removes
+their links. Preserve checkouts and unregistered entries and report a
 conflict if an existing entry belongs to a different provider.
 
 An explicit checkout purge can be added later. It must protect external
@@ -356,7 +361,7 @@ registrations. One possible representation follows.
         }
     },
     "packages": {
-        "configfile_nvitya": {
+        "configfile@nvitya": {
             "provider": "dqutils",
             "name": "configfile",
             "path": "misc/configfile"
@@ -370,10 +375,11 @@ registrations. One possible representation follows.
 }
 ```
 
-The top-level `packages` keys are registration names. Keep the original catalog
-name in each record so updates can find the package again and preserve any
-alias. Record whether the registration selects all packages from the provider
-or an explicit subset to guide catalog reconciliation during an update.
+The top-level `packages` keys are registration names, including any `@suffix`.
+Keep the catalog name in each record so updates can find the package again and
+preserve the registration name. Record whether the registration selects all
+packages from the provider or an explicit subset to guide catalog reconciliation
+during an update.
 
 Relative checkout paths are interpreted from the package root. Paths in
 registration records are relative to the provider root. Live checkout status such
@@ -391,7 +397,7 @@ dq-pkg update root=packages
 dq-pkg update root=packages pkg=i2c
 ```
 
-With `pkg=`, select the provider through an installed name, including an alias.
+With `pkg=`, select the provider through a registration name such as `i2c@nvitya`.
 Update each selected checkout once. Updating a checkout affects every
 registered package it provides. Without `pkg=`, consider all providers in the
 selected root.
@@ -419,8 +425,8 @@ and provider reference syntax used on the command line.
 {
     "packages": [
         {"pkg": "configfile(>=1.2, <1.5),i2c", "git": "https://github.com/nvitya/dqutils.git"},
-        {"pkg": "configfile_nvitya:configfile", "git": "https://github.com/nvitya/dqutils.git"},
-        {"pkg": "configfile_john:configfile(<3.5)", "git": "https://github.com/john/dqtools.git"},
+        {"pkg": "configfile@nvitya", "git": "https://github.com/nvitya/dqutils.git"},
+        {"pkg": "configfile@john(<3.5)", "git": "https://github.com/john/dqtools.git"},
         {"pkg": "coolstuff", "svn": "svn+ssh://homesvn/svnroot/coolstuff/trunk..revision=3"}
     ]
 }
@@ -444,10 +450,10 @@ dq-pkg instdep root=packages pkg=i2c depfile=dq-depfile.json
 package root, as for `install`. `root=packages` explicitly selects the local
 root, where `instdep` checks for existing registrations and creates missing ones.
 
-`pkg=` filters the file by final registration name. For an aliased entry use
-the alias. In the example, selecting `i2c` uses the first entry's provider and
-registers only `i2c`. Report a requested name that is missing from the
-dependency file.
+`pkg=` filters the file by registration name, including any `@suffix`. For
+example, `pkg=configfile@john` selects John's variant. Selecting `i2c` uses
+the first entry's provider and registers only `i2c`. Report a requested name
+that is missing from the dependency file.
 
 Process each selected provider in this order.
 
@@ -496,9 +502,9 @@ references and version comparisons can contain further equals signs.
 | `install` | One of `git=` or `svn=`. Optional `pkg=` and one of `coroot=` or `codest=`. |
 | `link` | `local=` and optional `pkg=`. |
 | `instdep` | Optional `depfile=` and `pkg=`. |
-| `update` | Optional `pkg=` to select providers by installed names. |
-| `remove` | `pkg=` with one or more installed names. |
-| `info` | Optional `pkg=`. Without it, show information for the selected root. |
+| `update` | Optional `pkg=` to select providers by registration names. |
+| `remove` | `pkg=` with one or more registration names. |
+| `info` | Optional `pkg=` to select registration names. Without it, show information for the selected root. |
 | `config` | `coroot=` to set the default checkout parent. An empty value restores `.co`. |
 
 Additional listing, provider status, dependency checking, and export commands
@@ -508,8 +514,43 @@ registration to a different provider or VCS selection remains open.
 ## 11. Compiler and platform integration
 
 `dq-pkg` exposes packages through filesystem entries in the selected root.
-The compiler resolves them the same way it resolves ordinary package
-directories and continues to work offline.
+Ordinary package lookup searches for the unsuffixed catalog name. To select a
+suffixed registration, set `pkgalias` in the `.dqproj` file or pass
+`--pkgalias=configfile@john` to the compiler.
+
+```sh
+dq-pkg instdep root=packages pkg=configfile@john
+```
+
+```ini
+pkg_path = 'packages'
+pkgalias = 'configfile@john'
+```
+
+```dq
+use configfile
+```
+
+The compiler looks for `configfile@john` in the package roots using the usual
+root precedence, with the last matching root taking priority. It binds the
+package name `configfile` to that directory through the package mapping
+mechanism. With the setup above, `use configfile` loads
+`packages/configfile@john/configfile.dq`, and `use configfile/parser` loads
+`packages/configfile@john/parser.dq`. The selection applies throughout the
+build, including imports inside dependencies. `PackagePath('configfile')`
+uses the same binding. Report a missing selected directory by its full
+registration name, such as `configfile@john`.
+
+Project `pkgalias` entries and command-line `--pkgalias` entries follow the
+same precedence rules as `pkg` and `--pkg` mappings, respectively. Within
+each level the last binding for a package name wins. An existing `pkg` mapping
+can select the same variant if its directory is known.
+
+```ini
+pkg = 'configfile:packages/configfile@john'
+```
+
+The compiler continues to work offline with the selected package directory.
 
 - On POSIX systems, use symbolic links.
 - On Windows, consider directory junctions for local directory targets or
@@ -521,9 +562,10 @@ directories and continues to work offline.
 ## 12. Implementation priorities
 
 The initial implementation covers package roots and checkout placement,
-catalog and package manifests, provider references, registration aliases,
+catalog and package manifests, provider references, suffixed registrations,
 Git/SVN and local providers, and `instdep` with package version checks. It also
 covers safe updates, non-destructive removal, and database consistency.
+Selecting suffixed registrations through `pkgalias` requires compiler support.
 
 Possible extensions include recursive package-level dependencies, portable
 dependency export, explicit checkout purging, dependency locking, and a shared

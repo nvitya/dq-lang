@@ -41,6 +41,7 @@ protected
     func ReadParameters() ..
 
     func SaveDb() ..
+    func LoadDb() ..
 
     func FindProvider(aid : str) -> OPkgProvider ..
     func NewProvider(aid : str, acopath : str) -> OPkgProvider ..
@@ -141,6 +142,9 @@ func OPkgManager.Prepare():
     if coroot == '':
         coroot = root + '/.co'  // default coroot
     endif
+
+    PrintLn('Loading DB...')
+    LoadDb()
 endfunc
 
 func OPkgManager.NeedsRegistration(name : str, package_path : str) -> bool:
@@ -213,6 +217,67 @@ func OPkgManager.SaveDb():
     pkgdb.SaveToFile(root + '/.pkgdb.json', true)
 endfunc
 
+func OPkgManager.LoadDb():
+    use *
+    var dbpath : str = root + '/.pkgdb.json'
+    if not FileExists(dbpath):
+        PrintLn('warning: "{}" was not found!', dbpath)
+        return
+    endif
+
+    pkgdb.LoadFromFile(dbpath)
+
+    var jsect : OJson
+    var jn : OJson
+    var jv : OJson
+    if pkgdb.Find('providers', jsect):
+        for i : int = 0 count jsect.length:
+            jn = jsect[i]
+            var provid : str = jn.name
+            var prov_copath : str  = ''
+            if jn.Find('copath', jv):
+                prov_copath = jv.as_str
+            endif
+            var prov = new OPkgProvider(provid, prov_copath)
+            if jn.Find('owned', jv):
+                prov.owned = jv.as_bool
+            endif
+            providers.Append(prov)
+            PrintLn('LoadDb: provider = {}', [provid])
+        endfor
+    endif
+
+    if pkgdb.Find('packages', jsect):
+        for i : int = 0 count jsect.length:
+            jn = jsect[i]
+            var pkgid : str = jn.name
+
+            var pkg_provid   : str = ''
+            var pkg_provpath : str = ''
+
+            if jn.Find('provider', jv):
+                pkg_provid = jv.as_str
+            endif
+            if jn.Find('provpath', jv):
+                pkg_provpath = jv.as_str
+            endif
+
+            var prov : OPkgProvider = FindProvider(pkg_provid)
+            if prov <> nil:
+                var reg : OPkgRegistration = FindRegistration(pkgid)
+                if reg == nil:
+                    reg = new OPkgRegistration(pkgid, prov, pkg_provpath)
+                    registrations.Append(reg)
+                    PrintLn('LoadDb: package = {}', [jn.name])
+                endif
+            else:
+                PrintLn('warning: provider "{}" not found for package "{}"', [pkg_provid, pkgid])
+            endif
+        endfor
+    endif
+endfunc
+
+
 func OPkgManager.Run(args : []rostr) -> str:
     var runner <- OShellRunner()
     if runner.Run(args, false) <> 0:
@@ -230,23 +295,37 @@ func OPkgManager.CheckoutGitProvider(url : rostr, dstdir : rostr):
         endif
     endfor
 
-    PrintLn('Downloading git')
+    PrintLn('GIT download...')
     PrintLn('  url: {}', [url])
     PrintLn('  destination: {}', [dstdir])
 
-    // Reserve the directory before running the VCS so cleanup only removes our checkout.
-    //DirCreate(m_path)
     try:
         Run(['git', 'clone', '--', url, dstdir])
     except Exception:
         DirRemoveTree(dstdir)
         raise
     endtry
-
 endfunc
 
-func OPkgManager.CheckoutSvnProvider(provid : rostr, dstdir : rostr):
+func OPkgManager.CheckoutSvnProvider(url : rostr, dstdir : rostr):
     use *
+    const SELECTORS : [4]rostr = ['..branch=', '..tag=', '..commit=', '..revision=']
+    for marker : rostr in SELECTORS:
+        if url.Contains(marker):
+            raise EDqPkg('Provider selectors are unsupported: {}', [url])
+        endif
+    endfor
+
+    PrintLn('SVN Download...')
+    PrintLn('  url: {}', [url])
+    PrintLn('  destination: {}', [dstdir])
+
+    try:
+        Run(['svn', 'checkout', '--', url, dstdir])
+    except Exception:
+        DirRemoveTree(dstdir)
+        raise
+    endtry
 endfunc
 
 func OPkgManager.GetSafeDirName(adir : rostr) -> str:
@@ -288,6 +367,9 @@ endfunc
 
 func OPkgManager.InstallPackage(pkgid : rostr, aprovid : rostr, averfilter : rostr):
     use *
+
+    PrintLn('InstallPackage({},{})', [pkgid, aprovid])
+
     var reg : OPkgRegistration = FindRegistration(pkgid)
     if reg <> nil:
         //TODO: check version, update when necessary
@@ -324,6 +406,9 @@ func OPkgManager.InstallPackage(pkgid : rostr, aprovid : rostr, averfilter : ros
     PrintLn('Package linked: {} <- {}', [pkgid, pkgpath])
 
     reg = new OPkgRegistration(pkgid, prov, provpath)
+    registrations.Append(reg)
+
+    SaveDb()
 endfunc
 
 func OPkgManager.cmd_InstDeps():
@@ -389,6 +474,8 @@ func OPkgManager.HandleCommandLine():
 
         ReadParameters()
         Prepare()
+
+        //raise EDqPkg('so far so good')
 
         if command == 'instdeps' or command == 'instdep':
             cmd_InstDeps()

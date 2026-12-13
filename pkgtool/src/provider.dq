@@ -7,7 +7,7 @@ object OPkgProvider:
     id        : str      // "git..https://github.com/nvitya/dqutils.git..branch=xxx"
     vcs       : str = '' // "git"
     copath    : str = ''
-    owned     : bool = false
+    owned     : bool = true
 
     catalog  <- OJson()
     jpackages : OJson = nil

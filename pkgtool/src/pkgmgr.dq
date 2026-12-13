@@ -8,11 +8,24 @@ use collections/strstrmap
 object OPkgManager:
 public
     command     : str = ''
+    root        : str = ''
+
+    cmdparams  <- OStrStrMap()
 
     installer  <- ODependencyInstaller()
 
     func *Create() ..
     func HandleCommandLine() ..
+
+    func ProcessGlobalParam(key : strslice, value : strslice) -> bool ..
+
+    func PrintShortHelp() ..
+    func PrintLongHelp() ..
+    func PrintCmdHelp(cmd : strslice) ..
+
+protected
+    func Prepare() ..
+
 endobject
 
 var g_pkgmgr <- OPkgManager()
@@ -27,6 +40,45 @@ func OPkgManager.*Create():
     //
 endfunc
 
+func OPkgManager.PrintShortHelp():
+    use *
+    PrintLn("""
+    Usage:
+      dq-pkg command [root=directory] [depfile=file] [pkg=name, ...]
+
+      use "dq-pkg help" for long help text
+    """)
+endfunc
+
+func OPkgManager.PrintLongHelp():
+    use *
+    PrintLn("""
+    Long help text ...
+    ... is to be implemented
+    """)
+endfunc
+
+func OPkgManager.PrintCmdHelp(cmd : strslice):
+    use *
+    PrintLn('Command help: {}', [cmd])
+    PrintLn()
+    PrintLn('To be implemented.')
+endfunc
+
+func OPkgManager.ProcessGlobalParam(key : strslice, value : strslice) -> bool
+:
+    if 'root' == key:     root = value
+
+    else:
+        return false
+    endif
+    return true
+endfunc
+
+func OPkgManager.Prepare():
+
+endfunc
+
 func OPkgManager.HandleCommandLine():
     use *
     if ArgCount() >= 1:
@@ -34,28 +86,50 @@ func OPkgManager.HandleCommandLine():
     endif
 
     //PrintLn('DQ Package Tool - v{}', [PRG_VERSION])
+    //PrintLn()
+
     try:
-        // read params
+        // process help commands
+
+        if '' == command:
+            PrintShortHelp()
+            return
+
+        elif 'version' == command:
+            PrintLn('{}', [PRG_VERSION])
+            return
+
+        elif 'help' == command:
+            if ArgCount() > 2:
+                PrintCmdHelp(ArgStr(2))
+            else:
+                PrintLongHelp()
+            endif
+            return
+        endif
+
+        // read the parameters, process global parameters,
+        // collect command specific / unknown parameters into `cmdparams`
+
         for i : int = 2 to ArgCount() - 1:
-            var arg : str = ArgStr(i)
+            var arg    : str = ArgStr(i)
             var seppos : int = arg.IndexOf('=')
             if not 1 <= seppos < arg.length - 1:
                 raise EDqPkg('Expected property=value, got "{}"', [arg])
             endif
-            g_params.Add(arg[:seppos], arg[seppos + 1:])
+
+            var key   : strslice = arg[:seppos]
+            var value : strslice = arg[seppos + 1:]
+            if not ProcessGlobalParam(key, value):
+                cmdparams.Add(arg[:seppos], arg[seppos + 1:])
+            endif
         endfor
 
-        // process commands
+        Prepare()  // calculate real package root, etc.
 
-        if 'version' == command:
-            PrintLn('{}', [PRG_VERSION])
-            return
+        // process the commands
 
-        elif '' == command  or 'help' == command:
-            PrintLn('Usage: dq-pkg instdeps [root=directory] [depfile=file] [pkg=name, ...]')
-            return
-
-        elif 'instdeps' == command  or 'instdep' == command
+        if 'instdeps' == command  or 'instdep' == command
         :
             for index : int = 2 to ArgCount() - 1:
                 installer.ReadArgument(ArgStr(index))
@@ -67,7 +141,7 @@ func OPkgManager.HandleCommandLine():
         endif
 
     except EDqPkg as error:
-        PrintLn('dq-pkg: {}', [error.message])
+        PrintLn('dq-pkg error: {}', [error.message])
         Exit(1)
     endtry
 endfunc

@@ -2,7 +2,6 @@ use json
 use shell
 use ./common
 
-
 object OPackageCheckout:
 public
     func Open(root : str, vcs : str, location : str) ..
@@ -24,11 +23,12 @@ private
     func CheckManifest(path : str) ..
 endobject
 
+
 implementation
+
 
 use file
 use print
-
 
 func OPackageCheckout.CheckoutName(reference : str) -> str:
     const RESERVED : rostr = '<>:"/\\|?*'

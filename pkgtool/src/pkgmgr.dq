@@ -143,7 +143,7 @@ func OPkgManager.Prepare():
         coroot = root + '/.co'  // default coroot
     endif
 
-    PrintLn('Loading DB...')
+    PrintLn('root = "{}"', [root])
     LoadDb()
 endfunc
 
@@ -373,7 +373,7 @@ func OPkgManager.InstallPackage(pkgid : rostr, aprovid : rostr, averfilter : ros
     var reg : OPkgRegistration = FindRegistration(pkgid)
     if reg <> nil:
         //TODO: check version, update when necessary
-        PrintLn('package "{}" is already installed.')
+        PrintLn('package "{}" is already installed.', pkgid)
         return
     endif
 

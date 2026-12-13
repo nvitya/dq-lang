@@ -12,7 +12,7 @@ dq-pkg config root=packages coroot=.dqrepos   # relative directory should be con
 
 dq-pkg config root=packages coroot=           # set back to default = .co, `.co` subdir in the packages
 
-dq-pkg install pkg=i2c   # error, no source specified
+dq-pkg install pkg=i2c   # error, no provider specified
 
 dq-pkg link pkg=i2c local=/workvc/dqutils/i2c
 dq-pkg link local=/workvc/dqutils
@@ -29,7 +29,7 @@ dq-pkg install pkg=i2c_nvitya:i2c svn=svn+ssh://homesvn/svnroot/dqutils2/trunk
 dq-pkg update
 dq-pkg update root=./packages  # changing to local root
 
-dq-pkg update pkg=i2c  # updates the repository that contains i2c, if the repo contains more installed packages, then those will be updated too
+dq-pkg update pkg=i2c  # updates the checkout that provides i2c and its other packages
 
 dq-pkg info  # default root=~/.dq/packages
 dq-pkg info root=../packages  # changing to local root
@@ -82,9 +82,9 @@ dq-pkg instdep depfile=dq-depfile.json
 dq-pkg instdep root=packages pkg=i2c depfile=dq-depfile.json  # ensure i2c is installed in the local root
 ```
 
-### Package Source Manifests
+### Provider and Package Manifests
 
-`dq-catalog.json` lives at the package source root.
+`dq-catalog.json` lives at the provider root.
 
 ```json
 {
@@ -110,13 +110,13 @@ dq-pkg instdep root=packages pkg=i2c depfile=dq-depfile.json  # ensure i2c is in
 registers packages from Git, SVN, and local directories, and manages the
 checkouts that provide them.
 
-- A **package source** can provide one or more DQ packages. Its **source descriptor**
-  identifies the source and, for Git or SVN, can also select a version-control
-  reference.
-- A **checkout** is the local directory containing the source. A **registration**
-  is the entry in a package root that makes a package available to `use`.
-- `dq-pkg` downloads a source once per compatible checkout and exposes its
-  packages through filesystem links.
+- A **package provider** makes one or more DQ packages available. A **provider
+  reference** identifies the provider and can include a Git or SVN version selector.
+- A **checkout** is the local directory containing the provider's packages. A
+  **registration** is the entry in a package root that makes a package available
+  to `use`.
+- `dq-pkg` reuses compatible checkouts and exposes their packages through
+  filesystem links.
 - The compiler uses its existing package search paths. Downloading, updating,
   and registering packages are `dq-pkg` operations.
 
@@ -150,7 +150,7 @@ packages/
 | Entry | Purpose |
 | --- | --- |
 | `.co/` | Default parent directory for downloaded checkouts |
-| `.pkgdb.json` | Root configuration, source records, and package registrations |
+| `.pkgdb.json` | Root configuration, provider records, and package registrations |
 | `.pkgdb.lock` | Optional interprocess lock for database modifications |
 | `.tmp/` | Optional working directory for incomplete operations |
 | Non-hidden entries | DQ packages, commonly registration links |
@@ -184,17 +184,17 @@ uses `/workvc/dqutils` as the entire checkout path. The `config` commands set
 the root's default checkout parent to `packages/.dqrepos` and restore it to
 `packages/.co`, respectively.
 
-## 3. Source descriptors and checkout names
+## 3. Provider references and checkout names
 
-Use `git=` for a Git source, `svn=` for an SVN source, and `local=` for an
+Reference a provider with `git=` for Git, `svn=` for SVN, or `local=` for an
 existing checkout or package directory. Git accepts both URLs and SSH-style
 addresses such as `git@github.com:nvitya/dq-lang.git`.
 
-Git and SVN selectors are part of the descriptor value. Each selector starts
-with `..` followed by its property name and `=`. Recognize full markers such
-as `..branch=` so ordinary dots in a repository location remain intact.
+Git and SVN provider references can include version selectors. Each selector
+starts with `..` followed by its property name and `=`. Recognize full markers
+such as `..branch=` so ordinary dots in a repository location remain intact.
 
-| Source | Selector | Policy |
+| Provider type | Selector | Policy |
 | --- | --- | --- |
 | Git | Omitted | Track the default branch |
 | Git | `..branch=<name>` | Track a named branch |
@@ -214,7 +214,7 @@ dq-pkg install svn=svn+ssh://homesvn/svnroot/dqutils2/trunk..revision=3456
 
 ### 3.1 Generated checkout directory names
 
-Prefix the descriptor value with `git..` or `svn..`. Use the same naming
+Prefix the provider reference value with `git..` or `svn..`. Use the same naming
 function on all platforms. Replace each Windows-reserved filename character
 (`< > : " / \ | ? *`), ASCII control character, and trailing dot or space with
 `+`. Apply the replacement character by character, so `://` becomes `+++`.
@@ -227,16 +227,16 @@ git..git@github.com+nvitya+dq-lang.git..branch=b
 git..https+++github.com+nvitya+dq-lang.git..branch=experimental
 ```
 
-Verify that an existing checkout matches the source descriptor before reusing
+Verify that an existing checkout matches the provider reference before reusing
 its path.
 
-## 4. Package source manifests
+## 4. Provider and package manifests
 
 ### 4.1 Package catalog (`dq-catalog.json`)
 
-A package source root used for catalog-based installation or linking must
+A provider root used for catalog-based installation or linking must
 contain `dq-catalog.json`. The catalog gives each package a name and a path
-relative to that root. `.` means the source root itself.
+relative to that root. `.` means the provider root itself.
 
 ```json
 {
@@ -247,8 +247,8 @@ relative to that root. `.` means the source root itself.
 }
 ```
 
-Catalog names must be unique within the source and valid DQ package names.
-Package paths must stay within the source root.
+Catalog names must be unique within the provider and valid DQ package names.
+Package paths must stay within the provider root.
 
 ### 4.2 Package manifest (`dq-package.json`)
 
@@ -262,17 +262,17 @@ the package version and any declared package dependencies.
 }
 ```
 
-The catalog supplies the source's package name. The package root registration
+The catalog supplies the provider's package name. The package root registration
 supplies the name used by DQ imports, so `dq-package.json` has no `name` field.
 The initial implementation installs the explicitly selected packages. Recursive
 installation of package-level dependencies can be added later.
 
 ## 5. Installation, linking, and package selection
 
-`install` takes exactly one `git=` or `svn=` source, obtains a compatible
-checkout, and registers packages in the selected root. `link` uses `local=`
-to register packages from an existing source. It can detect Git or SVN working
-copies so linked checkouts can participate in VCS updates.
+`install` takes exactly one `git=` or `svn=` provider reference, obtains a
+compatible checkout, and registers packages in the selected root. `link` uses
+`local=` to register packages from an existing provider. It can detect Git or
+SVN working copies so linked checkouts can participate in VCS updates.
 
 With a catalog, omitting `pkg=` selects all catalog entries. With `pkg=`, the
 command selects only the named entries. Later installs can add registrations
@@ -287,7 +287,7 @@ dq-pkg link local=/workvc/dqutils
 dq-pkg link pkg=i2c local=/workvc/dqutils/i2c
 ```
 
-`dq-pkg install pkg=i2c` is an error because it supplies no source.
+`dq-pkg install pkg=i2c` is an error because it supplies no provider reference.
 
 ### 5.1 Package selectors and aliases
 
@@ -329,7 +329,7 @@ dq-pkg remove pkg=configfile_nvitya,i2c
 
 `remove` selects installed names, removes their registration links, and
 leaves the checkout intact. Preserve unregistered entries and report a
-conflict if an existing entry belongs to a different source.
+conflict if an existing entry belongs to a different provider.
 
 An explicit checkout purge can be added later. It must protect external
 checkouts, local changes, unpushed commits, and checkouts referenced by other
@@ -338,7 +338,7 @@ registrations or package roots.
 ## 6. Package database (`.pkgdb.json`)
 
 The database belongs to the selected package root. It records that root's
-configuration, the source descriptors and checkout locations, and the link
+configuration, the provider references and checkout locations, and the link
 registrations. One possible representation follows.
 
 ```json
@@ -347,7 +347,7 @@ registrations. One possible representation follows.
     "config": {
         "coroot": ".dqrepos"
     },
-    "sources": {
+    "providers": {
         "dqutils": {
             "git": "https://github.com/nvitya/dqutils.git",
             "path": ".dqrepos/git..https+++github.com+nvitya+dqutils.git",
@@ -357,12 +357,12 @@ registrations. One possible representation follows.
     },
     "packages": {
         "configfile_nvitya": {
-            "source": "dqutils",
+            "provider": "dqutils",
             "name": "configfile",
             "path": "misc/configfile"
         },
         "i2c": {
-            "source": "dqutils",
+            "provider": "dqutils",
             "name": "i2c",
             "path": "i2c"
         }
@@ -372,11 +372,11 @@ registrations. One possible representation follows.
 
 The top-level `packages` keys are registration names. Keep the original catalog
 name in each record so updates can find the package again and preserve any
-alias. Record whether the source was registered in full or by explicit
-selection to guide catalog reconciliation during an update.
+alias. Record whether the registration selects all packages from the provider
+or an explicit subset to guide catalog reconciliation during an update.
 
 Relative checkout paths are interpreted from the package root. Paths in
-registration records are relative to the source root. Live checkout status such
+registration records are relative to the provider root. Live checkout status such
 as the current commit, dirty state, or ahead/behind status comes from the VCS.
 
 Write the database atomically where possible and serialize concurrent
@@ -391,19 +391,19 @@ dq-pkg update root=packages
 dq-pkg update root=packages pkg=i2c
 ```
 
-With `pkg=`, select the source through an installed name, including an alias.
+With `pkg=`, select the provider through an installed name, including an alias.
 Update each selected checkout once. Updating a checkout affects every
-registered package it provides. Without `pkg=`, consider all sources in the
+registered package it provides. Without `pkg=`, consider all providers in the
 selected root.
 
 - Update tracking Git branches with fast-forward-only operations and tracking
   SVN checkouts with `svn update`.
 - Skip pinned and dirty checkouts during normal updates. Report missing
-  checkouts, mismatched sources, and unexpected branches.
+  checkouts, mismatched provider references, and unexpected branches.
 - Reconcile registrations with the updated catalog. Preserve existing
-  registration names and report conflicts. A full-source registration may
-  pick up newly cataloged packages.
-- Report which sources were updated, unchanged, skipped, or failed.
+  registration names and report conflicts. A registration that selects the
+  full catalog may pick up newly cataloged packages.
+- Report which checkouts were updated, unchanged, skipped, or failed.
 
 Use the installed `git` and `svn` command-line utilities and their native
 authentication. Pass argument arrays when invoking them. Keep credentials
@@ -413,7 +413,7 @@ out of manifests and the database.
 
 A project can commit a dependency file containing a `packages` array. Each
 entry supplies `pkg` and exactly one of `git` or `svn`, with the same selector
-and source descriptor syntax used on the command line.
+and provider reference syntax used on the command line.
 
 ```json
 {
@@ -427,7 +427,7 @@ and source descriptor syntax used on the command line.
 ```
 
 Package version comparisons check the selected checkout's package manifest.
-A branch, tag, commit, or revision in the source descriptor determines the VCS
+A branch, tag, commit, or revision in the provider reference determines the VCS
 selection. Keep machine-specific checkout paths in the package root's
 configuration.
 
@@ -445,18 +445,18 @@ package root, as for `install`. `root=packages` explicitly selects the local
 root, where `instdep` checks for existing registrations and creates missing ones.
 
 `pkg=` filters the file by final registration name. For an aliased entry use
-the alias. In the example, selecting `i2c` uses the first entry's source and
+the alias. In the example, selecting `i2c` uses the first entry's provider and
 registers only `i2c`. Report a requested name that is missing from the
 dependency file.
 
-For each selected source:
+Process each selected provider in this order.
 
 1. Check the destination root for matching registrations and a compatible
    checkout. Reuse an installation that satisfies the selected dependencies.
 2. Reuse a compatible checkout, or download a checkout when needed.
 3. If a matching tracking checkout needs a newer package version, try one
-   normal update and recheck all selected packages it provides. A source
-   descriptor mismatch is a conflict. For a pinned checkout or an unsatisfied
+   normal update and recheck all selected packages it provides. A provider
+   reference mismatch is a conflict. For a pinned checkout or an unsatisfied
    version after updating, report the version mismatch.
 4. Validate the selected packages before adding missing registrations. Report
    missing packages, conflicts, and unsupported updates. Preserve existing
@@ -488,22 +488,22 @@ and cross-root reference tracking can be deferred.
 ## 10. Command-line overview
 
 The first argument is the command. Each following argument is a
-`property=value` pair. Split the argument at its first `=` so descriptor
-selectors and version comparisons can contain further equals signs.
+`property=value` pair. Split the argument at its first `=` so provider
+references and version comparisons can contain further equals signs.
 
 | Command | Properties in addition to `root=` |
 | --- | --- |
 | `install` | One of `git=` or `svn=`. Optional `pkg=` and one of `coroot=` or `codest=`. |
 | `link` | `local=` and optional `pkg=`. |
 | `instdep` | Optional `depfile=` and `pkg=`. |
-| `update` | Optional `pkg=` to select the sources behind installed names. |
+| `update` | Optional `pkg=` to select providers by installed names. |
 | `remove` | `pkg=` with one or more installed names. |
 | `info` | Optional `pkg=`. Without it, show information for the selected root. |
 | `config` | `coroot=` to set the default checkout parent. An empty value restores `.co`. |
 
-Additional listing, source status, dependency checking, and export commands
+Additional listing, provider status, dependency checking, and export commands
 can use the same property syntax. The syntax for switching an existing
-registration to a different source or VCS selection remains open.
+registration to a different provider or VCS selection remains open.
 
 ## 11. Compiler and platform integration
 
@@ -521,8 +521,8 @@ directories and continues to work offline.
 ## 12. Implementation priorities
 
 The initial implementation covers package roots and checkout placement,
-catalog and package manifests, source descriptors, registration aliases,
-Git/SVN and local sources, and `instdep` with package version checks. It also
+catalog and package manifests, provider references, registration aliases,
+Git/SVN and local providers, and `instdep` with package version checks. It also
 covers safe updates, non-destructive removal, and database consistency.
 
 Possible extensions include recursive package-level dependencies, portable
@@ -533,7 +533,7 @@ package index hosted in an ordinary Git repository.
 
 A later lock file, provisionally `dq-depfile.lock.json`, can record the exact
 Git commits or SVN revisions and the selected package registrations. A locked
-install must reproduce the recorded source state or report a failure.
+install must reproduce the recorded checkout state or report a failure.
 
 Locking must account for Git submodules and SVN mixed revisions, switched
 paths, and externals. Reject a dirty or otherwise unrecordable checkout.
@@ -541,11 +541,11 @@ The lock-file schema and its command-line properties remain open.
 
 ## 13. Open points
 
-- Escaping a literal selector marker in a source descriptor.
+- Escaping a literal selector marker in a provider reference.
 - Existing checkout detection for nested Git repositories and SVN
   working-copy subdirectories.
 - Catalog reconciliation when a package disappears or is renamed, including
-  preserving explicit removals from full-source registrations.
+  preserving explicit removals from registrations that select the full catalog.
 - Windows link behavior and the final registration database format.
 
 The URLs, package names, revisions, and layouts in the examples are illustrative.

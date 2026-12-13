@@ -2,9 +2,24 @@ use json
 use shell
 use ./common
 
+
+
+object OPkgCheckout:
+public
+    vcs       : str
+    provider  : str
+    path      : str
+
+    catalog  <- OJson()
+
+protected
+    m_runner <- OShellRunner()
+
+endobject
+
 object OPackageCheckout:
 public
-    func Open(root : str, vcs : str, location : str) ..
+    func Open(checkout_root : str, vcs : str, location : str) ..
     func PackagePath(name : str) -> str ..
 
 private
@@ -80,7 +95,7 @@ func OPackageCheckout.CheckOrigin():
     endif
 endfunc
 
-func OPackageCheckout.Open(root : str, vcs : str, location : str):
+func OPackageCheckout.Open(checkout_root : str, vcs : str, location : str):
     use *
     const SELECTORS : [4]rostr = ['..branch=', '..tag=', '..commit=', '..revision=']
     for marker : rostr in SELECTORS:
@@ -91,7 +106,6 @@ func OPackageCheckout.Open(root : str, vcs : str, location : str):
 
     m_vcs = vcs
     m_location = location
-    var checkout_root : str = root + '.co/'
     m_path = checkout_root + CheckoutName(location)
     if vcs == 'git' and not location.Contains(':'):
         m_location = PathToAbsolute(location)

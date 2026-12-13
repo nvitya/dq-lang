@@ -1,0 +1,99 @@
+use json
+use file
+use ./common
+
+object ODepItem:
+    pkgid     : str
+    pkgdesc   : str
+    verfilter : str = ''
+    provid    : str = ''
+
+    func *Create(jn : OJson) ..
+
+endobject
+
+object ODepFile:
+    items : [*] autofree ODepItem
+
+    func Load(afname : rostr) ..
+
+    func FindItem(apkgid : strslice) -> ODepItem ..
+endobject
+
+
+implementation
+
+
+func ODepItem.*Create(jn : OJson):
+    var jv : OJson
+    if not jn.Find('pkg', jv):
+        raise EDqPkg('Depfile: "pkg" node expected')
+    endif
+    pkgdesc = jv.as_str
+    var ppos : int = pkgdesc.IndexOf('(')
+    if ppos >= 0:
+        pkgid = pkgdesc[:ppos]
+        var ppos2 : int = pkgdesc.IndexOf(')')
+        if ppos2 < 0:
+            raise EDqPkg('Depfile: Missing ")" in "{}"', pkgdesc)
+        endif
+        verfilter = pkgdesc[ppos + 1: ppos2]
+    else:
+        pkgid = pkgdesc
+    endif
+
+    provid = ''
+    if jn.Find('git', jv):
+        provid.Add('git..')
+        provid.Add(jv.as_str)
+    elif jn.Find('svn', jv):
+        provid.Add('svn..')
+        provid.Add(jv.as_str)
+    elif jn.Find('local', jv):
+        provid.Add(jv.as_str)
+    else:
+        raise EDqPkg('Depfile: No provider for package "{}"', [pkgid])
+    endif
+endfunc
+
+//-----------------------------------------------------------------------------
+
+func ODepFile.Load(afname : rostr):
+    var fname : str = afname
+    if fname == '':
+        fname = 'dq-deps.json'
+    endif
+
+    if not @.FileExists(fname):
+        raise EDqPkg('Depfile: "{}" not found', [fname])
+    endif
+
+    var jroot <- OJson()
+    var jlist  : OJson
+    var jn     : OJson
+
+    jroot.LoadFromFile(fname)  // exception on file load error
+
+    if not jroot.Find('packages', jlist):
+        raise EDqPkg('Depfile: "packages" node not found')
+    endif
+
+    for i : int = 0 count jlist.length:
+        jn = jlist[i]
+        var di = new autofree ODepItem(jn)  // might cause an exception
+        var di2 : ODepItem = FindItem(di.pkgid)
+        if di2 <> nil:
+            raise EDqPkg('Depfile: "{}" already exists!', [di.pkgid])
+        endif
+        items.Append(di)  // transfers ownership between two autofree types
+    endfor
+endfunc
+
+func ODepFile.FindItem(apkgid : strslice) -> ODepItem:
+    for di :? in items:
+        if di.pkgid == apkgid:
+            return di
+        endif
+    endfor
+    return nil
+endfunc

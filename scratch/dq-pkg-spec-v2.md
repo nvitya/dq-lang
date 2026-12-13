@@ -110,6 +110,33 @@ dq-pkg instdep root=packages pkg=i2c depfile=dq-deps.json  # ensure i2c is insta
 }
 ```
 
+### Package database
+
+`.pkgdb.json`
+
+```json
+{
+    "providers": {
+        "git..https://github.com/nvitya/dqutils.git": {
+            "copath": ".co/git..https+++github.com+nvitya+dqutils.git",
+            "owned": true
+        }
+    },
+    "packages": {
+        "configfile@nvitya": {
+            "provider": "git..https://github.com/nvitya/dqutils.git",
+            "provpath": "misc/configfile"
+        },
+        "i2c": {
+            "provider": "git..https://github.com/nvitya/dqutils.git",
+            "provpath": "i2c"
+        }
+    }
+}
+```
+
+
+
 ## 1. Purpose
 
 `dq-pkg` is a serverless package management utility for DQ. It installs and

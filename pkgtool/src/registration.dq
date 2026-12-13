@@ -1,0 +1,24 @@
+
+use ./common
+use ./provider
+
+object OPkgRegistration:
+    id        : str
+    pkgname   : str
+    provider  : OPkgProvider
+    provpath  : str
+
+    func *Create(aid : strslice, aprov : OPkgProvider, aprovpath : strslice):
+        id = aid
+        provider = aprov
+        provpath = aprovpath
+
+        var atpos : int = id.IndexOf('@')
+        if atpos >= 0:
+            pkgname = id[:atpos]
+        else:
+            pkgname = id
+        endif
+    endfunc
+
+endobject

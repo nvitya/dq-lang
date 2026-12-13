@@ -1,0 +1,35 @@
+
+use json
+use ./common
+
+object OPkgProvider:
+    id        : str      // "git..https://github.com/nvitya/dqutils.git..branch=xxx"
+    vcs       : str = '' // "git"
+    copath    : str = ''
+    owned     : bool = false
+
+    catalog  <- OJson()
+
+    func *Create(aid : str, acopath : str):
+        id = aid
+        if aid.StartsWith('git..'):
+            vcs = 'git'
+        elif aid.StartsWith('svn..'):
+            vcs = 'svn'
+        else:
+            vcs = ''
+        endif
+        copath = acopath
+    endfunc
+
+    func PackagePath(apkgid : strslice) -> str ..
+
+endobject
+
+
+implementation
+
+
+func OPkgProvider.PackagePath(apkgid : strslice) -> str:
+    return ''
+endfunc

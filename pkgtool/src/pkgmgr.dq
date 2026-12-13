@@ -42,21 +42,18 @@ protected
 
     func SaveDb() ..
 
-    func FindProvider(aid : strslice) -> OPkgProvider ..
-    func NewProvider(aid : strslice) -> OPkgProvider ..
+    func FindProvider(aid : str) -> OPkgProvider ..
+    func NewProvider(aid : str, acopath : str) -> OPkgProvider ..
 
-    func FindRegistration(aid : strslice) -> OPkgRegistration ..
-    func NewRegistration(aid : strslice, aprov : OPkgProvider, aprovpath : strslice) -> OPkgRegistration ..
+    func FindRegistration(aid : str) -> OPkgRegistration ..
+    func NewRegistration(aid : str, aprov : OPkgProvider, aprovpath : str) -> OPkgRegistration ..
 
     func cmd_InstDeps() ..
 
     func CheckoutProvider(aprovid : rostr) -> OPkgProvider ..
     func InstallPackage(apkgid : rostr, aprovid : rostr, averfilter : rostr) ..
 
-    func InstallDependencies() ..
-    func PrepareRegistrations(dependencies : ODependencyFile, registrations : OStrStrMap) ..
     func NeedsRegistration(name : str, package_path : str) -> bool ..
-    func LinkRegistrations(registrations : OStrStrMap) ..
 endobject
 
 var g_pkgmgr <- OPkgManager()
@@ -146,50 +143,6 @@ func OPkgManager.Prepare():
     endif
 endfunc
 
-func OPkgManager.InstallDependencies():
-    var dependencies  <- ODependencyFile()
-    var registrations <- OStrStrMap()
-    var depfile : str
-    var selection : str
-    for index : int = 0 count cmdparams.length:
-        var key : str = cmdparams.key[index]
-        if key == 'depfile':
-            depfile = cmdparams.value[index]
-        elif key == 'pkg':
-            selection = cmdparams.value[index]
-        else:
-            raise EDqPkg('Unknown property: {}', [key])
-        endif
-    endfor
-
-    dependencies.Load(depfile, selection)
-    if dependencies.length == 0:
-        return
-    endif
-    @file.DirCreate(root, true)
-    PrepareRegistrations(dependencies, registrations)
-    LinkRegistrations(registrations)
-endfunc
-
-func OPkgManager.PrepareRegistrations(dependencies : ODependencyFile, registrations : OStrStrMap):
-    var checkout <- OPackageCheckout()
-    var last_vcs : str
-    var last_location : str
-    for index : int = 0 count dependencies.length:
-        var dependency : ODependency = dependencies[index]
-        if dependency.vcs <> last_vcs or dependency.location <> last_location:
-            checkout.Open(checkout_root, dependency.vcs, dependency.location)
-            last_vcs = dependency.vcs
-            last_location = dependency.location
-        endif
-
-        var package_path : str = checkout.PackagePath(dependency.name)
-        if NeedsRegistration(dependency.registration, package_path):
-            registrations.Add(dependency.registration, package_path)
-        endif
-    endfor
-endfunc
-
 func OPkgManager.NeedsRegistration(name : str, package_path : str) -> bool:
     var existing <- ODirReader()
     existing.Open(root, NDirItemKind.dikAny, name)
@@ -203,20 +156,7 @@ func OPkgManager.NeedsRegistration(name : str, package_path : str) -> bool:
     return false
 endfunc
 
-func OPkgManager.LinkRegistrations(registrations : OStrStrMap):
-    use *
-    for index : int = 0 count registrations.length:
-        var name : str = registrations.key[index]
-        var target : str = registrations.value[index]
-        if target.StartsWith(root):
-            target = target[root.length:]
-        endif
-        SymlinkCreate(target, root + name, true)
-        PrintLn('Linked {}', [name])
-    endfor
-endfunc
-
-func OPkgManager.FindProvider(aid : strslice) -> OPkgProvider:
+func OPkgManager.FindProvider(aid : str) -> OPkgProvider:
     for prov :? in providers:
         if prov.id == aid:
             return prov
@@ -225,17 +165,17 @@ func OPkgManager.FindProvider(aid : strslice) -> OPkgProvider:
     return nil
 endfunc
 
-func OPkgManager.NewProvider(aid : strslice) -> OPkgProvider:
+func OPkgManager.NewProvider(aid : str, acopath : str) -> OPkgProvider:
     result = FindProvider(aid)
     if result <> nil:
         raise EDqPkg('NewProvider: provider "{}" already exists', [aid])
     endif
-    result = new OPkgProvider(aid)
+    result = new OPkgProvider(aid, acopath)
     providers.Append(result)
 endfunc
 
 
-func OPkgManager.FindRegistration(aid : strslice) -> OPkgRegistration:
+func OPkgManager.FindRegistration(aid : str) -> OPkgRegistration:
     for reg :? in registrations:
         if reg.id == aid:
             return reg
@@ -244,7 +184,7 @@ func OPkgManager.FindRegistration(aid : strslice) -> OPkgRegistration:
     return nil
 endfunc
 
-func OPkgManager.NewRegistration(aid : strslice, aprov : OPkgProvider, aprovpath : strslice) -> OPkgRegistration:
+func OPkgManager.NewRegistration(aid : str, aprov : OPkgProvider, aprovpath : str) -> OPkgRegistration:
     result = FindRegistration(aid)
     if result <> nil:
         raise EDqPkg('NewRegistration: registration "{}" already exists', [aid])
@@ -289,8 +229,6 @@ func OPkgManager.CheckoutGitProvider(url : rostr, dstdir : rostr):
             raise EDqPkg('Provider selectors are unsupported: {}', [url])
         endif
     endfor
-
-    var dest : str =
 
     PrintLn('Downloading git')
     PrintLn('  url: {}', [url])
@@ -369,14 +307,18 @@ func OPkgManager.InstallPackage(pkgid : rostr, aprovid : rostr, averfilter : ros
     endif
 
     // use the existing provider
-    var pkgpath : str = prov.PackagePath(pkgid)
-    if pkgpath == '':
+    var provpath : str = prov.PackagePath(pkgid) // relative path to the provider checkout directory
+    if provpath == '':
         raise EDqPkg('"{}" package is not provided by "{}"', [pkgid, prov.id])
     endif
 
     // Link the package from the provider
-    var linktarget : str
-    linktarget.AddFmt("{}/{}", [root, pkgid])
+    var pkgpath : str = prov.copath
+    if provpath <> ".":
+        pkgpath.AddFmt('/{}', [provpath])
+    endif
+
+    var linktarget : str = Format("{}/{}", [root, pkgid])
     SymlinkCreate(pkgpath, linktarget, true)
 
     PrintLn('Package linked: {} <- {}', [pkgid, pkgpath])
@@ -449,7 +391,7 @@ func OPkgManager.HandleCommandLine():
         Prepare()
 
         if command == 'instdeps' or command == 'instdep':
-            InstallDependencies()
+            cmd_InstDeps()
         else:
             raise EDqPkg('Unknown command: {}', [command])
         endif

@@ -8,7 +8,7 @@ object OPkgRegistration:
     provider  : OPkgProvider
     provpath  : str
 
-    func *Create(aid : strslice, aprov : OPkgProvider, aprovpath : strslice):
+    func *Create(aid : str, aprov : OPkgProvider, aprovpath : str):
         id = aid
         provider = aprov
         provpath = aprovpath

@@ -1,5 +1,6 @@
 
 use json
+use file
 use ./common
 
 object OPkgProvider:
@@ -9,20 +10,10 @@ object OPkgProvider:
     owned     : bool = false
 
     catalog  <- OJson()
+    jpackages : OJson = nil
 
-    func *Create(aid : str, acopath : str):
-        id = aid
-        if aid.StartsWith('git..'):
-            vcs = 'git'
-        elif aid.StartsWith('svn..'):
-            vcs = 'svn'
-        else:
-            vcs = ''
-        endif
-        copath = acopath
-    endfunc
-
-    func PackagePath(apkgid : strslice) -> str ..
+    func *Create(aid : str, acopath : str) ..
+    func PackagePath(apkgid : strslice) -> str ..  // relative path to the checkout directory
 
 endobject
 
@@ -30,6 +21,40 @@ endobject
 implementation
 
 
+func OPkgProvider.*Create(aid : str, acopath : str):
+    id = aid
+    if aid.StartsWith('git..'):
+        vcs = 'git'
+    elif aid.StartsWith('svn..'):
+        vcs = 'svn'
+    else:
+        vcs = ''
+    endif
+    copath = acopath
+
+    var cfile : str = copath
+    cfile.Add('/dq-catalog.json')
+    if not @.FileExists(cfile):
+        raise EDqPkg('Catalog file "{}" is missing', [cfile])
+    endif
+    catalog.LoadFromFile(cfile)
+    if not catalog.Find('packages', jpackages):
+        raise EDqPkg('"packages" is missing in the "{}"', [cfile])
+    endif
+endfunc
+
 func OPkgProvider.PackagePath(apkgid : strslice) -> str:
-    return ''
+    var jn : OJson
+    var jv : OJson
+    for i : int = 0 count jpackages.length:
+        jn = jpackages[i]
+        if jn.Find('name', jv)  and jv.as_str == apkgid:
+            if jn.Find('path', jv):
+                return jv.as_str
+            else:
+                return apkgid
+            endif
+        endif
+    endfor
+    return ''  // package not found
 endfunc

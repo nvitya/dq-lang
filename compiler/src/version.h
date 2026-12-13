@@ -11,10 +11,14 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.100.4"
+#define DQ_COMPILER_VERSION  "0.101.0"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.101.0:
+  - `dq-pkg instdep` implementation
+  - PathSameFile() added to @file
+  - OStrStrMap uses `strslice` for call arguments in many places instead of `str`
 v0.100.4:
   - The dq-pkg compilation and release added to the existing build and distribute processes
 v0.100.3:

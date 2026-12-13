@@ -1,0 +1,73 @@
+// dq-package pkg common definitions
+
+use ./common
+use ./dependencies
+use ./version
+use collections/strstrmap
+
+object OPkgManager:
+public
+    command     : str = ''
+
+    installer  <- ODependencyInstaller()
+
+    func *Create() ..
+    func HandleCommandLine() ..
+endobject
+
+var g_pkgmgr <- OPkgManager()
+
+
+implementation
+
+
+use print
+
+func OPkgManager.*Create():
+    //
+endfunc
+
+func OPkgManager.HandleCommandLine():
+    use *
+    if ArgCount() >= 1:
+        command = ArgStr(1)
+    endif
+
+    //PrintLn('DQ Package Tool - v{}', [PRG_VERSION])
+    try:
+        // read params
+        for i : int = 2 to ArgCount() - 1:
+            var arg : str = ArgStr(i)
+            var seppos : int = arg.IndexOf('=')
+            if not 1 <= seppos < arg.length - 1:
+                raise EDqPkg('Expected property=value, got "{}"', [arg])
+            endif
+            g_params.Add(arg[:seppos], arg[seppos + 1:])
+        endfor
+
+        // process commands
+
+        if 'version' == command:
+            PrintLn('{}', [PRG_VERSION])
+            return
+
+        elif '' == command  or 'help' == command:
+            PrintLn('Usage: dq-pkg instdeps [root=directory] [depfile=file] [pkg=name, ...]')
+            return
+
+        elif 'instdeps' == command  or 'instdep' == command
+        :
+            for index : int = 2 to ArgCount() - 1:
+                installer.ReadArgument(ArgStr(index))
+            endfor
+            installer.Install()
+        //---
+        else:
+            raise EDqPkg('Unknown command: {}', [command])
+        endif
+
+    except EDqPkg as error:
+        PrintLn('dq-pkg: {}', [error.message])
+        Exit(1)
+    endtry
+endfunc

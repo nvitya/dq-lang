@@ -1,0 +1,7 @@
+
+use collections/strstrmap
+
+object EDqPkg(Exception):
+endobject
+
+var g_params <- OStrStrMap()

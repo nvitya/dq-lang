@@ -1,0 +1,221 @@
+use json
+use ./common
+
+object ODependency:
+    name : str
+    registration : str
+    vcs : str
+    location : str
+    target : str
+endobject
+
+object ODependencyInstaller:
+public
+    func ReadArgument(argument : str) ..
+    func Install() ..
+    func *Destroy() ..
+
+private
+    m_root : str
+    m_depfile : str
+    m_filter : [*]str
+    m_dependencies : [*]ODependency
+
+    func SetDefaults() ..
+    func ReadDependencies() ..
+    func ReadEntry(entry : OJson) ..
+    func ReadString(entry : OJson, key : str) -> str ..
+    func PackageName(registration : str) -> str ..
+    func HasDependency(registration : str) -> bool ..
+    func PrepareRegistrations() ..
+endobject
+
+implementation
+
+use file
+use print
+use shell
+use strparse
+
+use ./checkout
+
+func ODependencyInstaller.*Destroy():
+    while m_dependencies.length > 0:
+        delete m_dependencies.Pop()
+    endwhile
+endfunc
+
+func ODependencyInstaller.ReadArgument(argument : str):
+    var separator : int = argument.IndexOf('=')
+    if separator < 1 or separator == argument.length - 1:
+        raise EDqPkg('Expected property=value, got {}', [argument])
+    endif
+
+    var key : strslice = argument[:separator]
+    var value : strslice = argument[separator + 1:]
+    if key == 'root':
+        m_root = value
+    elif key == 'depfile':
+        m_depfile = value
+    elif key == 'pkg':
+        m_filter = @sys.StrSplit(value, ',')
+        for index : int = 0 count m_filter.length:
+            m_filter[index] = m_filter[index].Trim()
+        endfor
+    else:
+        raise EDqPkg('Unknown property: {}', [key])
+    endif
+endfunc
+
+func ODependencyInstaller.SetDefaults():
+    use *
+    if m_root == '':
+      #ifdef WINDOWS
+        var home : str = GetEnv('USERPROFILE', '')
+      #else
+        var home : str = GetEnv('HOME', '')
+      #endif
+        if home == '':
+            raise EDqPkg('Cannot locate the home directory. Specify root=directory.')
+        endif
+        m_root = home + '/.dq/packages'
+    endif
+    m_root = PathToAbsolute(m_root)
+    m_root = m_root.RTrim('/') + '/'
+
+    if m_depfile == '':
+        m_depfile = 'dq-deps.json'
+        if not FileExists(m_depfile) and FileExists('dq-depfile.json'):
+            m_depfile = 'dq-depfile.json'
+        endif
+    endif
+endfunc
+
+func ODependencyInstaller.ReadString(entry : OJson, key : str) -> str:
+    var value : OJson = entry.ChildByName(key)
+    if value == nil:
+        return ''
+    endif
+    if value.kind <> nkString or value.as_str == '' or value.as_str.Contains("\x00"):
+        raise EDqPkg('Expected a nonempty string for {} in {}', [key, m_depfile])
+    endif
+    return value.as_str
+endfunc
+
+func ODependencyInstaller.PackageName(registration : str) -> str:
+    var parts : [*]str = @sys.StrSplit(registration, '@')
+    if parts.length > 2:
+        raise EDqPkg('Invalid package registration: {}', [registration])
+    endif
+    for part : str in parts:
+        var parser <- OStrParse(part)
+        var identifier : str
+        parser.ReadIdentifier(identifier)
+        if identifier == '' or parser.readp <> parser.bufend:
+            raise EDqPkg('Invalid package registration: {}', [registration])
+        endif
+    endfor
+    return parts[0]
+endfunc
+
+func ODependencyInstaller.HasDependency(registration : str) -> bool:
+    for dependency : ODependency in m_dependencies:
+        if dependency.registration == registration:
+            return true
+        endif
+    endfor
+    return false
+endfunc
+
+func ODependencyInstaller.ReadEntry(entry : OJson):
+    var packages : str = ReadString(entry, 'pkg')
+    var git : str = ReadString(entry, 'git')
+    var svn : str = ReadString(entry, 'svn')
+    var selectors : [*]str
+    if packages == '' or (git == '') == (svn == ''):
+        raise EDqPkg('Each entry in {} requires pkg and one of git or svn', [m_depfile])
+    endif
+
+    selectors = @sys.StrSplit(packages, ',')
+    for selector : str in selectors:
+        var registration : str = selector.Trim()
+        var name : str = PackageName(registration)
+        if HasDependency(registration):
+            raise EDqPkg('Duplicate package registration: {}', [registration])
+        endif
+        var dependency = new ODependency()
+        dependency.registration = registration
+        dependency.name = name
+        if git <> '':
+            dependency.vcs = 'git'
+            dependency.location = git
+        else:
+            dependency.vcs = 'svn'
+            dependency.location = svn
+        endif
+        m_dependencies.Append(dependency)
+    endfor
+endfunc
+
+func ODependencyInstaller.ReadDependencies():
+    var manifest <- OJson()
+    manifest.LoadFromFile(m_depfile)
+    var packages : OJson = manifest.ChildByName('packages')
+    if packages == nil or packages.kind <> nkArray:
+        raise EDqPkg('Expected a packages array in {}', [m_depfile])
+    endif
+    for index : int = 0 count packages.length:
+        ReadEntry(packages[index])
+    endfor
+    for name : str in m_filter:
+        if not HasDependency(name):
+            raise EDqPkg('Package {} is missing from {}', [name, m_depfile])
+        endif
+    endfor
+endfunc
+
+func ODependencyInstaller.PrepareRegistrations():
+    var checkout <- OPackageCheckout()
+    var existing <- ODirReader()
+    var last_vcs : str
+    var last_location : str
+    for dependency : ODependency in m_dependencies:
+        if m_filter.length > 0 and m_filter.IndexOf(dependency.registration) < 0:
+            continue
+        endif
+
+        if dependency.vcs <> last_vcs or dependency.location <> last_location:
+            checkout.Open(m_root, dependency.vcs, dependency.location)
+            last_vcs = dependency.vcs
+            last_location = dependency.location
+        endif
+        var package_path : str = checkout.PackagePath(dependency.name)
+        var link : str = m_root + dependency.registration
+        existing.Open(m_root, NDirItemKind.dikAny, dependency.registration)
+        if existing.onitem:
+            if not existing.islink or not @file.PathSameFile(link, package_path):
+                raise EDqPkg('Package registration already exists: {}', [link])
+            endif
+            continue
+        endif
+
+        dependency.target = package_path[m_root.length:]
+    endfor
+endfunc
+
+func ODependencyInstaller.Install():
+    use *
+    SetDefaults()
+    ReadDependencies()
+    if m_dependencies.length == 0:
+        return
+    endif
+    DirCreate(m_root, true)
+    PrepareRegistrations()
+    for dependency : ODependency in m_dependencies:
+        if dependency.target <> '':
+            SymlinkCreate(dependency.target, m_root + dependency.registration, true)
+            PrintLn('Linked {}', [dependency.registration])
+        endif
+    endfor
+endfunc

@@ -136,6 +136,7 @@ func DirRemove(adir : rostr) ..
 func DirCreateTemp(aprefix : rostr = 'dq-') -> str ..
 func DirRemoveTree(adir : rostr) ..
 func SymlinkCreate(atarget : rostr, alink : rostr, atarget_is_dir : bool = false) ..
+func PathSameFile(apath : rostr, bpath : rostr) -> bool ..  // Follow links when comparing existing entries.
 
 func PathSlashSeparators(apath : strslice) -> str ..
 func PathPlatformSeparators(apath : strslice) -> str ..
@@ -215,6 +216,8 @@ struct SHandleInfo:  // BY_HANDLE_FILE_INFORMATION
     number_of_links       : uint32
     file_index_high       : uint32
     file_index_low        : uint32
+
+    func Load(apath : rostr) -> bool ..
 endstruct
 
 const FILE_ATTRIBUTE_DIRECTORY : uint32 = 0x10
@@ -222,6 +225,7 @@ const FILE_ATTRIBUTE_REPARSE_POINT : uint32 = 0x400
 const INVALID_HANDLE_VALUE : uint = -1
 const OPEN_EXISTING : uint32 = 3
 const FILE_FLAG_BACKUP_SEMANTICS : uint32 = 0x02000000
+const FILE_SHARE_ALL : uint32 = 7  // Read, write and delete sharing
 
 func libc_readdir(dirp : pointer) -> ^SDirent [[external('readdir')]] ..
 func libc_rand_s(value : ^uint32) -> int32 [[external('rand_s')]] ..
@@ -288,7 +292,11 @@ struct SFileInfo:
     stx_btime           : SFileTimespec
     stx_ctime           : SFileTimespec
     stx_mtime           : SFileTimespec
-    __unused           : [16]uint64  // Remaining fields of the 256-byte record
+    stx_rdev_major      : uint32
+    stx_rdev_minor      : uint32
+    stx_dev_major       : uint32
+    stx_dev_minor       : uint32
+    __unused           : [14]uint64  // Remaining fields of the 256-byte record
 
     func Load(afname : rostr) -> bool ..
     func IsDirectory() -> bool ..
@@ -316,6 +324,7 @@ const STATX_TYPE        : uint32 = 0x001
 const STATX_ATIME       : uint32 = 0x020
 const STATX_MTIME       : uint32 = 0x040
 const STATX_SIZE        : uint32 = 0x200
+const STATX_INO         : uint32 = 0x100
 const STATX_BASIC_STATS : uint32 = 0x7FF
 const STATX_BTIME       : uint32 = 0x800
 const S_IFMT           : uint16 = 0xF000
@@ -443,9 +452,7 @@ func DirCreate(adir : rostr, aforce : bool = false):
             raise EFileError('DirCreate: directory already exists: {}', [adir])
         endif
         if libc_mkdir(adir, DIR_MODE) <> 0:
-            if not DirExists(adir):
-                raise EFileError('Directory create error: {}', [adir])
-            endif
+            raise EFileError('Directory create error: {}', [adir])
         endif
         return
     endif
@@ -545,6 +552,35 @@ func SymlinkCreate(atarget : rostr, alink : rostr, atarget_is_dir : bool):
 endfunc
 
 //--------------------------------------------------------------------------
+
+#ifdef WINDOWS
+func SHandleInfo.Load(apath : rostr) -> bool:
+    use *
+    var path : str = PathPlatformSeparators(apath)
+    var handle : uint = win_CreateFileA(path.pchar, 0, FILE_SHARE_ALL, nil, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0)
+    if handle == INVALID_HANDLE_VALUE:
+        return false
+    endif
+    result = win_GetFileInformationByHandle(handle, %self) <> 0
+    win_CloseHandle(handle)
+endfunc
+#endif
+
+func PathSameFile(apath : rostr, bpath : rostr) -> bool:
+  #ifdef WINDOWS
+    var first : SHandleInfo = {}
+    var second : SHandleInfo = {}
+    return (first.Load(apath) and second.Load(bpath)
+        and first.volume_serial_number == second.volume_serial_number
+        and first.file_index_high == second.file_index_high and first.file_index_low == second.file_index_low)
+  #else
+    var first : SFileInfo = {}
+    var second : SFileInfo = {}
+    return (first.Load(apath) and second.Load(bpath)
+        and (first.stx_mask & second.stx_mask & STATX_INO) <> 0 and first.stx_ino == second.stx_ino
+        and first.stx_dev_major == second.stx_dev_major and first.stx_dev_minor == second.stx_dev_minor)
+  #endif
+endfunc
 
 func PathSlashSeparators(apath : strslice) -> str:
     result = apath
@@ -761,7 +797,7 @@ func OFile.Open(afname : rostr, afmode : rostr):
     endif
     m_fhandle = @..libc_fopen(afname, afmode)
     if m_fhandle == nil:
-        raise EFileError('File open error')  // todo: get the error code
+        raise EFileError('File open error: {}', [afname])
     endif
 endfunc
 
@@ -1125,7 +1161,6 @@ func ODirReader.UpdateFlags():
 
   #ifdef WINDOWS
     const IO_REPARSE_TAG_SYMLINK : uint32 = 0xA000000C
-    const FILE_SHARE_ALL : uint32 = 7  // Read, write and delete sharing
 
     var path : str = m_path + GetName()
     var found : SFindData = {}
@@ -1138,14 +1173,8 @@ func ODirReader.UpdateFlags():
     m_islink = (attributes & @..FILE_ATTRIBUTE_REPARSE_POINT) <> 0 and found.reparse_tag == IO_REPARSE_TAG_SYMLINK
     if m_islink:
         // Open the target so dangling links keep both type flags clear.
-        var target : uint = @..win_CreateFileA(path.pchar, 0, FILE_SHARE_ALL, nil, @..OPEN_EXISTING, @..FILE_FLAG_BACKUP_SEMANTICS, 0)
-        if target == @..INVALID_HANDLE_VALUE:
-            return
-        endif
         var targetinfo : SHandleInfo = {}
-        var ok : bool = @..win_GetFileInformationByHandle(target, %targetinfo) <> 0
-        @..win_CloseHandle(target)
-        if not ok:
+        if not targetinfo.Load(path):
             return
         endif
         info.attributes = targetinfo.attributes

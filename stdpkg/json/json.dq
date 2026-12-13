@@ -102,6 +102,7 @@ public // Loading / Parsing
 public
     property name      : str    read GetName
     property parent    : OJson  read m_parent
+    property kind      : NJsonNodeKind read m_kind
     property as_str    : str    read GetAsStr  write SetAsStr
     property as_num    : float  read GetAsNum  write SetAsNum
     property as_int    : int    read GetAsInt  write SetAsInt

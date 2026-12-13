@@ -46,6 +46,7 @@ git..https+++github.com+nvitya+dq-lang.git..branch=experimental
 
 ### Dependencies
 
+`dq-deps.json`:
 ```json
 {
     "packages": [
@@ -83,8 +84,8 @@ pkgalias = 'configfile@john'
 
 ```
 dq-pkg instdep
-dq-pkg instdep depfile=dq-depfile.json
-dq-pkg instdep root=packages pkg=i2c depfile=dq-depfile.json  # ensure i2c is installed in the local root
+dq-pkg instdep depfile=dq-deps.json
+dq-pkg instdep root=packages pkg=i2c depfile=dq-deps.json  # ensure i2c is installed in the local root
 ```
 
 ### Provider and Package Manifests

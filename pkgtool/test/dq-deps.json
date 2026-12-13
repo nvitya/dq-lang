@@ -1,0 +1,7 @@
+{
+  "packages": [
+    {"pkg": "configfile", "git": "https://github.com/nvitya/dqutils.git"},
+    {"pkg": "i2c",        "git": "https://github.com/nvitya/dqutils.git"},
+    {"pkg": "udo",        "git": "https://github.com/nvitya/udo.git"}
+  ]
+}

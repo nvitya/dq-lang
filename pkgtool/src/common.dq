@@ -1,5 +1,3 @@
 
-use collections/strstrmap
-
 object EDqPkg(Exception):
 endobject

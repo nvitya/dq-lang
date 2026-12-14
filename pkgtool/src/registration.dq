@@ -1,5 +1,6 @@
 
-use ./common
+use file
+use print
 use ./provider
 
 object OPkgRegistration:
@@ -21,4 +22,20 @@ object OPkgRegistration:
         endif
     endfunc
 
+    func Link(aroot : rostr) ..
 endobject
+
+
+implementation
+
+
+func OPkgRegistration.Link(aroot : rostr):
+    use *
+    var pkgpath : str = provider.copath
+    if provpath <> ".":
+        pkgpath += '/' + provpath
+    endif
+
+    @file.SymlinkCreate(pkgpath, aroot + '/' + id, true)
+    PrintLn('Package linked: {} <- {}', [id, pkgpath])
+endfunc

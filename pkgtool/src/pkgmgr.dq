@@ -1,60 +1,40 @@
-// dq-package pkg common definitions
-
-use json
 use collections/strstrmap
+use json
 
 use ./provider
 use ./registration
-
 use ./depfile
-//use ./dependencies
 
 object OPkgManager:
 public
-    par_root  : str = ''  // the value with default from "root=" parameter
+    root          : str = ''  // package root directory path
+    par_root      : str = ''  // the value with default from "root=" parameter
+    coroot        : str = ''
+    codest        : str = ''
+    cmdparams    <- OStrStrMap()
+    pkgdb        <- OJson()
+
+    providers     : [*] autofree OPkgProvider
+    registrations : [*] autofree OPkgRegistration
 
     func HandleCommandLine() ..
-
-    func ProcessGlobalParam(key : strslice, value : strslice) -> bool ..
 
     func PrintShortHelp() ..
     func PrintLongHelp() ..
     func PrintCmdHelp(cmd : strslice) ..
 
-public
-    command       : str = ''
-    root          : str = ''
-    checkout_root : str
-    cmdparams    <- OStrStrMap()
-
-    coroot        : str = ''
-    codest        : str = ''
-
-    providers     : [*] OPkgProvider
-    registrations : [*] OPkgRegistration
-
-    pkgdb        <- OJson()
-    depfile      <- ODepFile()
-
-protected
     func Prepare() ..
     func ReadParameters() ..
+    func ProcessGlobalParam(key : strslice, value : strslice) -> bool ..
 
     func SaveDb() ..
     func LoadDb() ..
 
     func FindProvider(aid : str) -> OPkgProvider ..
-    func NewProvider(aid : str, acopath : str) -> OPkgProvider ..
-
     func FindRegistration(aid : str) -> OPkgRegistration ..
-    func NewRegistration(aid : str, aprov : OPkgProvider, aprovpath : str) -> OPkgRegistration ..
 
     func cmd_InstDeps() ..
-
-    func CheckoutProvider(aprovid : rostr) -> OPkgProvider ..
-    func InstallPackage(apkgid : rostr, aprovid : rostr, averfilter : rostr) ..
-
-    func NeedsRegistration(name : str, package_path : str) -> bool ..
+    func InstallPackage(pkgid : str, aprovid : str, averfilter : rostr) ..
 endobject
 
 var g_pkgmgr <- OPkgManager()
@@ -67,7 +47,6 @@ use file
 use print
 use shell
 
-use ./checkout
 use ./common
 use ./version
 
@@ -75,7 +54,7 @@ func OPkgManager.PrintShortHelp():
     use *
     PrintLn("""
     Usage:
-      dq-pkg command [root=directory] [depfile=file] [pkg=name, ...]
+      dq-pkg command [root=directory] [depfile=file] [pkg=name]
 
       use "dq-pkg help" for long help text
     """)
@@ -147,19 +126,6 @@ func OPkgManager.Prepare():
     LoadDb()
 endfunc
 
-func OPkgManager.NeedsRegistration(name : str, package_path : str) -> bool:
-    var existing <- ODirReader()
-    existing.Open(root, NDirItemKind.dikAny, name)
-    if not existing.onitem:
-        return true
-    endif
-    var link : str = root + name
-    if not existing.islink or not @file.PathSameFile(link, package_path):
-        raise EDqPkg('Package registration already exists: {}', [link])
-    endif
-    return false
-endfunc
-
 func OPkgManager.FindProvider(aid : str) -> OPkgProvider:
     for prov :? in providers:
         if prov.id == aid:
@@ -168,16 +134,6 @@ func OPkgManager.FindProvider(aid : str) -> OPkgProvider:
     endfor
     return nil
 endfunc
-
-func OPkgManager.NewProvider(aid : str, acopath : str) -> OPkgProvider:
-    result = FindProvider(aid)
-    if result <> nil:
-        raise EDqPkg('NewProvider: provider "{}" already exists', [aid])
-    endif
-    result = new OPkgProvider(aid, acopath)
-    providers.Append(result)
-endfunc
-
 
 func OPkgManager.FindRegistration(aid : str) -> OPkgRegistration:
     for reg :? in registrations:
@@ -188,20 +144,10 @@ func OPkgManager.FindRegistration(aid : str) -> OPkgRegistration:
     return nil
 endfunc
 
-func OPkgManager.NewRegistration(aid : str, aprov : OPkgProvider, aprovpath : str) -> OPkgRegistration:
-    result = FindRegistration(aid)
-    if result <> nil:
-        raise EDqPkg('NewRegistration: registration "{}" already exists', [aid])
-    endif
-    result = new OPkgRegistration(aid, aprov, aprovpath)
-    registrations.Append(result)
-endfunc
-
 func OPkgManager.SaveDb():
     pkgdb.Clear()
     var jsect : OJson
     var jn : OJson
-    var jv : OJson
     jsect = pkgdb.AddObj('providers')
     for prov :? in providers:
         jn = jsect.AddObj(prov.id)
@@ -238,10 +184,11 @@ func OPkgManager.LoadDb():
             if jn.Find('copath', jv):
                 prov_copath = jv.as_str
             endif
-            var prov = new OPkgProvider(provid, prov_copath)
+            var prov = new autofree OPkgProvider(provid, prov_copath)
             if jn.Find('owned', jv):
                 prov.owned = jv.as_bool
             endif
+            prov.InitExisting()
             providers.Append(prov)
             PrintLn('LoadDb: provider = {}', [provid])
         endfor
@@ -264,9 +211,8 @@ func OPkgManager.LoadDb():
 
             var prov : OPkgProvider = FindProvider(pkg_provid)
             if prov <> nil:
-                var reg : OPkgRegistration = FindRegistration(pkgid)
-                if reg == nil:
-                    reg = new OPkgRegistration(pkgid, prov, pkg_provpath)
+                if FindRegistration(pkgid) == nil:
+                    var reg = new autofree OPkgRegistration(pkgid, prov, pkg_provpath)
                     registrations.Append(reg)
                     PrintLn('LoadDb: package = {}', [jn.name])
                 endif
@@ -278,141 +224,40 @@ func OPkgManager.LoadDb():
 endfunc
 
 
-func OPkgManager.Run(args : []rostr) -> str:
-    var runner <- OShellRunner()
-    if runner.Run(args, false) <> 0:
-        raise EDqPkg('External command failed: {}', [runner.err.Trim()])
-    endif
-    return runner.out.RTrim('\r\n')
-endfunc
-
-func OPkgManager.CheckoutGitProvider(url : rostr, dstdir : rostr):
+func OPkgManager.InstallPackage(pkgid : str, aprovid : str, averfilter : rostr):
     use *
-    const SELECTORS : [4]rostr = ['..branch=', '..tag=', '..commit=', '..revision=']
-    for marker : rostr in SELECTORS:
-        if url.Contains(marker):
-            raise EDqPkg('Provider selectors are unsupported: {}', [url])
-        endif
-    endfor
-
-    PrintLn('GIT download...')
-    PrintLn('  url: {}', [url])
-    PrintLn('  destination: {}', [dstdir])
-
-    try:
-        Run(['git', 'clone', '--', url, dstdir])
-    except Exception:
-        DirRemoveTree(dstdir)
-        raise
-    endtry
-endfunc
-
-func OPkgManager.CheckoutSvnProvider(url : rostr, dstdir : rostr):
-    use *
-    const SELECTORS : [4]rostr = ['..branch=', '..tag=', '..commit=', '..revision=']
-    for marker : rostr in SELECTORS:
-        if url.Contains(marker):
-            raise EDqPkg('Provider selectors are unsupported: {}', [url])
-        endif
-    endfor
-
-    PrintLn('SVN Download...')
-    PrintLn('  url: {}', [url])
-    PrintLn('  destination: {}', [dstdir])
-
-    try:
-        Run(['svn', 'checkout', '--', url, dstdir])
-    except Exception:
-        DirRemoveTree(dstdir)
-        raise
-    endtry
-endfunc
-
-func OPkgManager.GetSafeDirName(adir : rostr) -> str:
-    const RESERVED : rostr = '<>:"/\\|?*'
-    result = adir.RTrim('. ')
-    for index : int = 0 count result.length:
-        var ch : char = result[index]
-        if Ord(ch) < 32 or Ord(ch) == 127 or RESERVED.Contains(ch):
-            result[index] = '+'
-        endif
-    endfor
-endfunc
-
-func OPkgManager.CheckoutProvider(provid : rostr) -> OPkgProvider:
-    use *
-
-    var vcs : str = ''
-    var url : str = provid
-    var dstdir : str = codest
-    if dstdir == '':
-        dstdir.AddFmt('{}/{}', [coroot, GetSafeDirName(provid)])
-    endif
-
-    if url.StartsWith('git..'):
-        vcs = 'git'
-        url = url[5:]
-        CheckoutGitProvider(url, dstdir)
-    elif url.StartsWith('svn..'):
-        vcs = 'svn'
-        url = url[5:]
-        CheckoutSvnProvider(url, dstdir)
-    else:
-        raise EDqPkg('Unsupported provider type: "{}"', [url])
-    endif
-
-    result = new OPkgProvider(provid, dstdir)
-    providers.Append(result)
-endfunc
-
-func OPkgManager.InstallPackage(pkgid : rostr, aprovid : rostr, averfilter : rostr):
-    use *
-
+    var reg : autofree OPkgRegistration = nil
+    var provpath : str
     PrintLn('InstallPackage({},{})', [pkgid, aprovid])
 
-    var reg : OPkgRegistration = FindRegistration(pkgid)
-    if reg <> nil:
-        //TODO: check version, update when necessary
-        PrintLn('package "{}" is already installed.', pkgid)
+    if FindRegistration(pkgid) <> nil:
+        //TODO: check averfilter and update when necessary
+        PrintLn('package "{}" is already installed.', [pkgid])
         return
     endif
 
-    // install / link a new package
-
     var prov : OPkgProvider = FindProvider(aprovid)
     if prov == nil:
-        prov = CheckoutProvider(aprovid)
+        var newprov = new autofree OPkgProvider(aprovid, coroot)
+        newprov.CheckoutNew(codest) // might raise an exception
+        prov = newprov  // set here before the append
+        providers.Append(newprov)  // sets newprov to nil
     endif
 
-    if prov == nil:
-        raise EDqPkg('Provider "{}" not installed', [aprovid])
-    endif
-
-    // use the existing provider
-    var provpath : str = prov.PackagePath(pkgid) // relative path to the provider checkout directory
+    provpath = prov.PackagePath(pkgid)
     if provpath == '':
         raise EDqPkg('"{}" package is not provided by "{}"', [pkgid, prov.id])
     endif
 
-    // Link the package from the provider
-    var pkgpath : str = prov.copath
-    if provpath <> ".":
-        pkgpath.AddFmt('/{}', [provpath])
-    endif
-
-    var linktarget : str = Format("{}/{}", [root, pkgid])
-    SymlinkCreate(pkgpath, linktarget, true)
-
-    PrintLn('Package linked: {} <- {}', [pkgid, pkgpath])
-
     reg = new OPkgRegistration(pkgid, prov, provpath)
+    reg.Link(root)
     registrations.Append(reg)
-
     SaveDb()
 endfunc
 
 func OPkgManager.cmd_InstDeps():
     // default settings
+    var depfile <- ODepFile()
     var dfpath : str = ''
     var pkgid  : str = ''
 
@@ -450,7 +295,7 @@ endfunc
 
 func OPkgManager.HandleCommandLine():
     use *
-    command = ArgStr(1)
+    var command : str = ArgStr(1)
 
     try:
         // process help commands
@@ -474,8 +319,6 @@ func OPkgManager.HandleCommandLine():
 
         ReadParameters()
         Prepare()
-
-        //raise EDqPkg('so far so good')
 
         if command == 'instdeps' or command == 'instdep':
             cmd_InstDeps()

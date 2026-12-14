@@ -1,40 +1,81 @@
 
 use json
 use file
+use print
+use shell
 use ./common
 
 object OPkgProvider:
     id        : str      // "git..https://github.com/nvitya/dqutils.git..branch=xxx"
-    vcs       : str = '' // "git"
-    copath    : str = ''
+    copath    : str
     owned     : bool = true
 
-    catalog  <- OJson()
-    jpackages : OJson = nil
-
     func *Create(aid : str, acopath : str) ..
-    func PackagePath(apkgid : strslice) -> str ..  // relative path to the checkout directory
+    func PackagePath(apkgid : str) -> str ..  // relative path to the checkout directory
 
+    func InitExisting() .. 
+    func CheckoutNew(acodest : str) ..
+    
+private
+    catalog  <- OJson()
+    jpackages : OJson
+
+    func CheckoutName() -> str ..
+    func Run(args : []rostr) -> str ..
+    func CheckOrigin(vcs : rostr, url : str) ..
+    func LoadCatalog() ..
 endobject
 
 
 implementation
 
+use ./pkgmgr
 
 func OPkgProvider.*Create(aid : str, acopath : str):
     id = aid
-    if aid.StartsWith('git..'):
-        vcs = 'git'
-    elif aid.StartsWith('svn..'):
-        vcs = 'svn'
-    else:
-        vcs = ''
-    endif
     copath = acopath
+endfunc
 
-    var cfile : str = copath
-    cfile.Add('/dq-catalog.json')
-    if not @.FileExists(cfile):
+func OPkgProvider.Run(args : []rostr) -> str:
+    var runner <- OShellRunner()
+    if runner.Run(args, false) <> 0:
+        raise EDqPkg('External command failed: {}', [runner.err.Trim()])
+    endif
+    return runner.out.RTrim('\r\n')
+endfunc
+
+func OPkgProvider.CheckoutName() -> str:
+    const RESERVED : rostr = '<>:"/\\|?*'
+    result = id.RTrim('. ')
+    for index : int = 0 count result.length:
+        var ch : char = result[index]
+        if Ord(ch) < 32 or Ord(ch) == 127 or RESERVED.Contains(ch):
+            result[index] = '+'
+        endif
+    endfor
+endfunc
+
+func OPkgProvider.CheckOrigin(vcs : rostr, url : str):
+    use *
+    var origin : str
+    var expected : str = url
+    if vcs == 'git' and (DirExists(copath + '/.git') or FileExists(copath + '/.git')):
+        origin = Run(['git', '-C', copath, 'config', '--local', '--get', 'remote.origin.url'])
+        if not url.Contains(':'):
+            expected = PathToAbsolute(url)
+        endif
+    elif vcs == 'svn' and DirExists(copath + '/.svn'):
+        origin = Run(['svn', 'info', '--show-item', 'url', '--', copath])
+        expected = url.RTrim('/')
+    endif
+    if origin == '' or origin <> expected:
+        raise EDqPkg('Checkout at {} does not match {}', [copath, url])
+    endif
+endfunc
+
+func OPkgProvider.LoadCatalog():
+    var cfile : str = copath + '/dq-catalog.json'
+    if not @file.FileExists(cfile):
         raise EDqPkg('Catalog file "{}" is missing', [cfile])
     endif
     catalog.LoadFromFile(cfile)
@@ -43,7 +84,7 @@ func OPkgProvider.*Create(aid : str, acopath : str):
     endif
 endfunc
 
-func OPkgProvider.PackagePath(apkgid : strslice) -> str:
+func OPkgProvider.PackagePath(apkgid : str) -> str:
     var jn : OJson
     var jv : OJson
     for i : int = 0 count jpackages.length:
@@ -51,10 +92,62 @@ func OPkgProvider.PackagePath(apkgid : strslice) -> str:
         if jn.Find('name', jv)  and jv.as_str == apkgid:
             if jn.Find('path', jv):
                 return jv.as_str
-            else:
-                return apkgid
             endif
+            return apkgid
         endif
     endfor
     return ''  // package not found
+endfunc
+
+func OPkgProvider.InitExisting():
+    LoadCatalog()    
+endfunc
+
+func OPkgProvider.CheckoutNew(acodest : str):
+    use *
+    var vcs : str
+    var url : str
+    if not (id.StartsWith('git..') or id.StartsWith('svn..')):
+        raise EDqPkg('Unsupported provider type: "{}"', [id])
+    endif
+
+    vcs = id[:3]
+    url = id[5:]
+    const SELECTORS : [4]rostr = ['..branch=', '..tag=', '..commit=', '..revision=']
+    for marker : rostr in SELECTORS:
+        if url.Contains(marker):
+            raise EDqPkg('Provider selectors are unsupported: {}', [url])
+        endif
+    endfor
+
+    copath = acodest
+    if copath == '':
+        copath = g_pkgmgr.coroot + '/' + CheckoutName()
+    endif
+    copath = PathToAbsolute(copath)
+
+    if DirExists(copath):
+        CheckOrigin(vcs, url)
+        LoadCatalog()
+        return
+    endif
+
+    PrintLn('Downloading {} provider', [vcs])
+    PrintLn('  url: {}', [url])
+    PrintLn('  destination: {}', [copath])
+
+    DirCreate(PathDirName(copath), true)
+    // Reserve the directory so cleanup only removes a checkout created by this command.
+    DirCreate(copath)
+    try:
+        if vcs == 'git':
+            Run(['git', 'clone', '--', url, copath])
+        else:
+            Run(['svn', 'checkout', '--', url, copath])
+        endif
+        LoadCatalog()
+    except Exception:
+        DirRemoveTree(copath)
+        raise
+    endtry
 endfunc

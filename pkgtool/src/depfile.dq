@@ -4,7 +4,6 @@ use ./common
 
 object ODepItem:
     pkgid     : str
-    pkgdesc   : str
     verfilter : str = ''
     provid    : str = ''
 
@@ -25,6 +24,7 @@ implementation
 
 
 func ODepItem.*Create(jn : OJson):
+    var pkgdesc : str
     var jv : OJson
     if not jn.Find('pkg', jv):
         raise EDqPkg('Depfile: "pkg" node expected')
@@ -59,6 +59,7 @@ endfunc
 //-----------------------------------------------------------------------------
 
 func ODepFile.Load(afname : rostr):
+    var jroot <- OJson()
     var fname : str = afname
     if fname == '':
         fname = 'dq-deps.json'
@@ -68,7 +69,6 @@ func ODepFile.Load(afname : rostr):
         raise EDqPkg('Depfile: "{}" not found', [fname])
     endif
 
-    var jroot <- OJson()
     var jlist  : OJson
     var jn     : OJson
 

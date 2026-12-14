@@ -122,6 +122,10 @@ class OStmtVarDecl : public OStmt
 {
 private:
   using        super = OStmt;
+  llvm::AllocaInst * unwind_storage = nullptr;
+
+  llvm::AllocaInst * AllocateStorage();
+
 public:
   OValSym *  variable;
   OExpr *    initvalue;
@@ -143,6 +147,7 @@ public:
     delete initvalue;
   }
 
+  void PrepareUnwindStorage();
   void Generate(OScope * scope) override;
 };
 

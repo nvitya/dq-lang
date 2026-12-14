@@ -32,9 +32,11 @@ public
 
     func FindProvider(aid : str) -> OPkgProvider ..
     func FindRegistration(aid : str) -> OPkgRegistration ..
+    func InstallPackage(pkgid : str, aprovid : str, averfilter : rostr) ..
 
     func cmd_InstDeps() ..
-    func InstallPackage(pkgid : str, aprovid : str, averfilter : rostr) ..
+    func cmd_Link() ..
+    func cmd_List() ..
 endobject
 
 var g_pkgmgr <- OPkgManager()
@@ -184,13 +186,13 @@ func OPkgManager.LoadDb():
             if jn.Find('copath', jv):
                 prov_copath = jv.as_str
             endif
-            var prov = new autofree OPkgProvider(provid, prov_copath)
+            var prov = new autofree OPkgProvider(provid)
             if jn.Find('owned', jv):
                 prov.owned = jv.as_bool
             endif
-            prov.InitExisting()
-            providers.Append(prov)
-            PrintLn('LoadDb: provider = {}', [provid])
+            prov.InitExisting(prov_copath)  // might raise
+            providers.Append(prov)  // this sets prov=nil because of autofree
+            //PrintLn('LoadDb: provider = {}', [provid])
         endfor
     endif
 
@@ -214,7 +216,7 @@ func OPkgManager.LoadDb():
                 if FindRegistration(pkgid) == nil:
                     var reg = new autofree OPkgRegistration(pkgid, prov, pkg_provpath)
                     registrations.Append(reg)
-                    PrintLn('LoadDb: package = {}', [jn.name])
+                    //PrintLn('LoadDb: package = {}', [jn.name])
                 endif
             else:
                 PrintLn('warning: provider "{}" not found for package "{}"', [pkg_provid, pkgid])
@@ -228,7 +230,7 @@ func OPkgManager.InstallPackage(pkgid : str, aprovid : str, averfilter : rostr):
     use *
     var reg : autofree OPkgRegistration = nil
     var provpath : str
-    PrintLn('InstallPackage({},{})', [pkgid, aprovid])
+    //PrintLn('InstallPackage({}, {})', [pkgid, aprovid])
 
     if FindRegistration(pkgid) <> nil:
         //TODO: check averfilter and update when necessary
@@ -238,9 +240,9 @@ func OPkgManager.InstallPackage(pkgid : str, aprovid : str, averfilter : rostr):
 
     var prov : OPkgProvider = FindProvider(aprovid)
     if prov == nil:
-        var newprov = new autofree OPkgProvider(aprovid, coroot)
+        var newprov = new autofree OPkgProvider(aprovid)
         newprov.CheckoutNew(codest) // might raise an exception
-        prov = newprov  // set here before the append
+        prov = newprov  // save here before the Append() sets newprov = nil
         providers.Append(newprov)  // sets newprov to nil
     endif
 
@@ -293,6 +295,72 @@ func OPkgManager.cmd_InstDeps():
     endif
 endfunc
 
+func OPkgManager.cmd_Link():
+    use *
+    var localpath : str = ''
+    var pkgid     : str = ''
+
+    // process the command params
+    for index : int = 0 count cmdparams.length:
+        var key : str = cmdparams.key[index]
+        if   'local' == key:  localpath = cmdparams.value[index]
+        elif 'pkg'   == key:  pkgid     = cmdparams.value[index]
+        else:
+            raise EDqPkg('Unknown property: {}', [key])
+        endif
+    endfor
+
+    if localpath == '':
+        raise EDqPkg('provide "local=" for local path')
+    endif
+
+    var provid : str = PathToAbsolute(localpath)
+
+    var prov : OPkgProvider = FindProvider(provid)
+    if prov == nil:
+        var newprov = new autofree OPkgProvider(provid)
+        newprov.InitExisting(provid)  // might raise
+        prov = newprov
+        providers.Append(newprov)  // register the provider for package installation
+    endif
+
+    var pkglist : [*]str
+
+    if pkgid <> '': // selected package
+        pkglist = StrSplit(pkgid, ',')
+    else: // all packages in the provider
+        pkglist = prov.ListPackages()
+    endif
+
+    for s : str in pkglist:
+        InstallPackage(s, provid, '')  // saves the DB on success
+    endfor
+endfunc
+
+func OPkgManager.cmd_List():
+    use *
+    var pkgid     : str = ''
+
+    // process the command params
+    for index : int = 0 count cmdparams.length:
+        var key : str = cmdparams.key[index]
+        if 'pkg'   == key:  pkgid     = cmdparams.value[index]
+        else:
+            raise EDqPkg('Unknown property: {}', [key])
+        endif
+    endfor
+
+    PrintLn()
+    const FORMAT_LINE : rostr = "{<20} | {<40}"
+    PrintLn(FORMAT_LINE, ['Package', 'Provider'])
+    var s : str
+    s.SetLength(78, '-')
+    PrintLn(s)
+    for reg :? in registrations:
+        PrintLn(FORMAT_LINE, [reg.id, reg.provider.id])
+    endfor
+endfunc
+
 func OPkgManager.HandleCommandLine():
     use *
     var command : str = ArgStr(1)
@@ -320,8 +388,12 @@ func OPkgManager.HandleCommandLine():
         ReadParameters()
         Prepare()
 
-        if command == 'instdeps' or command == 'instdep':
+        if 'instdeps' == command  or 'instdep' == command:
             cmd_InstDeps()
+        elif 'link' == command:
+            cmd_Link()
+        elif 'list' == command:
+            cmd_List()
         else:
             raise EDqPkg('Unknown command: {}', [command])
         endif

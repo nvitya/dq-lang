@@ -7,19 +7,20 @@ use ./common
 
 object OPkgProvider:
     id        : str      // "git..https://github.com/nvitya/dqutils.git..branch=xxx"
-    copath    : str
+    copath    : str = ''
     owned     : bool = true
+    catalog  <- OJson()
+    jpackages : OJson = nil
 
-    func *Create(aid : str, acopath : str) ..
+    func *Create(aid : str) ..
     func PackagePath(apkgid : str) -> str ..  // relative path to the checkout directory
 
-    func InitExisting() .. 
+    func InitExisting(acopath : str) ..
     func CheckoutNew(acodest : str) ..
-    
-private
-    catalog  <- OJson()
-    jpackages : OJson
 
+    func ListPackages() -> [*]str ..
+
+private
     func CheckoutName() -> str ..
     func Run(args : []rostr) -> str ..
     func CheckOrigin(vcs : rostr, url : str) ..
@@ -31,9 +32,62 @@ implementation
 
 use ./pkgmgr
 
-func OPkgProvider.*Create(aid : str, acopath : str):
+func OPkgProvider.*Create(aid : str):
     id = aid
+endfunc
+
+func OPkgProvider.InitExisting(acopath : str):
     copath = acopath
+    LoadCatalog()
+endfunc
+
+func OPkgProvider.CheckoutNew(acodest : str):
+    use *
+    var vcs : str
+    var url : str
+    if not (id.StartsWith('git..') or id.StartsWith('svn..')):
+        raise EDqPkg('Unsupported provider type: "{}"', [id])
+    endif
+
+    vcs = id[:3]
+    url = id[5:]
+    const SELECTORS : [4]rostr = ['..branch=', '..tag=', '..commit=', '..revision=']
+    for marker : rostr in SELECTORS:
+        if url.Contains(marker):
+            raise EDqPkg('Provider selectors are unsupported: {}', [url])
+        endif
+    endfor
+
+    copath = acodest
+    if copath == '':
+        copath = g_pkgmgr.coroot + '/' + CheckoutName()
+    endif
+    copath = PathToAbsolute(copath)
+
+    if DirExists(copath):
+        CheckOrigin(vcs, url)
+        LoadCatalog()
+        return
+    endif
+
+    PrintLn('Downloading {} provider', [vcs])
+    PrintLn('  url: {}', [url])
+    PrintLn('  destination: {}', [copath])
+
+    DirCreate(PathDirName(copath), true)
+    // Reserve the directory so cleanup only removes a checkout created by this command.
+    DirCreate(copath)
+    try:
+        if vcs == 'git':
+            Run(['git', 'clone', '--', url, copath])
+        else:
+            Run(['svn', 'checkout', '--', url, copath])
+        endif
+        LoadCatalog()
+    except Exception:
+        DirRemoveTree(copath)
+        raise
+    endtry
 endfunc
 
 func OPkgProvider.Run(args : []rostr) -> str:
@@ -85,6 +139,9 @@ func OPkgProvider.LoadCatalog():
 endfunc
 
 func OPkgProvider.PackagePath(apkgid : str) -> str:
+    if jpackages == nil:
+        raise EDqPkg('Catalog file for provider "{}" is not loaded', [id])
+    endif
     var jn : OJson
     var jv : OJson
     for i : int = 0 count jpackages.length:
@@ -99,55 +156,17 @@ func OPkgProvider.PackagePath(apkgid : str) -> str:
     return ''  // package not found
 endfunc
 
-func OPkgProvider.InitExisting():
-    LoadCatalog()    
-endfunc
-
-func OPkgProvider.CheckoutNew(acodest : str):
-    use *
-    var vcs : str
-    var url : str
-    if not (id.StartsWith('git..') or id.StartsWith('svn..')):
-        raise EDqPkg('Unsupported provider type: "{}"', [id])
+func OPkgProvider.ListPackages() -> [*]str:
+    result = []
+    if jpackages == nil:
+        raise EDqPkg('Catalog file for provider "{}" is not loaded', [id])
     endif
-
-    vcs = id[:3]
-    url = id[5:]
-    const SELECTORS : [4]rostr = ['..branch=', '..tag=', '..commit=', '..revision=']
-    for marker : rostr in SELECTORS:
-        if url.Contains(marker):
-            raise EDqPkg('Provider selectors are unsupported: {}', [url])
+    var jn : OJson
+    var jv : OJson
+    for i : int = 0 count jpackages.length:
+        jn = jpackages[i]
+        if jn.Find('name', jv):
+            result.Append(jv.as_str)
         endif
     endfor
-
-    copath = acodest
-    if copath == '':
-        copath = g_pkgmgr.coroot + '/' + CheckoutName()
-    endif
-    copath = PathToAbsolute(copath)
-
-    if DirExists(copath):
-        CheckOrigin(vcs, url)
-        LoadCatalog()
-        return
-    endif
-
-    PrintLn('Downloading {} provider', [vcs])
-    PrintLn('  url: {}', [url])
-    PrintLn('  destination: {}', [copath])
-
-    DirCreate(PathDirName(copath), true)
-    // Reserve the directory so cleanup only removes a checkout created by this command.
-    DirCreate(copath)
-    try:
-        if vcs == 'git':
-            Run(['git', 'clone', '--', url, copath])
-        else:
-            Run(['svn', 'checkout', '--', url, copath])
-        endif
-        LoadCatalog()
-    except Exception:
-        DirRemoveTree(copath)
-        raise
-    endtry
 endfunc

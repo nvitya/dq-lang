@@ -11,10 +11,13 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.101.0"
+#define DQ_COMPILER_VERSION  "0.101.1"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.101.1:
+  - Compiler fix for early cleanup of uninitialized variables
+  - `dq-pkg` `link` and `list` commands implemented
 v0.101.0:
   - `dq-pkg instdep` implementation
   - PathSameFile() added to @file

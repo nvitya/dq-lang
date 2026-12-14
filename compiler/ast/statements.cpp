@@ -79,6 +79,16 @@ void OStmtBlock::Generate()
 
   if (needs_unwind)
   {
+    // The shared landing pad can run before a managed declaration is reached.
+    // Clear its storage on every entry, including each iteration of a loop.
+    for (OStmt * statement : stlist)
+    {
+      if (auto * declaration = dynamic_cast<OStmtVarDecl *>(statement))
+      {
+        declaration->PrepareUnwindStorage();
+      }
+    }
+
     my_lpad_bb = LlBasicBlock::Create(ll_ctx, scope->debugname + ".lpad", ll_func);
     my_cleanup_bb = LlBasicBlock::Create(ll_ctx, scope->debugname + ".cleanup", ll_func);
     my_done_bb = LlBasicBlock::Create(ll_ctx, scope->debugname + ".done", ll_func);
@@ -175,13 +185,28 @@ void OStmtReturn::Generate(OScope * scope)
   vsfunc->GenerateFuncRet();
 }
 
+llvm::AllocaInst * OStmtVarDecl::AllocateStorage()
+{
+  OType * storage_type = variable->GetStorageType();
+  auto * alloca = CreateEntryBlockAlloca(storage_type->GetLlType(), nullptr, variable->name);
+  alloca->setAlignment(llvm::Align(EffectiveStorageAlign(storage_type, variable->attr_align)));
+  return alloca;
+}
+
+void OStmtVarDecl::PrepareUnwindStorage()
+{
+  if (variable->RequiresCleanup() && variable->ptype->RequiresCleanup())
+  {
+    unwind_storage = AllocateStorage();
+    ll_builder.CreateStore(llvm::Constant::getNullValue(unwind_storage->getAllocatedType()), unwind_storage);
+    variable->ll_value = nullptr;
+  }
+}
+
 void OStmtVarDecl::Generate(OScope * scope)
 {
-  // Local variable declaration
-  OType * storage_type = variable->GetStorageType();
-  LlType * ll_type = storage_type->GetLlType();
-  auto * alloca = CreateEntryBlockAlloca(ll_type, nullptr, variable->name);
-  alloca->setAlignment(llvm::Align(EffectiveStorageAlign(storage_type, variable->attr_align)));
+  auto * alloca = unwind_storage ? unwind_storage : AllocateStorage();
+  LlType * ll_type = alloca->getAllocatedType();
   variable->ll_value = alloca;
   if (g_opt.dbg_info)
   {
@@ -205,7 +230,10 @@ void OStmtVarDecl::Generate(OScope * scope)
 
   if (variable->ptype && variable->ptype->RequiresCleanup())
   {
-    ll_builder.CreateStore(llvm::Constant::getNullValue(storage_type->GetLlType()), variable->ll_value);
+    if (!unwind_storage)
+    {
+      ll_builder.CreateStore(llvm::Constant::getNullValue(ll_type), variable->ll_value);
+    }
     if (initvalue && !GenerateAssignmentToAddress(scope, variable->ptype, variable->ll_value, initvalue))
     {
       throw logic_error(std::format("Unsupported managed initializer for \"{}\"", variable->name));

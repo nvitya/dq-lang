@@ -1,0 +1,41 @@
+// The second iteration raises before declaring the managed local again.
+
+use libc/stdio
+
+var destroyed : int = 0
+
+object OTracked:
+    func *Destroy():
+        ++@.destroyed
+    endfunc
+endobject
+
+func RaiseBeforeDeclaration(items : ref [*]autofree OTracked):
+    for i : int = 0 count 2:
+        if i == 1:
+            raise Exception("before declaration")
+        endif
+        var local_items : [*]autofree OTracked = items
+        printf("cleanup.local.length = %d\n", local_items.length) //?check("cleanup.local.length", 1)
+    endfor
+endfunc
+
+func *Main():
+    var items : [*]autofree OTracked
+    items.Append(new OTracked())
+
+    try:
+        RaiseBeforeDeclaration(items)
+    except Exception as e:
+        printf("cleanup.exception = ")
+        e.PrintMessage()
+        printf("\n") //?check("cleanup.exception", "before declaration")
+        printf("cleanup.premature_destroy = %d\n", destroyed) //?check("cleanup.premature_destroy", 0)
+    endtry
+
+    if destroyed <> 0:
+        Exit(1)
+    endif
+    items = []
+    printf("cleanup.destroyed = %d\n", destroyed) //?check("cleanup.destroyed", 1)
+endfunc

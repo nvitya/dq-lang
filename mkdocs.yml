@@ -79,6 +79,7 @@ nav:
       - Windows Development Environment: 030-compiler/030-windows-development-environment.md
       - Compiler Usage and Options: 030-compiler/040-compiler-usage-and-options.md
       - Project Files: 030-compiler/050-project-files.md
+      - Package Manager: 030-compiler/055-package-manager.md
       - Build Process and Module Artifacts: 030-compiler/060-build-process-and-module-artifacts.md
       - Targets and Cross-Compilation: 030-compiler/070-targets-and-cross-compilation.md
       - VSCode Setup and Debugging: 030-compiler/080-vscode-setup-and-debugging.md

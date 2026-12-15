@@ -9,6 +9,7 @@ or `dq-comp` and a project file for a repeatable application build.
 - [Windows Development Environment](030-windows-development-environment.md)
 - [Compiler Usage and Options](040-compiler-usage-and-options.md)
 - [Project Files](050-project-files.md)
+- [Package Manager](055-package-manager.md)
 - [Build Process and Module Artifacts](060-build-process-and-module-artifacts.md)
 - [Targets and Cross-Compilation](070-targets-and-cross-compilation.md)
 - [VSCode Setup and Debugging](080-vscode-setup-and-debugging.md)

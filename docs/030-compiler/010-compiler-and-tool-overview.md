@@ -9,6 +9,7 @@ with the DQ runtime and native libraries.
 | `dq-comp` | Compile a source module or `.dqproj` project and link an executable. |
 | `dq-run` | Compile and run a single source file. |
 | `dq-atrun` | Compile and execute the repository's autotests. |
+| [`dq-pkg`](055-package-manager.md) | Install, link, list, update and remove DQ packages. |
 
 ## Install and Check the Tools
 
@@ -25,6 +26,7 @@ for installation. To work on the compiler itself, see
 dq-comp --version
 dq-comp --help
 dq-run --help
+dq-pkg version
 ```
 
 ## Compile a Program

@@ -10,12 +10,13 @@ func PrintShortInfo():
 
     Available commands:
       help     [command]
+      version
       list
       update   [pkg=packages]
       remove   pkg=packages
       link     local=dir [pkg=packages]
-      install  git=git_provider|svn=svn_provider [coroot=dir | codest=dir]
-      instdeps [depfile=file] [pkg=packages]
+      install  git=URL|svn=URL [pkg=name] [coroot=dir | codest=dir]
+      instdeps [depfile=file] [pkg=name] (alias: instdep)
     """)
 endfunc
 
@@ -28,9 +29,12 @@ func PrintShortHelp():
 endfunc
 
 func PrintCmdHelp(cmd : strslice):
-    if 'list' == cmd:
+    if 'version' == cmd:
+        PrintLn('dq-pkg version')
+        PrintLn('  Show the installed package manager version.')
+    elif 'list' == cmd:
         PrintLn("""
-        dq-pkg list [pkg=packages]
+        dq-pkg list [root=dir]
           List installed packages
         """)
     elif 'remove' == cmd:
@@ -47,17 +51,17 @@ func PrintCmdHelp(cmd : strslice):
         """)
     elif 'link' == cmd:
         PrintLn("""
-        dq-pkg link local=dir [pkg=packages]
+        dq-pkg link [root=dir] local=dir [pkg=packages]
           Link local DQ packages into the package search root
         """)
     elif 'install' == cmd:
         PrintLn("""
-        dq-pkg install git=git_provider|svn=svn_provider [coroot=dir | codest=dir]
-          Install packages from a GIT or SVN repository
+        dq-pkg install [root=dir] git=URL|svn=URL [pkg=name] [coroot=dir | codest=dir]
+          Install one package or the entire catalog from a Git or SVN repository.
         """)
-    elif 'instdeps' == cmd:
+    elif 'instdeps' == cmd or 'instdep' == cmd:
         PrintLn("""
-        dq-pkg instdeps [depfile=file] [root=dir] [pkg=packages] [coroot=dir] [codest=dir]
+        dq-pkg instdeps [depfile=file] [root=dir] [pkg=name] [coroot=dir | codest=dir]
           Install packages from the dependency file "dq-deps.json"
         """)
     else:

@@ -17,6 +17,8 @@ object OPkgProvider:
 
     func InitExisting(acopath : str) ..
     func CheckoutNew(acodest : str) ..
+    func SameCheckout(other : OPkgProvider) -> bool ..
+    func Update() -> str ..
 
     func ListPackages() -> [*]str ..
 
@@ -25,6 +27,8 @@ private
     func Run(args : []rostr) -> str ..
     func CheckOrigin(vcs : rostr, url : str) ..
     func LoadCatalog() ..
+    func UpdateGit(branch : str) -> str ..
+    func UpdateSvn() -> str ..
 endobject
 
 
@@ -127,6 +131,87 @@ func OPkgProvider.CheckOrigin(vcs : rostr, url : str):
     endif
 endfunc
 
+func OPkgProvider.SameCheckout(other : OPkgProvider) -> bool:
+    return self == other or @file.PathSameFile(copath, other.copath)
+endfunc
+
+func OPkgProvider.Update() -> str:
+    use *
+    if copath == '' or not DirExists(copath):
+        raise EDqPkg('Missing checkout: "{}"', [copath])
+    endif
+
+    var branch : str = ''
+    var vcs : str
+    var url : str
+    if id.StartsWith('git..') or id.StartsWith('svn..'):
+        vcs = id[:3]
+        url = id[5:]
+        if url.Contains('..commit=') or url.Contains('..tag=') or url.Contains('..revision='):
+            return 'skipped (pinned)'
+        endif
+        var marker : int = url.IndexOf('..branch=')
+        if marker >= 0:
+            branch = url[marker + 9:]
+            url = url[:marker]
+        endif
+        CheckOrigin(vcs, url)
+    elif DirExists(copath + '/.git') or FileExists(copath + '/.git'):
+        vcs = 'git'
+    elif DirExists(copath + '/.svn'):
+        vcs = 'svn'
+    else:
+        return 'skipped (local directory)'
+    endif
+
+    if vcs == 'git':
+        result = UpdateGit(branch)
+    else:
+        result = UpdateSvn()
+    endif
+    // The catalog may have changed on disk. Reload it at the next lookup.
+    jpackages = nil
+endfunc
+
+func OPkgProvider.UpdateGit(branch : str) -> str:
+    if Run(['git', '-C', copath, 'status', '--porcelain', '--untracked-files=normal']) <> '':
+        return 'skipped (local changes)'
+    endif
+    var current : str = Run(['git', '-C', copath, 'branch', '--show-current'])
+    if current == '':
+        return 'skipped (detached HEAD)'
+    endif
+    var upstream : str = Run(['git', '-C', copath, 'for-each-ref', '--format=%(upstream)', 'refs/heads/' + current])
+    if (branch <> '' and current <> branch) or upstream <> 'refs/remotes/origin/' + current:
+        raise EDqPkg('Unexpected Git branch or upstream for "{}"', [current])
+    endif
+    if branch == '' and id.StartsWith('git..'):
+        var remote_head : str = Run(['git', '-C', copath, 'symbolic-ref', 'refs/remotes/origin/HEAD'])
+        if remote_head <> upstream:
+            raise EDqPkg('Unexpected tracking branch: {} (expected {})', [upstream, remote_head])
+        endif
+    endif
+
+    var before : str = Run(['git', '-C', copath, 'rev-parse', 'HEAD'])
+    Run(['git', '-C', copath, 'pull', '--quiet', '--ff-only', '--no-rebase', 'origin', 'refs/heads/' + current])
+    if before == Run(['git', '-C', copath, 'rev-parse', 'HEAD']):
+        return 'unchanged'
+    endif
+    return 'updated'
+endfunc
+
+func OPkgProvider.UpdateSvn() -> str:
+    if Run(['svn', 'status', '--ignore-externals', '--', copath]) <> '':
+        return 'skipped (local changes)'
+    endif
+    var before : str = Run(['svn', 'info', '--show-item', 'revision', '--', copath])
+    Run(['svn', 'update', '--ignore-externals', '--', copath])
+    if before == Run(['svn', 'info', '--show-item', 'revision', '--', copath]):
+        return 'unchanged'
+    endif
+    return 'updated'
+endfunc
+
 func OPkgProvider.LoadCatalog():
     var cfile : str = copath + '/dq-catalog.json'
     if not @file.FileExists(cfile):
@@ -140,7 +225,7 @@ endfunc
 
 func OPkgProvider.PackagePath(apkgid : str) -> str:
     if jpackages == nil:
-        raise EDqPkg('Catalog file for provider "{}" is not loaded', [id])
+        LoadCatalog()
     endif
     var jn : OJson
     var jv : OJson
@@ -159,7 +244,7 @@ endfunc
 func OPkgProvider.ListPackages() -> [*]str:
     result = []
     if jpackages == nil:
-        raise EDqPkg('Catalog file for provider "{}" is not loaded', [id])
+        LoadCatalog()
     endif
     var jn : OJson
     var jv : OJson

@@ -11,6 +11,7 @@ func PrintShortInfo():
     Available commands:
       help     [command]
       list
+      update   [pkg=packages]
       link     local=dir [pkg=packages]
       install  git=git_provider|svn=svn_provider [coroot=dir | codest=dir]
       instdeps [depfile=file] [pkg=packages]
@@ -30,6 +31,12 @@ func PrintCmdHelp(cmd : strslice):
         PrintLn("""
         dq-pkg list [pkg=packages]
           List installed packages
+        """)
+    elif 'update' == cmd:
+        PrintLn("""
+        dq-pkg update [root=dir] [pkg=name,...]
+          Update all Git and SVN checkouts or only those providing the named packages.
+          Packages from the same checkout update together. Dirty and pinned checkouts are skipped.
         """)
     elif 'link' == cmd:
         PrintLn("""
@@ -58,6 +65,7 @@ func PrintLongHelp():
     PrintShortInfo()
     PrintLn()
     PrintCmdHelp('list')
+    PrintCmdHelp('update')
     PrintCmdHelp('link')
     PrintCmdHelp('install')
     PrintCmdHelp('instdeps')

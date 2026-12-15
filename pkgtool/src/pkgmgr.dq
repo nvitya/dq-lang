@@ -34,6 +34,11 @@ public
     func cmd_Link() ..
     func cmd_Install() ..
     func cmd_List() ..
+    func cmd_Update() ..
+
+private
+    func UpdateProviders() -> [*]OPkgProvider ..
+    func CheckRegistrations(prov : OPkgProvider) ..
 endobject
 
 var g_pkgmgr <- OPkgManager()
@@ -161,13 +166,17 @@ func OPkgManager.LoadDb():
             var provid : str = jn.name
             var prov_copath : str  = ''
             if jn.Find('copath', jv):
-                prov_copath = jv.as_str
+                prov_copath = PathSlashSeparators(jv.as_str)
+                if prov_copath <> '' and not prov_copath.StartsWith('/') and not prov_copath.Contains(':'):
+                    prov_copath = PathToAbsolute(root + '/' + prov_copath)
+                endif
             endif
             var prov = new autofree OPkgProvider(provid)
             if jn.Find('owned', jv):
                 prov.owned = jv.as_bool
             endif
-            prov.InitExisting(prov_copath)  // might raise
+            // Only commands that inspect a checkout need its catalog.
+            prov.copath = prov_copath
             providers.Append(prov)  // this sets prov=nil because of autofree
             //PrintLn('LoadDb: provider = {}', [provid])
         endfor
@@ -373,6 +382,85 @@ func OPkgManager.cmd_List():
     endfor
 endfunc
 
+func OPkgManager.UpdateProviders() -> [*]OPkgProvider:
+    use *
+    result = []
+    for index : int = 0 count cmdparams.length:
+        if cmdparams.key[index] <> 'pkg':
+            raise EDqPkg('Unknown property: {}', [cmdparams.key[index]])
+        endif
+    endfor
+
+    // Resolve every registration before changing any checkout.
+    var selected : [*]OPkgProvider
+    var filter : str = cmdparams['pkg']
+    if filter <> '':
+        var names : [*]str = StrSplit(filter, ',')
+        for name : str in names:
+            var pkg : OPackage = FindPackage(name.Trim())
+            if pkg == nil:
+                raise EDqPkg('Unknown package registration: "{}"', [name])
+            endif
+            selected.Append(pkg.provider)
+        endfor
+    endif
+
+    // A linked provider and an installed provider can share a checkout.
+    for prov :? in providers:
+        if filter <> '' and selected.IndexOf(prov) < 0:
+            continue
+        endif
+        var found : bool = false
+        for other :? in result:
+            if prov.SameCheckout(other):
+                found = true
+                break
+            endif
+        endfor
+        if not found:
+            result.Append(prov)
+        endif
+    endfor
+endfunc
+
+func OPkgManager.CheckRegistrations(prov : OPkgProvider):
+    use *
+    for pkg :? in packages:
+        if not prov.SameCheckout(pkg.provider):
+            continue
+        endif
+        var path : str = prov.PackagePath(pkg.pkgname)
+        if path == '' or not DirExists(prov.copath + '/' + path):
+            raise EDqPkg('Package "{}" is missing from the updated checkout', [pkg.id])
+        endif
+        if not PathSameFile(root + '/' + pkg.id, prov.copath + '/' + path):
+            raise EDqPkg('Registration "{}" does not point to the catalog path "{}"', [pkg.id, path])
+        endif
+    endfor
+endfunc
+
+func OPkgManager.cmd_Update():
+    use *
+    var selected : [*]OPkgProvider = UpdateProviders()
+    var failures : int = 0
+    for prov :? in selected:
+        try:
+            Print('Updating {} ...', [prov.id])
+            var status : str = prov.Update()
+            if not status.StartsWith('skipped'):
+                CheckRegistrations(prov)
+            endif
+            PrintLn(' {}', [status])
+        except EDqPkg as error:
+            PrintLn(' failed: {}', [prov.id, error.message])
+            ++failures
+        endtry
+    endfor
+    if failures > 0:
+        raise EDqPkg('Update failed for {} provider(s)', [failures])
+    endif
+endfunc
+
 func OPkgManager.HandleCommandLine():
     use *
     var command : str = ArgStr(1)
@@ -406,6 +494,8 @@ func OPkgManager.HandleCommandLine():
             cmd_Link()
         elif 'install' == command:
             cmd_Install()
+        elif 'update' == command:
+            cmd_Update()
         elif 'list' == command:
             cmd_List()
         else:

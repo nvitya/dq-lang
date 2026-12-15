@@ -1,7 +1,8 @@
 
-const PRG_VERSION : rostr = '0.5'
+const PRG_VERSION : rostr = '0.6'
 /* Version History:
 ----------------------------------------------------------------
+0.6: update command implemented
 0.5: Windows symlinking fixes
 0.4: Creating package root directory when not exists
 0.3:

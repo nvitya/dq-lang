@@ -224,22 +224,33 @@ class LanguageServers {
 
     for (const [key, entry] of this.clients) {
       if (entry.signature !== JSON.stringify(servers.get(key))) {
-        await entry.client.stop();
+        await this.stopClient(entry);
         this.clients.delete(key);
       }
     }
     for (const [key, server] of servers) {
       if (this.clients.has(key) || this.stopped) continue;
+      const pendingSync = new Set();
+      const syncDocument = async (document, next) => {
+        const notification = next(document);
+        pendingSync.add(notification);
+        try {
+          await notification;
+        } finally {
+          pendingSync.delete(notification);
+        }
+      };
       const client = new LanguageClient(
         `dqLanguageServer.${server.name}`, `DQ Language Server (${server.name})`,
         { command: server.compilerPath, args: server.args, transport: TransportKind.stdio,
           options: { cwd: server.cwd } },
         { documentSelector: server.documentSelector,
+          middleware: { didOpen: syncDocument, didClose: syncDocument },
           outputChannelName: `DQ Language Server (${server.name})` }
       );
       try {
         await client.start();
-        this.clients.set(key, { client, signature: JSON.stringify(server) });
+        this.clients.set(key, { client, pendingSync, signature: JSON.stringify(server) });
       } catch (error) {
         await client.dispose();
         void vscode.window.showErrorMessage(`DQ language server (${server.name}): ${error.message}`);
@@ -278,10 +289,16 @@ class LanguageServers {
     await this.scheduleRefresh(true);
   }
 
+  async stopClient({ client, pendingSync }) {
+    // A document event can trigger a routing refresh while the client is still sending it.
+    while (pendingSync.size) await Promise.allSettled(pendingSync);
+    await client.stop();
+  }
+
   async stop() {
     this.stopped = true;
     await this.pending;
-    await Promise.all([...this.clients.values()].map(entry => entry.client.stop()));
+    await Promise.all([...this.clients.values()].map(entry => this.stopClient(entry)));
     this.clients.clear();
   }
 }

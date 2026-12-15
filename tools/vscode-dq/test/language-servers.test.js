@@ -48,7 +48,12 @@ function fixture(options = {}) {
   class LanguageClient {
     constructor(id, name, server, clientOptions) { Object.assign(this, { id, name, server, clientOptions, running: false }); clients.push(this); }
     async start() { assert.ok(!clients.some(client => client !== this && client.running && client.id === this.id)); this.running = true; }
-    async stop() { await new Promise(resolve => setImmediate(resolve)); this.running = false; this.stops = (this.stops ?? 0) + 1; }
+    async stop() {
+      this.stopping = true;
+      await new Promise(resolve => setImmediate(resolve));
+      this.running = false;
+      this.stops = (this.stops ?? 0) + 1;
+    }
     async dispose() { this.running = false; }
   }
   const context = { subscriptions: [], workspaceState: { get: key => state.get(key), update: async (key, value) => state.set(key, value) } };
@@ -201,11 +206,26 @@ test('picker works from a library and persists the selected application', async 
 
 test('external package files join the active project client and stop matching when closed', async t => {
   const f = fixture(); t.after(() => f.manager.stop());
-  f.vscode.workspace.textDocuments = [f.document('/packages/vihal/pins.dq')];
+  const document = f.document('/packages/vihal/pins.dq');
+  f.vscode.workspace.textDocuments = [document];
   await f.focus('/ws/uart/main.dq'); await f.manager.start();
-  assert.equal(f.clientFor('/packages/vihal/pins.dq'), f.clientFor('/ws/uart/main.dq'));
-  f.vscode.workspace.textDocuments = []; f.events.get('close')(); await f.manager.pending;
-  assert.equal(f.clientFor('/packages/vihal/pins.dq'), undefined);
+  const client = f.clientFor(document.uri.fsPath);
+  assert.equal(client, f.clientFor('/ws/uart/main.dq'));
+
+  f.vscode.workspace.textDocuments = [];
+  f.events.get('close')(document);
+  // VS Code also calls the client's listener, which sends the notification asynchronously.
+  const send = async () => {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(!client.stopping, 'the close notification must be sent before shutdown');
+  };
+  const didClose = client.clientOptions.middleware?.didClose;
+  await (didClose ? didClose(document, send) : send());
+  await f.manager.pending;
+
+  assert.equal(client.running, false);
+  assert.equal(f.clientFor(document.uri.fsPath), undefined);
+  assert.ok(f.clientFor('/ws/uart/main.dq'));
 });
 
 test('symlink aliases of a pinned library use the same client and project', async t => {

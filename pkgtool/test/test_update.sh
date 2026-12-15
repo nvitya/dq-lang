@@ -50,7 +50,7 @@ if pkg update pkg=first,missing; then exit 1; fi
 check_version first 1
 
 output=$(pkg update 'pkg=first, second,first')
-test "$(echo "$output" | grep -c ': updated$')" -eq 1
+test "$(echo "$output" | grep -c ' updated$')" -eq 1
 check_version first 2
 check_version second 2
 check_version third 1
@@ -71,3 +71,56 @@ check_version first 2
 pkg update pkg=second
 check_version first 3
 echo 'Provider updates passed'
+
+# Removing one package must keep the checkout usable by the other.
+git_checkout=$(dirname "$(readlink packages/first)")
+svn_checkout=$(dirname "$(readlink packages/third)")
+if pkg remove; then exit 1; fi
+if pkg remove pkg=first,missing; then exit 1; fi
+check_version first 3
+pkg remove pkg=first
+test ! -L packages/first
+check_version second 3
+pkg remove 'pkg=second, third,second'
+test ! -L packages/second
+test ! -L packages/third
+test ! -e "$git_checkout"
+test ! -e "$svn_checkout"
+test -d git-provider
+test -d svn-provider
+if pkg remove pkg=second; then exit 1; fi
+
+pkg install git="$PWD/git-provider" codest="$PWD/external"
+pkg remove pkg=first,second
+test -d external/.git
+pkg link local="$PWD/external"
+pkg remove pkg=first,second
+test -d external/.git
+# Reusing a pre-existing checkout under the root must not transfer ownership.
+mv external packages/reused
+pkg install git="$PWD/git-provider" codest="$PWD/packages/reused"
+pkg remove pkg=first,second
+test -d packages/reused/.git
+
+pkg install git="$PWD/git-provider" codest="$PWD/packages/managed"
+unlink packages/second
+ln -s reused/second packages/second
+if pkg remove pkg=first,second; then exit 1; fi
+test -L packages/first
+test "$(readlink packages/second)" = reused/second
+unlink packages/second
+ln -s managed/second packages/second
+ln -s managed/first packages/extra
+pkg remove pkg=first,second
+check_version extra 3
+
+pkg install git="$PWD/git-provider" codest="$PWD/packages/edited"
+echo 'local edits' > packages/first/local.txt
+pkg remove pkg=first,second
+test -f packages/edited/first/local.txt
+
+pkg install git="$PWD/git-provider" codest="$PWD/packages/ahead"
+git -C packages/ahead -c user.name=Fixture -c user.email=test@example.org commit -qm local --allow-empty
+pkg remove pkg=first,second
+test -d packages/ahead/.git
+echo 'Provider removal passed'

@@ -132,10 +132,11 @@ func FileRemove(afname : rostr) ..
 
 func DirExists(adir : rostr) -> bool ..
 func DirCreate(adir : rostr, aforce : bool = false) ..
-func DirRemove(adir : rostr) ..
+func DirRemove(adir : rostr) ..  // Remove an empty directory or a directory link, preserving its target.
 func DirCreateTemp(aprefix : rostr = 'dq-') -> str ..
 func DirRemoveTree(adir : rostr) ..
 func SymlinkCreate(atarget : rostr, alink : rostr, atarget_is_dir : bool = false) ..
+func PathResolved(apath : rostr) -> str ..  // Existing absolute path with links resolved, or empty on failure.
 func PathSameFile(apath : rostr, bpath : rostr) -> bool ..  // Follow links when comparing existing entries.
 
 func PathSlashSeparators(apath : strslice) -> str ..
@@ -162,7 +163,6 @@ func libc_fwrite(ptr : pointer, size : uint, count : uint, stream : pointer) -> 
 func libc_access(pathname : ^char, mode : int) -> int                [[external('access')]] ..
 func libc_remove(pathname : ^char) -> int                            [[external('remove')]] ..
 func libc_mkdir(pathname : ^char, mode : uint) -> int                [[external('mkdir')]] ..
-func libc_rmdir(pathname : ^char) -> int                             [[external('rmdir')]] ..
 func libc_opendir(name : ^char) -> pointer                           [[external('opendir')]] ..
 func libc_closedir(dirp : pointer) -> int                             [[external('closedir')]] ..
 
@@ -497,7 +497,14 @@ func DirRemove(adir : rostr):
     if not DirExists(adir):
         raise EFileError('DirRemove: directory does not exist: {}', [adir])
     endif
-    if libc_rmdir(adir) <> 0:
+  #ifdef WINDOWS
+    var path : str = PathPlatformSeparators(adir)
+    if win_RemoveDirectoryA(path.pchar) == 0:
+  #else
+    // POSIX remove unlinks a symlink and uses rmdir for a real directory.
+    var path : str = adir.RTrim('/')
+    if libc_remove(path.pchar) <> 0:
+  #endif
         if DirExists(adir):
             raise EFileError('Directory remove error: {}', [adir])
         endif
@@ -678,6 +685,49 @@ func SHandleInfo.Load(apath : rostr) -> bool:
     win_CloseHandle(handle)
 endfunc
 #endif
+
+#ifdef WINDOWS
+func win_GetFinalPathNameByHandleA(handle : uint, buffer : ^char, size : uint32, flags : uint32) -> uint32 [[external('GetFinalPathNameByHandleA')]] ..
+#else
+func libc_realpath(path : ^char, buffer : ^char) -> ^char [[external('realpath')]] ..
+#endif
+
+func PathResolved(apath : rostr) -> str:
+    if apath == '' or apath.Contains("\x00"):
+        return ''
+    endif
+  #ifdef WINDOWS
+    var path : str = PathPlatformSeparators(apath)
+    var handle : uint = win_CreateFileA(path.pchar, 0, FILE_SHARE_ALL, nil, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0)
+    if handle == INVALID_HANDLE_VALUE:
+        return ''
+    endif
+    var buffer : str = ''
+    try:
+        buffer.SetLength(32768, char(0))
+        var size : uint32 = win_GetFinalPathNameByHandleA(handle, buffer.pchar, buffer.length, 0)
+        if size == 0 or size >= buffer.length:
+            return ''
+        endif
+        buffer.Truncate(size)
+    finally:
+        win_CloseHandle(handle)
+    endtry
+    var resolved : str = PathSlashSeparators(buffer)
+    if resolved.StartsWith('//?/UNC/'):
+        return '//' + resolved[8:]
+    elif resolved.StartsWith('//?/'):
+        return resolved[4:]
+    endif
+    return resolved
+  #else
+    var buffer : [4096]char  // Linux PATH_MAX
+    if libc_realpath(apath, %buffer[0]) == nil:
+        return ''
+    endif
+    return %buffer[0]
+  #endif
+endfunc
 
 func PathSameFile(apath : rostr, bpath : rostr) -> bool:
   #ifdef WINDOWS

@@ -35,8 +35,11 @@ public
     func cmd_Install() ..
     func cmd_List() ..
     func cmd_Update() ..
+    func cmd_Remove() ..
 
 private
+    func SelectedPackages(required : bool) -> [*]OPackage ..
+    func RemoveUnusedProvider(prov : OPkgProvider) ..
     func UpdateProviders() -> [*]OPkgProvider ..
     func CheckRegistrations(prov : OPkgProvider) ..
 endobject
@@ -382,7 +385,7 @@ func OPkgManager.cmd_List():
     endfor
 endfunc
 
-func OPkgManager.UpdateProviders() -> [*]OPkgProvider:
+func OPkgManager.SelectedPackages(required : bool) -> [*]OPackage:
     use *
     result = []
     for index : int = 0 count cmdparams.length:
@@ -392,22 +395,68 @@ func OPkgManager.UpdateProviders() -> [*]OPkgProvider:
     endfor
 
     // Resolve every registration before changing any checkout.
-    var selected : [*]OPkgProvider
     var filter : str = cmdparams['pkg']
-    if filter <> '':
-        var names : [*]str = StrSplit(filter, ',')
-        for name : str in names:
-            var pkg : OPackage = FindPackage(name.Trim())
-            if pkg == nil:
-                raise EDqPkg('Unknown package registration: "{}"', [name])
-            endif
-            selected.Append(pkg.provider)
-        endfor
+    if filter == '':
+        if required:
+            raise EDqPkg('remove requires pkg=name,...')
+        endif
+        return
     endif
+    var names : [*]str = StrSplit(filter, ',')
+    for name : str in names:
+        var pkg : OPackage = FindPackage(name.Trim())
+        if pkg == nil:
+            raise EDqPkg('Unknown package registration: "{}"', [name])
+        endif
+        if result.IndexOf(pkg) < 0:
+            result.Append(pkg)
+        endif
+    endfor
+endfunc
+
+func OPkgManager.RemoveUnusedProvider(prov : OPkgProvider):
+    var shared : bool = false
+    for pkg :? in packages:
+        if pkg.provider == prov:
+            return
+        endif
+        if prov.SameCheckout(pkg.provider):
+            shared = true
+        endif
+    endfor
+    if not shared:
+        prov.RemoveCheckout(root)
+    endif
+    providers.Delete(providers.IndexOf(prov))
+endfunc
+
+func OPkgManager.cmd_Remove():
+    var selected : [*]OPackage = SelectedPackages(true)
+    // Refuse conflicting registrations before unlinking any of the requested packages.
+    for pkg :? in selected:
+        pkg.CheckLink(root)
+    endfor
+    for pkg :? in selected:
+        var prov : OPkgProvider = pkg.provider
+        pkg.Unlink(root)
+        @print.PrintLn('Removed package: {}', [pkg.id])
+        packages.Delete(packages.IndexOf(pkg))
+        RemoveUnusedProvider(prov)
+        SaveDb()
+    endfor
+endfunc
+
+func OPkgManager.UpdateProviders() -> [*]OPkgProvider:
+    result = []
+    var requested : [*]OPackage = SelectedPackages(false)
+    var selected : [*]OPkgProvider
+    for pkg :? in requested:
+        selected.Append(pkg.provider)
+    endfor
 
     // A linked provider and an installed provider can share a checkout.
     for prov :? in providers:
-        if filter <> '' and selected.IndexOf(prov) < 0:
+        if selected.length > 0 and selected.IndexOf(prov) < 0:
             continue
         endif
         var found : bool = false
@@ -494,6 +543,8 @@ func OPkgManager.HandleCommandLine():
             cmd_Link()
         elif 'install' == command:
             cmd_Install()
+        elif 'remove' == command:
+            cmd_Remove()
         elif 'update' == command:
             cmd_Update()
         elif 'list' == command:

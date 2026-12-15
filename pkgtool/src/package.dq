@@ -26,7 +26,10 @@ object OPackage:
         endif
     endfunc
 
+    func PackagePath() -> str ..
     func Link(aroot : rostr) ..
+    func CheckLink(aroot : str) -> bool ..
+    func Unlink(aroot : str) ..
 
     func GetVersion() -> str ..
 
@@ -41,13 +44,16 @@ endobject
 implementation
 
 
+func OPackage.PackagePath() -> str:
+    result = provider.copath
+    if provpath <> '' and provpath <> ".":
+        result += '/' + provpath
+    endif
+endfunc
+
 func OPackage.Link(aroot : rostr):
     use *
-    var pkgpath : str = provider.copath
-    if provpath <> ".":
-        pkgpath += '/' + provpath
-    endif
-
+    var pkgpath : str = PackagePath()
     try:
         SymlinkCreate(pkgpath, aroot + '/' + id, true)
     except EFileError as error:
@@ -56,15 +62,38 @@ func OPackage.Link(aroot : rostr):
     PrintLn('Package linked: {} <- {}', [id, pkgpath])
 endfunc
 
+func OPackage.CheckLink(aroot : str) -> bool:
+    use *
+    if (id == '' or id.StartsWith('.') or id.Contains('/') or id.Contains('\\')
+        or id.Contains(':') or id.Contains('*') or id.Contains('?') or id.Contains("\x00")):
+        raise EDqPkg('Invalid registration name: "{}"', [id])
+    endif
+    var entry <- ODirReader()
+    entry.Open(aroot, NDirItemKind.dikAny, id)
+    if not entry.onitem:
+        return false
+    endif
+    if not entry.islink or not PathSameFile(aroot + '/' + id, PackagePath()):
+        raise EDqPkg('Registration "{}" does not match its provider', [id])
+    endif
+    return true
+endfunc
+
+func OPackage.Unlink(aroot : str):
+    if CheckLink(aroot):
+        try:
+            @file.DirRemove(aroot + '/' + id)
+        except EFileError as error:
+            raise EDqPkg(error.message)
+        endtry
+    endif
+endfunc
+
 func OPackage.LoadJson():
     if jpkg <> nil:
         return
     endif
-    var jfpath : str = provider.copath
-    if provpath <> ''  and provpath <> ".":
-        jfpath.AddFmt('/{}', provpath)
-    endif
-    jfpath.Add('/dq-package.json')
+    var jfpath : str = PackagePath() + '/dq-package.json'
     jpkg = new OJson()
     try:
         jpkg.LoadFromFile(jfpath)

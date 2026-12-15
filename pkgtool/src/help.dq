@@ -12,6 +12,7 @@ func PrintShortInfo():
       help     [command]
       list
       update   [pkg=packages]
+      remove   pkg=packages
       link     local=dir [pkg=packages]
       install  git=git_provider|svn=svn_provider [coroot=dir | codest=dir]
       instdeps [depfile=file] [pkg=packages]
@@ -31,6 +32,12 @@ func PrintCmdHelp(cmd : strslice):
         PrintLn("""
         dq-pkg list [pkg=packages]
           List installed packages
+        """)
+    elif 'remove' == cmd:
+        PrintLn("""
+        dq-pkg remove [root=dir] pkg=name,...
+          Remove package links. After the last link, delete a clean, owned checkout
+          inside the package root. External and locally linked directories are kept.
         """)
     elif 'update' == cmd:
         PrintLn("""
@@ -66,6 +73,7 @@ func PrintLongHelp():
     PrintLn()
     PrintCmdHelp('list')
     PrintCmdHelp('update')
+    PrintCmdHelp('remove')
     PrintCmdHelp('link')
     PrintCmdHelp('install')
     PrintCmdHelp('instdeps')

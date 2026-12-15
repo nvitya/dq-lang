@@ -11,10 +11,13 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.102.3"
+#define DQ_COMPILER_VERSION  "0.102.4"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.102.4:
+  - dq-pkg v0.7: remove command implemented
+  - DirRemove() handles symlink removal
 v0.102.3:
   - dq-pkg v0.6: update command implemented
 v0.102.2:

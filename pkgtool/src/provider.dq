@@ -8,7 +8,7 @@ use ./common
 object OPkgProvider:
     id        : str      // "git..https://github.com/nvitya/dqutils.git..branch=xxx"
     copath    : str = ''
-    owned     : bool = true
+    owned     : bool = false
     catalog  <- OJson()
     jpackages : OJson = nil
 
@@ -19,14 +19,16 @@ object OPkgProvider:
     func CheckoutNew(acodest : str) ..
     func SameCheckout(other : OPkgProvider) -> bool ..
     func Update() -> str ..
+    func RemoveCheckout(root : str) ..
 
     func ListPackages() -> [*]str ..
 
 private
     func CheckoutName() -> str ..
     func Run(args : []rostr) -> str ..
-    func CheckOrigin(vcs : rostr, url : str) ..
+    func CheckOrigin(vcs : strslice, url : str) ..
     func LoadCatalog() ..
+    func HasLocalWork() -> bool ..
     func UpdateGit(branch : str) -> str ..
     func UpdateSvn() -> str ..
 endobject
@@ -81,6 +83,7 @@ func OPkgProvider.CheckoutNew(acodest : str):
     DirCreate(PathDirName(copath), true)
     // Reserve the directory so cleanup only removes a checkout created by this command.
     DirCreate(copath)
+    owned = true
     try:
         if vcs == 'git':
             Run(['git', 'clone', '--', url, copath])
@@ -113,7 +116,7 @@ func OPkgProvider.CheckoutName() -> str:
     endfor
 endfunc
 
-func OPkgProvider.CheckOrigin(vcs : rostr, url : str):
+func OPkgProvider.CheckOrigin(vcs : strslice, url : str):
     use *
     var origin : str
     var expected : str = url
@@ -133,6 +136,63 @@ endfunc
 
 func OPkgProvider.SameCheckout(other : OPkgProvider) -> bool:
     return self == other or @file.PathSameFile(copath, other.copath)
+endfunc
+
+func OPkgProvider.HasLocalWork() -> bool:
+    if id.StartsWith('svn..'):
+        return Run(['svn', 'status', '--no-ignore', '--', copath]) <> ''
+    endif
+    if Run(['git', '-C', copath, 'status', '--porcelain', '--ignored', '--untracked-files=normal']) <> '':
+        return true
+    endif
+    // Include local branches, detached commits and stashes, even with a clean worktree.
+    return Run(['git', '-C', copath, 'rev-list', '-1', 'HEAD', '--all', '--not', '--remotes']) <> ''
+endfunc
+
+func OPkgProvider.RemoveCheckout(root : str):
+    use *
+    if not owned or not (id.StartsWith('git..') or id.StartsWith('svn..')) or not DirExists(copath):
+        return
+    endif
+
+    // Both the recorded path and its resolved destination must be inside this root.
+    var prefix : str = root.RTrim('/') + '/'
+    var realroot : str = PathResolved(root)
+    var checkout : str = PathResolved(copath)
+    if realroot == '' or checkout == '' or not copath.StartsWith(prefix) or copath == prefix:
+        return
+    endif
+    var expected : str = realroot.RTrim('/') + '/' + copath[prefix.length:]
+    if checkout <> expected:
+        return
+    endif
+
+    // Also protect links created independently of the package database.
+    var entry <- ODirReader()
+    entry.Open(root, NDirItemKind.dikAny, '')
+    while entry.onitem:
+        if entry.islink:
+            var name : strslice = entry.name
+            var target : str = PathResolved(root + '/' + name)
+            if target == checkout or target.StartsWith(checkout + '/'):
+                PrintLn('Keeping checkout referenced by "{}"', [name])
+                return
+            endif
+        endif
+        entry.Next()
+    endwhile
+    try:
+        CheckOrigin(id[:3], id[5:])
+        if HasLocalWork():
+            PrintLn('Keeping checkout with local work: {}', [copath])
+            return
+        endif
+    except EDqPkg as error:
+        PrintLn('Keeping checkout "{}": {}', [copath, error.message])
+        return
+    endtry
+    DirRemoveTree(copath)
+    PrintLn('Removed checkout: {}', [copath])
 endfunc
 
 func OPkgProvider.Update() -> str:

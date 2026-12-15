@@ -2,7 +2,7 @@ use collections/strstrmap
 use json
 
 use ./provider
-use ./registration
+use ./package
 use ./depfile
 
 object OPkgManager:
@@ -15,13 +15,9 @@ public
     pkgdb        <- OJson()
 
     providers     : [*] autofree OPkgProvider
-    registrations : [*] autofree OPkgRegistration
+    packages      : [*] autofree OPackage
 
     func HandleCommandLine() ..
-
-    func PrintShortHelp() ..
-    func PrintLongHelp() ..
-    func PrintCmdHelp(cmd : strslice) ..
 
     func Prepare() ..
     func ReadParameters() ..
@@ -31,11 +27,12 @@ public
     func LoadDb() ..
 
     func FindProvider(aid : str) -> OPkgProvider ..
-    func FindRegistration(aid : str) -> OPkgRegistration ..
+    func FindPackage(aid : str) -> OPackage ..
     func InstallPackage(pkgid : str, aprovid : str, averfilter : rostr) ..
 
     func cmd_InstDeps() ..
     func cmd_Link() ..
+    func cmd_Install() ..
     func cmd_List() ..
 endobject
 
@@ -51,31 +48,8 @@ use shell
 
 use ./common
 use ./version
+use ./help
 
-func OPkgManager.PrintShortHelp():
-    use *
-    PrintLn("""
-    Usage:
-      dq-pkg command [root=directory] [depfile=file] [pkg=name]
-
-      use "dq-pkg help" for long help text
-    """)
-endfunc
-
-func OPkgManager.PrintLongHelp():
-    use *
-    PrintLn("""
-    Long help text ...
-    ... is to be implemented
-    """)
-endfunc
-
-func OPkgManager.PrintCmdHelp(cmd : strslice):
-    use *
-    PrintLn('Command help: {}', [cmd])
-    PrintLn()
-    PrintLn('To be implemented.')
-endfunc
 
 func OPkgManager.ProcessGlobalParam(key : strslice, value : strslice) -> bool:
     if   'root'   == key:   par_root = value
@@ -137,10 +111,10 @@ func OPkgManager.FindProvider(aid : str) -> OPkgProvider:
     return nil
 endfunc
 
-func OPkgManager.FindRegistration(aid : str) -> OPkgRegistration:
-    for reg :? in registrations:
-        if reg.id == aid:
-            return reg
+func OPkgManager.FindPackage(aid : str) -> OPackage:
+    for pkg :? in packages:
+        if pkg.id == aid:
+            return pkg
         endif
     endfor
     return nil
@@ -157,10 +131,10 @@ func OPkgManager.SaveDb():
         jn.AddBool('owned', prov.owned)
     endfor
     jsect = pkgdb.AddObj('packages')
-    for reg :? in registrations:
-        jn = jsect.AddObj(reg.id)
-        jn.AddStr('provider', reg.provider.id)
-        jn.AddStr('provpath', reg.provpath)
+    for pkg :? in packages:
+        jn = jsect.AddObj(pkg.id)
+        jn.AddStr('provider', pkg.provider.id)
+        jn.AddStr('provpath', pkg.provpath)
     endfor
     pkgdb.SaveToFile(root + '/.pkgdb.json', true)
 endfunc
@@ -213,9 +187,9 @@ func OPkgManager.LoadDb():
 
             var prov : OPkgProvider = FindProvider(pkg_provid)
             if prov <> nil:
-                if FindRegistration(pkgid) == nil:
-                    var reg = new autofree OPkgRegistration(pkgid, prov, pkg_provpath)
-                    registrations.Append(reg)
+                if FindPackage(pkgid) == nil:
+                    var pkg = new autofree OPackage(pkgid, prov, pkg_provpath)
+                    packages.Append(pkg)
                     //PrintLn('LoadDb: package = {}', [jn.name])
                 endif
             else:
@@ -226,15 +200,15 @@ func OPkgManager.LoadDb():
 endfunc
 
 
-func OPkgManager.InstallPackage(pkgid : str, aprovid : str, averfilter : rostr):
+func OPkgManager.InstallPackage(apkgid : str, aprovid : str, averfilter : rostr):
     use *
-    var reg : autofree OPkgRegistration = nil
+    var pkg : autofree OPackage = nil
     var provpath : str
     //PrintLn('InstallPackage({}, {})', [pkgid, aprovid])
 
-    if FindRegistration(pkgid) <> nil:
+    if FindPackage(apkgid) <> nil:
         //TODO: check averfilter and update when necessary
-        PrintLn('package "{}" is already installed.', [pkgid])
+        PrintLn('package "{}" is already installed.', [apkgid])
         return
     endif
 
@@ -246,15 +220,23 @@ func OPkgManager.InstallPackage(pkgid : str, aprovid : str, averfilter : rostr):
         providers.Append(newprov)  // sets newprov to nil
     endif
 
-    provpath = prov.PackagePath(pkgid)
-    if provpath == '':
-        raise EDqPkg('"{}" package is not provided by "{}"', [pkgid, prov.id])
+    var pkglist : [*] str
+    if apkgid <> '':
+        pkglist = [apkgid]
+    else:
+        pkglist = prov.ListPackages()
     endif
 
-    reg = new OPkgRegistration(pkgid, prov, provpath)
-    reg.Link(root)
-    registrations.Append(reg)
-    SaveDb()
+    for pkgid : str in pkglist:
+        provpath = prov.PackagePath(pkgid)
+        if provpath == '':
+            raise EDqPkg('"{}" package is not provided by "{}"', [pkgid, prov.id])
+        endif
+        pkg = new OPackage(pkgid, prov, provpath)
+        pkg.Link(root)
+        packages.Append(pkg)
+        SaveDb()
+    endfor
 endfunc
 
 func OPkgManager.cmd_InstDeps():
@@ -294,6 +276,41 @@ func OPkgManager.cmd_InstDeps():
         endfor
     endif
 endfunc
+
+func OPkgManager.cmd_Install():
+    use *
+    // default settings
+    var depfile <- ODepFile()
+    var dfpath : str = ''
+    var pkgid  : str = ''
+    var provid : str = ''
+
+    // process the command params
+    for index : int = 0 count cmdparams.length:
+        var key   : str = cmdparams.key[index]
+        var value : str = cmdparams.value[index]
+
+        if   'depfile' == key:   dfpath = value
+        elif 'pkg'     == key:   pkgid  = value
+        elif 'git'     == key:   provid = "git.." + value
+        elif 'svn'     == key:   provid = "svn.." + value
+        elif 'provid'  == key:   provid = value
+        else:
+            raise EDqPkg('Unknown property: {}', [key])
+        endif
+    endfor
+
+    if provid == '':
+        raise EDqPkg('git= or svn= package provider is missing')
+    endif
+
+    if not DirExists(root):
+        DirCreate(root, true)
+    endif
+
+    InstallPackage(pkgid, provid, "")
+endfunc
+
 
 func OPkgManager.cmd_Link():
     use *
@@ -351,13 +368,13 @@ func OPkgManager.cmd_List():
     endfor
 
     PrintLn()
-    const FORMAT_LINE : rostr = "{<20} | {<40}"
-    PrintLn(FORMAT_LINE, ['Package', 'Provider'])
+    const FORMAT_LINE : rostr = "{<20} | {<7} | {<40}"
+    PrintLn(FORMAT_LINE, ['Package', 'Version', 'Provider'])
     var s : str
     s.SetLength(78, '-')
     PrintLn(s)
-    for reg :? in registrations:
-        PrintLn(FORMAT_LINE, [reg.id, reg.provider.id])
+    for pkg :? in packages:
+        PrintLn(FORMAT_LINE, [pkg.id, pkg.version, pkg.provider.id])
     endfor
 endfunc
 
@@ -392,6 +409,8 @@ func OPkgManager.HandleCommandLine():
             cmd_InstDeps()
         elif 'link' == command:
             cmd_Link()
+        elif 'install' == command:
+            cmd_Install()
         elif 'list' == command:
             cmd_List()
         else:

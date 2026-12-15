@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.101.1"
+#define DQ_COMPILER_VERSION  "0.102.0"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.102.0:
+  - dq-pkg v0.3: listing, linking, installing works, some help text also provided
 v0.101.1:
   - Compiler fix for early cleanup of uninitialized variables
   - `dq-pkg` `link` and `list` commands implemented

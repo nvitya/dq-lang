@@ -1,0 +1,80 @@
+
+use file
+use print
+use json
+use ./common
+use ./provider
+
+object OPackage:
+    id        : str
+    pkgname   : str
+    provider  : OPkgProvider
+    provpath  : str
+
+    jpkg      : autofree OJson
+
+    func *Create(aid : str, aprov : OPkgProvider, aprovpath : str):
+        id = aid
+        provider = aprov
+        provpath = aprovpath
+
+        var atpos : int = id.IndexOf('@')
+        if atpos >= 0:
+            pkgname = id[:atpos]
+        else:
+            pkgname = id
+        endif
+    endfunc
+
+    func Link(aroot : rostr) ..
+
+    func GetVersion() -> str ..
+
+    property version : str  read GetVersion
+
+protected
+    func LoadJson() ..
+
+endobject
+
+
+implementation
+
+
+func OPackage.Link(aroot : rostr):
+    use *
+    var pkgpath : str = provider.copath
+    if provpath <> ".":
+        pkgpath += '/' + provpath
+    endif
+
+    @file.SymlinkCreate(pkgpath, aroot + '/' + id, true)
+    PrintLn('Package linked: {} <- {}', [id, pkgpath])
+endfunc
+
+func OPackage.LoadJson():
+    if jpkg <> nil:
+        return
+    endif
+    var jfpath : str = provider.copath
+    if provpath <> ''  and provpath <> ".":
+        jfpath.AddFmt('/{}', provpath)
+    endif
+    jfpath.Add('/dq-package.json')
+    jpkg = new OJson()
+    try:
+        jpkg.LoadFromFile(jfpath)
+    except Exception as e:
+        delete jpkg
+        raise EDqPkg('Error loading package file "{}"', jfpath)
+    endtry
+endfunc
+
+func OPackage.GetVersion() -> str:
+    LoadJson()
+    var jv : OJson
+    if jpkg.Find('version', jv):
+        return jv.as_str
+    endif
+    return ''
+endfunc

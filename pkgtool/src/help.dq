@@ -1,0 +1,64 @@
+use print
+use ./version
+
+func PrintShortInfo():
+    PrintLn("""
+    DQ Package manager - v\{PRG_VERSION}
+
+    Usage:
+      dq-pkg command [root=dir] [<command specific params>]
+
+    Available commands:
+      help     [command]
+      list
+      link     local=dir [pkg=packages]
+      install  git=git_provider|svn=svn_provider [coroot=dir | codest=dir]
+      instdeps [depfile=file] [pkg=packages]
+    """)
+endfunc
+
+func PrintShortHelp():
+    PrintShortInfo()
+    PrintLn("""
+
+      use "dq-pkg help" for long help text
+    """)
+endfunc
+
+func PrintCmdHelp(cmd : strslice):
+    if 'list' == cmd:
+        PrintLn("""
+        dq-pkg list [pkg=packages]
+          List installed packages
+        """)
+    elif 'link' == cmd:
+        PrintLn("""
+        dq-pkg link local=dir [pkg=packages]
+          Link local DQ packages into the package search root
+        """)
+    elif 'install' == cmd:
+        PrintLn("""
+        dq-pkg install git=git_provider|svn=svn_provider [coroot=dir | codest=dir]
+          Install packages from a GIT or SVN repository
+        """)
+    elif 'instdeps' == cmd:
+        PrintLn("""
+        dq-pkg instdeps [depfile=file] [root=dir] [pkg=packages] [coroot=dir] [codest=dir]
+          Install packages from the dependency file "dq-deps.json"
+        """)
+    else:
+        PrintLn("""
+          Help text is missing
+        """)
+    endif
+    PrintLn()
+endfunc
+
+func PrintLongHelp():
+    PrintShortInfo()
+    PrintLn()
+    PrintCmdHelp('list')
+    PrintCmdHelp('link')
+    PrintCmdHelp('install')
+    PrintCmdHelp('instdeps')
+endfunc

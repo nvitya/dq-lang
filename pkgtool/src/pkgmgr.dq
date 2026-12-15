@@ -99,6 +99,9 @@ func OPkgManager.Prepare():
     endif
 
     PrintLn('root = "{}"', [root])
+    if not DirExists(root):
+        DirCreate(root)
+    endif
     LoadDb()
 endfunc
 

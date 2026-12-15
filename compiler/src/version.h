@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.102.0"
+#define DQ_COMPILER_VERSION  "0.102.1"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.102.1:
+  - dq-pkg v0.4: creating package root directory when not exists
 v0.102.0:
   - dq-pkg v0.3: listing, linking, installing works, some help text also provided
 v0.101.1:

@@ -1,7 +1,8 @@
 
-const PRG_VERSION : rostr = '0.3'
+const PRG_VERSION : rostr = '0.4'
 /* Version History:
 ----------------------------------------------------------------
+0.4: Creating package root directory when not exists
 0.3:
   - install command implemented
   - list shows package versions

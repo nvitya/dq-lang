@@ -251,11 +251,41 @@ llvm-mingw toolchain, then pass that build's `lib/cmake/llvm` directory as
 
 #### Building the Windows LLVM Development Package
 
-Use the helper script after extracting the llvm-mingw Linux-hosted toolchain:
+After extracting the Linux-hosted llvm-mingw toolchain, run the helper from
+the repository root. It needs a Linux-native `llvm-tblgen` to generate tables
+during the Windows build. If `/usr/lib/llvm-21/bin/llvm-tblgen` is available,
+run:
 
 ```bash
 tools/build-llvm-mingw-ucrt.sh
 ```
+
+If it is missing, use a native C++ compiler, CMake, and Ninja to build just
+`llvm-tblgen` from the same LLVM source version as the helper (21.1.8), without
+installing a system LLVM package:
+
+```bash
+llvm_version=21.1.8
+llvm_source="sysroots/llvm-project-$llvm_version.src"
+native_build="build-cross/llvm-$llvm_version-native"
+
+mkdir -p "$llvm_source"
+curl -fL "https://github.com/llvm/llvm-project/releases/download/llvmorg-$llvm_version/llvm-project-$llvm_version.src.tar.xz" \
+  -o "$llvm_source.tar.xz"
+tar -xf "$llvm_source.tar.xz" -C "$llvm_source" --strip-components=1
+
+cmake -S "$llvm_source/llvm" -B "$native_build" -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DLLVM_TARGETS_TO_BUILD=Native \
+  -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF \
+  -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF
+cmake --build "$native_build" --target llvm-tblgen -j "$(nproc)"
+
+LLVM_TBLGEN="$PWD/$native_build/bin/llvm-tblgen" tools/build-llvm-mingw-ucrt.sh
+```
+
+If you already have a compatible native `llvm-tblgen` elsewhere, set
+`LLVM_TBLGEN` to its absolute path when running the helper. The helper reuses
+the source tree extracted in the example above.
 
 The script builds and installs a minimal LLVM development package here:
 
@@ -332,12 +362,6 @@ toolchain\llvm-mingw\bin\clang++.exe --target=x86_64-w64-windows-gnu -fuse-ld=ll
 The compiler locates this driver relative to `dq-comp.exe`, so only the
 package's `bin` directory needs to be added to `PATH`. Keep the package
 directories together. Set `DQ_LINKER_DRIVER` to override that driver path.
-
-If the helper needs a different native `llvm-tblgen`, set it explicitly:
-
-```bash
-LLVM_TBLGEN=/path/to/llvm-tblgen tools/build-llvm-mingw-ucrt.sh
-```
 
 Prebuilt package managers such as MSYS2 may also provide `LLVMConfig.cmake`, but
 mixing their LLVM libraries with the llvm-mingw toolchain can create C++ ABI and

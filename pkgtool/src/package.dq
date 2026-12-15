@@ -48,7 +48,11 @@ func OPackage.Link(aroot : rostr):
         pkgpath += '/' + provpath
     endif
 
-    @file.SymlinkCreate(pkgpath, aroot + '/' + id, true)
+    try:
+        SymlinkCreate(pkgpath, aroot + '/' + id, true)
+    except EFileError as error:
+        raise EDqPkg(error.message)
+    endtry
     PrintLn('Package linked: {} <- {}', [id, pkgpath])
 endfunc
 

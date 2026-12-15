@@ -22,7 +22,9 @@ your DQ root instead.
 Use a simple directory name without spaces, and keep all the package
 directories together. In particular, retain `bin`, `stdpkg`, `gcclibs`, and
 `toolchain`. The compiler finds its bundled linker relative to its own
-installation, so the toolchain directory does not need a separate `PATH` entry.
+installation for both native and cross-target builds, so the toolchain
+directory does not need a separate `PATH` entry. Cross-target builds still
+need any startup files, libraries, or sysroot required by the target.
 
 ## Make the Tools Available
 

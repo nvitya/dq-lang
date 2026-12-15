@@ -68,6 +68,12 @@ search roots. The compiler adds standard roots automatically, including:
 ~/.dq/packages
 ```
 
+On Windows, the default user package root is `%USERPROFILE%\.dq\packages`.
+`dq-pkg` creates the user package root and any missing parent directories on
+first use. Local Windows packages use directory junctions and do not require
+elevation. Packages on network shares use symbolic links, which may require
+Windows Developer Mode or the symbolic-link privilege.
+
 Additional roots can be appended with `--pkg_path`. Search uses the last
 matching package root first, so later `--pkg_path` entries can override earlier
 roots. Both `--pkg_path=path` and `--pkg_path path` are accepted.

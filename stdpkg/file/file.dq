@@ -220,6 +220,23 @@ struct SHandleInfo:  // BY_HANDLE_FILE_INFORMATION
     func Load(apath : rostr) -> bool ..
 endstruct
 
+const IO_REPARSE_TAG_MOUNT_POINT : uint32 = 0xA0000003
+const FILE_FLAG_OPEN_REPARSE_POINT : uint32 = 0x00200000
+const JUNCTION_PATH_CAPACITY : int = (16384 - 16) div 2
+
+struct SJunctionData:  // MountPointReparseBuffer with its reparse header
+    tag               : uint32
+    data_length       : uint16
+    reserved          : uint16
+    substitute_offset : uint16
+    substitute_length : uint16
+    print_offset      : uint16
+    print_length      : uint16
+    path              : [JUNCTION_PATH_CAPACITY]uint16
+
+    func TryCreate(atarget : str, alink : str) -> bool ..
+endstruct
+
 const FILE_ATTRIBUTE_DIRECTORY : uint32 = 0x10
 const FILE_ATTRIBUTE_REPARSE_POINT : uint32 = 0x400
 const INVALID_HANDLE_VALUE : uint = -1
@@ -246,6 +263,12 @@ func win_CreateDirectoryA(path : ^char, security : pointer) -> int32 [[external(
 func win_RemoveDirectoryA(path : ^char) -> int32 [[external('RemoveDirectoryA')]] ..
 func win_DeleteFileA(path : ^char) -> int32 [[external('DeleteFileA')]] ..
 func win_CreateSymbolicLinkA(link : ^char, target : ^char, flags : uint32) -> uint8 [[external('CreateSymbolicLinkA')]] ..
+func win_GetDriveTypeA(root : ^char) -> uint32 [[external('GetDriveTypeA')]] ..
+func win_MultiByteToWideChar(codepage : uint32, flags : uint32, input : ^char, input_length : int32,
+                            output : ^uint16, output_length : int32) -> int32 [[external('MultiByteToWideChar')]] ..
+func win_DeviceIoControl(handle : uint, code : uint32, input : pointer, input_length : uint32,
+                         output : pointer, output_length : uint32, returned : ^uint32,
+                         overlapped : pointer) -> int32 [[external('DeviceIoControl')]] ..
 
 func SFileTime.UnixTime(azero_missing : bool) -> float64:
     const FILETIME_UNIX_EPOCH : int64 = 116444736000000000
@@ -524,14 +547,97 @@ func DirCreateTemp(aprefix : rostr) -> str:
   #endif
 endfunc
 
+#ifdef WINDOWS
+func SJunctionData.TryCreate(atarget : str, alink : str) -> bool:
+    use *
+    const DRIVE_REMOTE : uint32 = 4
+    const GENERIC_WRITE : uint32 = 0x40000000
+    const FSCTL_SET_REPARSE_POINT : uint32 = 0x000900A4
+
+    result = false
+    var target : str = atarget
+    // Keep rooted, drive-relative and device paths on the symbolic-link path.
+    if target[0] == '\\' or (target.length >= 2 and target[1] == ':' and (target.length < 3 or target[2] <> '\\')):
+        return
+    endif
+    var link : str = PathToAbsolute(alink)
+    if target.length < 2 or target[1] <> ':':
+        target = PathDirName(link) + '/' + target
+    endif
+    target = PathPlatformSeparators(PathToAbsolute(target))
+    if target.length < 3 or target[1] <> ':' or link.length < 3 or link[1] <> ':':
+        return
+    endif
+    var target_root : str = target[:3]
+    var link_root : str = PathPlatformSeparators(link[:3])
+    if win_GetDriveTypeA(target_root.pchar) == DRIVE_REMOTE or win_GetDriveTypeA(link_root.pchar) == DRIVE_REMOTE:
+        return
+    endif
+    var info : SFileInfo = {}
+    if not info.Load(target) or not info.IsDirectory():
+        return
+    endif
+
+    // The UTF-16 substitute name starts with \??\, followed by the DOS path.
+    // Both names are NUL-terminated; lengths and offsets are in bytes.
+    var length : int32 = win_MultiByteToWideChar(0, 0, target.pchar, -1, %path[4], (JUNCTION_PATH_CAPACITY - 4) div 2)
+    if length == 0:
+        raise EFileError('SymlinkCreate: Windows error {} encoding junction target {}', [win_GetLastError(), target])
+    endif
+    path[0] = Ord('\\')
+    path[1] = Ord('?')
+    path[2] = Ord('?')
+    path[3] = Ord('\\')
+    for i : int = 0 count length:
+        path[4 + length + i] = path[4 + i]
+    endfor
+    tag = IO_REPARSE_TAG_MOUNT_POINT
+    substitute_length = (4 + length - 1) * 2
+    print_offset = (4 + length) * 2
+    print_length = (length - 1) * 2
+    data_length = 8 + print_offset + length * 2
+
+    link = PathPlatformSeparators(link)
+    if win_CreateDirectoryA(link.pchar, nil) == 0:
+        raise EFileError('SymlinkCreate: Windows error {} creating junction {}', [win_GetLastError(), alink])
+    endif
+    var error : uint32
+    var handle : uint = win_CreateFileA(link.pchar, GENERIC_WRITE, 0, nil, OPEN_EXISTING,
+                                       FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, 0)
+    if handle == INVALID_HANDLE_VALUE:
+        error = win_GetLastError()
+    else:
+        var returned : uint32 = 0
+        var installed : int32 = win_DeviceIoControl(handle, FSCTL_SET_REPARSE_POINT, %self, 8 + data_length,
+                                                    nil, 0, %returned, nil)
+        error = win_GetLastError()
+        win_CloseHandle(handle)
+        if installed <> 0:
+            return true
+        endif
+    endif
+    // Remove only the empty directory created by this call, never its target.
+    if win_RemoveDirectoryA(link.pchar) == 0:
+        raise EFileError('SymlinkCreate: Windows errors {} creating and {} removing junction {}', [error, win_GetLastError(), alink])
+    endif
+    raise EFileError('SymlinkCreate: Windows error {} creating junction {}', [error, alink])
+endfunc
+#endif
+
 func SymlinkCreate(atarget : rostr, alink : rostr, atarget_is_dir : bool):
     if atarget == '' or alink == '' or atarget.Contains("\x00") or alink.Contains("\x00"):
         raise EFileError('SymlinkCreate: invalid target or link path')
     endif
   #ifdef WINDOWS
     const ALLOW_UNPRIVILEGED_CREATE : uint32 = 2
+    const ERROR_INVALID_PARAMETER  : uint32 = 87
+    const ERROR_PRIVILEGE_NOT_HELD : uint32 = 1314
     var target : str = PathPlatformSeparators(atarget)
     var link : str = PathPlatformSeparators(alink)
+    var junction : SJunctionData = {}
+    if junction.TryCreate(target, link):
+        return
+    endif
     var flags : uint32 = 0
     if atarget_is_dir:
         flags = 1  // SYMBOLIC_LINK_FLAG_DIRECTORY
@@ -539,11 +645,18 @@ func SymlinkCreate(atarget : rostr, alink : rostr, atarget_is_dir : bool):
     if win_CreateSymbolicLinkA(link.pchar, target.pchar, flags | ALLOW_UNPRIVILEGED_CREATE) <> 0:
         return
     endif
+    var error : uint32 = win_GetLastError()
     // Older Windows versions reject the Developer Mode flag.
-    if win_GetLastError() == 87 and win_CreateSymbolicLinkA(link.pchar, target.pchar, flags) <> 0:
-        return
+    if error == ERROR_INVALID_PARAMETER:
+        if win_CreateSymbolicLinkA(link.pchar, target.pchar, flags) <> 0:
+            return
+        endif
+        error = win_GetLastError()
     endif
-    raise EFileError('SymlinkCreate: cannot create {} (Windows error {})', [alink, win_GetLastError()])
+    if error == ERROR_PRIVILEGE_NOT_HELD:
+        raise EFileError('SymlinkCreate: Windows error {}: enable Developer Mode or use an elevated terminal. Link: {}', [error, alink])
+    endif
+    raise EFileError('SymlinkCreate: Windows error {} creating {}', [error, alink])
   #else
     if libc_symlink(atarget, alink) <> 0:
         raise EFileError('SymlinkCreate: cannot create {} (errno {})', [alink, Errno()])
@@ -1170,7 +1283,8 @@ func ODirReader.UpdateFlags():
     endif
     @..win_FindClose(search)
     var attributes : uint32 = found.info.attributes.file_attributes
-    m_islink = (attributes & @..FILE_ATTRIBUTE_REPARSE_POINT) <> 0 and found.reparse_tag == IO_REPARSE_TAG_SYMLINK
+    m_islink = ((attributes & @..FILE_ATTRIBUTE_REPARSE_POINT) <> 0
+        and (found.reparse_tag == IO_REPARSE_TAG_SYMLINK or found.reparse_tag == @..IO_REPARSE_TAG_MOUNT_POINT))
     if m_islink:
         // Open the target so dangling links keep both type flags clear.
         var targetinfo : SHandleInfo = {}
@@ -1368,7 +1482,6 @@ endfunc
 
 #ifdef WINDOWS
 func ODirTreeReader.Remove(apath : str, aroot : bool):
-    const FILE_FLAG_OPEN_REPARSE_POINT : uint32 = 0x00200000
     const FILE_READ_ATTRIBUTES : uint32 = 0x80
     const FILE_SHARE_READ_WRITE : uint32 = 3
     const ERROR_FILE_NOT_FOUND : uint32 = 2
@@ -1378,7 +1491,7 @@ func ODirTreeReader.Remove(apath : str, aroot : bool):
     // Inspect the entry itself. Keep it open without delete sharing while traversing it.
     var handle : uint = @..win_CreateFileA(path.pchar, FILE_READ_ATTRIBUTES, FILE_SHARE_READ_WRITE,
                                          nil, @..OPEN_EXISTING,
-                                         @..FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, 0)
+                                         @..FILE_FLAG_BACKUP_SEMANTICS | @..FILE_FLAG_OPEN_REPARSE_POINT, 0)
     if handle == @..INVALID_HANDLE_VALUE:
         var error : uint32 = @..win_GetLastError()
         if error == ERROR_FILE_NOT_FOUND or error == ERROR_PATH_NOT_FOUND:

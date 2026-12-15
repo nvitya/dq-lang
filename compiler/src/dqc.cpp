@@ -188,9 +188,9 @@ string ODqCompiler::DefaultLinkDriver(string & rerror) const
     return env_driver;
   }
 
+#if !defined(_WIN32)
   if (g_opt.target.IsWindows())
   {
-#if !defined(_WIN32)
     const char * mingw_root = getenv("DQ_MINGW_ROOT");
     if (mingw_root && mingw_root[0])
     {
@@ -219,7 +219,10 @@ string ODqCompiler::DefaultLinkDriver(string & rerror) const
       }
     }
     return "x86_64-w64-mingw32-clang++";
+  }
 #else
+  // The bundled Windows-hosted driver also handles non-Windows targets.
+  {
     if (!g_opt.compiler_executable_dir.empty())
     {
       filesystem::path bin_dir = g_opt.compiler_executable_dir;
@@ -268,10 +271,10 @@ string ODqCompiler::DefaultLinkDriver(string & rerror) const
       }
     }
 
-    return "clang++.exe";
-#endif
+    if (g_opt.target.IsWindows()) return "clang++.exe";
   }
-  else
+#endif
+
   {
     if (!g_opt.compiler_executable_dir.empty())
     {

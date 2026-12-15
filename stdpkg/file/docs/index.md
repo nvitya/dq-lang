@@ -107,10 +107,15 @@ SymlinkCreate('src', 'src-link', true)
 ```
 
 `SymlinkCreate(target, link, target_is_dir = false)` creates the link at `link`.
-Relative targets are interpreted relative to the link's parent. Pass `true` for
-a Windows directory link, including a dangling one. Linux determines the type
-from the target when the link is followed. Failures raise `EFileError`. Windows
-may require Developer Mode or the symbolic-link privilege.
+Relative targets are interpreted relative to the link's parent. On Windows,
+an existing directory on a local drive is linked from a local drive using a
+junction, which does not require the symbolic-link privilege. A junction stores
+an absolute target even when given a relative path. For targets such as files,
+network shares, or missing directories, Windows uses symbolic links, which may
+require Developer Mode or the symbolic-link privilege. Pass `true` for a
+Windows directory symbolic link, including a dangling one. Linux always uses
+symbolic links and determines the type when the link is followed. Failures raise
+`EFileError`.
 
 ### `ODirReader`
 
@@ -132,8 +137,8 @@ name case-sensitively. `*` matches zero or more bytes, `?` matches one byte,
 and `''` matches every name.
 
 `dir.name` is valid until the reader advances or closes. `dir.islink` identifies
-a symlink, while `dir.isfile`, `dir.isdir`, and the metadata describe its
-target. The metadata properties include `filesize`, `created_time`,
+a symlink or Windows junction, while `dir.isfile`, `dir.isdir`, and the metadata
+describe its target. The metadata properties include `filesize`, `created_time`,
 `modified_time`, `access_time`, `uid`, `gid`, and `unixmode`. Sizes are in bytes
 and timestamps are Unix seconds. On Windows, `uid`, `gid`, and `unixmode`
 return zero. Directory sizes and unavailable timestamps are `-1`. A failed

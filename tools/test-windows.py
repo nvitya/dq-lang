@@ -17,6 +17,7 @@ class WindowsTests:
         self.compiler = Path(args.compiler).resolve()
         self.mingw = Path(args.mingw_root).resolve()
         self.wine = str(Path(args.wine).resolve()) if os.sep in args.wine else args.wine
+        self.windows_release = Path(args.windows_release).resolve() if args.windows_release else None
         self.build = self.root / "build" / "test-windows"
         self.cases = self.build / "cases"
         self.logs = self.build / "logs"
@@ -46,6 +47,7 @@ class WindowsTests:
                        "autotest/tests/exceptions/sigsegv_top_level.dq",
                        "autotest/tests/stdpkg/threads.dq", "autotest/tests/stdpkg/msgchannel.dq",
                        "autotest/tests/shell/process.dq",
+                       "stdpkg/file/autotest/temp_tree.dq",
                        "stdpkg/threads/examples/wait_test.dq", "stdpkg/threads/examples/stress_test.dq",
                        "stdpkg/threads/examples/work_distribution.dq"):
             shutil.copy2(self.root / source, self.cases)
@@ -98,8 +100,24 @@ class WindowsTests:
         self.check_image(name, executable=True)
         return self.run([self.wine, self.cases / name, *args], expected=expected, contains=contains)
 
+    def test_windows_release(self):
+        release_bin = self.windows_release / "bin"
+        windows_bin = self.run([self.wine, "winepath", "-w", release_bin]).strip()
+        env = dict(self.env, WINEPATH=windows_bin)
+        env.pop("DQ_LINKER_DRIVER", None)
+        for name in ("arm_m0_soft_float.dq", "arm_m0_soft_float.dqproj"):
+            shutil.copy2(self.root / "autotest" / "tests" / "target" / name, self.cases)
+        self.run([self.wine, release_bin / "dq-comp.exe", "--no-use-sys", "-o",
+                  "release-arm.elf", "arm_m0_soft_float.dqproj"], env=env)
+        elf = (self.cases / "release-arm.elf").read_bytes()
+        if elf[:4] != b"\x7fELF" or struct.unpack_from("<H", elf, 18)[0] != 40:
+            raise RuntimeError("The Windows release did not produce an ARM ELF")
+        print("PASS Windows release ARM linking with only its bin directory on PATH", flush=True)
+
     def test(self):
         self.prepare()
+        if self.windows_release:
+            self.test_windows_release()
         targets = self.run([self.compiler, "--targets"])
         if targets.count("x86_64-win") != 1:
             raise RuntimeError("Expected exactly one canonical x86_64-win target")
@@ -213,6 +231,27 @@ class WindowsTests:
             self.execute("work_distribution.exe", 4, 16, 1000,
                          contains=("PASS: every job was processed once, with identical results at every worker count.",))
         print("PASS shell, threads, atomics, events, channel waits and stress at O0/O3+LTO", flush=True)
+
+        self.compile("temp_tree.dq")
+        self.execute("temp_tree.exe")
+        self.compile(self.root / "pkgtool" / "dq-pkg-windows.dqproj", "-o", "dq-pkg.exe")
+        (self.cases / "profile").mkdir()
+        provider = self.cases / "provider"
+        provider.mkdir()
+        (provider / "dq-catalog.json").write_text('{"packages":[{"name":"freshpkg","path":"."}]}')
+        (provider / "dq-package.json").write_text('{"version":"1.0"}')
+        profile = r"set USERPROFILE=%CD%\profile&& "
+        self.run([self.wine, "cmd", "/c", profile + r"cd provider&& ..\dq-pkg.exe link local=."],
+                 contains=("Package linked: freshpkg",))
+        self.run([self.wine, "cmd", "/c", profile + r"dq-pkg.exe list"],
+                 contains=("freshpkg", "1.0"))
+        (self.cases / "blocked" / "freshpkg").mkdir(parents=True)
+        output = self.run([self.wine, "cmd", "/c",
+                           r"cd provider&& ..\dq-pkg.exe link local=. root=..\blocked"],
+                          expected=1, contains=("dq-pkg error: SymlinkCreate: Windows error",))
+        if "UNCAUGHT EXCEPTION" in output or "Developer Mode" in output:
+            raise RuntimeError(f"Unexpected diagnostic for an existing link path:\n{output}")
+        print("PASS package linking with a fresh Windows profile and link error reporting", flush=True)
         print(f"Windows cross-compilation tests passed ({self.command_count} commands). Logs: {self.logs}")
 
 
@@ -223,6 +262,7 @@ def main():
     parser.add_argument("--mingw-root", default=os.environ.get(
         "DQ_MINGW_ROOT", str(root / "sysroots" / "llvm-mingw-x86_64")))
     parser.add_argument("--wine", default="wine")
+    parser.add_argument("--windows-release", help="Also test an extracted Windows release")
     try:
         WindowsTests(parser.parse_args()).test()
     except (RuntimeError, OSError, struct.error) as error:

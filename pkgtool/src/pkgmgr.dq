@@ -100,7 +100,7 @@ func OPkgManager.Prepare():
 
     PrintLn('root = "{}"', [root])
     if not DirExists(root):
-        DirCreate(root)
+        DirCreate(root, true)
     endif
     LoadDb()
 endfunc
@@ -260,10 +260,6 @@ func OPkgManager.cmd_InstDeps():
         endif
     endfor
 
-    if not @.DirExists(root):
-        @.DirCreate(root, true)
-    endif
-
     depfile.Load(dfpath)
 
     var di : ODepItem
@@ -305,10 +301,6 @@ func OPkgManager.cmd_Install():
 
     if provid == '':
         raise EDqPkg('git= or svn= package provider is missing')
-    endif
-
-    if not DirExists(root):
-        DirCreate(root, true)
     endif
 
     InstallPackage(pkgid, provid, "")

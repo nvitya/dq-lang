@@ -11,10 +11,13 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.102.1"
+#define DQ_COMPILER_VERSION  "0.102.2"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.102.2:
+  - Windows cross-compiling fixes
+  - dq-pkg v0.5: windows symlink creation fixes
 v0.102.1:
   - dq-pkg v0.4: creating package root directory when not exists
 v0.102.0:

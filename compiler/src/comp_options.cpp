@@ -863,7 +863,12 @@ vector<string> OCompOptions::DefaultPackagePaths() const
     result.push_back((executable_dir / ".." / "lib" / "dq" / "packages").lexically_normal().string());
   }
 
+#if defined(_WIN32)
+  const char * user_home = getenv("USERPROFILE");
+  if (!user_home || !user_home[0]) user_home = getenv("HOME");
+#else
   const char * user_home = getenv("HOME");
+#endif
   if (user_home && user_home[0])
   {
     result.push_back((filesystem::path(user_home) / ".dq" / "packages").lexically_normal().string());

@@ -11,6 +11,7 @@
  * brief:   Focused DQ project file parser tests
  */
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -56,6 +57,15 @@ static bool LoadProject(ODqProject & project, const fs::path & filename,
 
 int main()
 {
+#if defined(_WIN32)
+  if (const char * profile = getenv("USERPROFILE"); profile && profile[0])
+  {
+    const auto paths = g_opt.DefaultPackagePaths();
+    const auto expected = (fs::path(profile) / ".dq" / "packages").lexically_normal();
+    Expect(!paths.empty() && fs::path(paths.back()) == expected, "Windows user package root");
+  }
+#endif
+
   OCompTarget x86;
   x86.arch = "x86";
   Expect(x86.IsX86() && !x86.IsX64(), "x86 target classification");

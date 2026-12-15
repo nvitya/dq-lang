@@ -8,6 +8,29 @@ func Check(ok : bool, message : rostr):
     endif
 endfunc
 
+#ifdef WINDOWS
+struct SFindData:
+    attributes_and_times : [7]uint32
+    size_high            : uint32
+    size_low             : uint32
+    reparse_tag          : uint32
+    reserved             : uint32
+    names                : [274]char
+endstruct
+
+func FindFirstFile(path : ^char, data : ^SFindData) -> uint [[external('FindFirstFileA')]] ..
+func FindClose(handle : uint) -> int32 [[external('FindClose')]] ..
+
+func CheckJunction(path : str):
+    var data : SFindData = {}
+    var native : str = PathPlatformSeparators(path)
+    var handle : uint = FindFirstFile(native.pchar, %data)
+    Check(handle <> uint(-1), 'find directory junction')
+    FindClose(handle)
+    Check(data.reparse_tag == 0xA0000003, 'directory link has mount-point reparse tag')
+endfunc
+#endif
+
 func *Main():
     var work : str = DirCreateTemp('dq-file-test-')
     try:
@@ -37,12 +60,23 @@ func *Main():
             SymlinkCreate('nested/deeper/item.txt', work + '/file-link')
             Check(FileReadText(work + '/file-link') == 'item', 'relative file symlink')
             SymlinkCreate('missing', work + '/dangling', true)
-            SymlinkCreate(target, work + '/dir-link', true)
-            Check(FileReadText(work + '/dir-link/keep.txt') == 'keep', 'directory symlink')
-            DirRemoveTree(work + '/dir-link/')
-            Check(not DirExists(work + '/dir-link'), 'remove directory symlink passed as root')
-            SymlinkCreate(target, work + '/dir-link', true)
           #endif
+
+            SymlinkCreate(target, work + '/dir-link', true)
+          #ifdef WINDOWS
+            CheckJunction(work + '/dir-link')
+          #endif
+            Check(FileReadText(work + '/dir-link/keep.txt') == 'keep', 'directory link')
+            var reader <- ODirReader()
+            reader.Open(work, dikDir, 'dir-link')
+            Check(reader.onitem and reader.islink, 'directory reader identifies link')
+            reader.Close()
+            DirRemoveTree(work + '/dir-link/')
+            Check(not DirExists(work + '/dir-link'), 'remove directory link passed as root')
+            SymlinkCreate(target, work + '/dir-link', true)
+
+            SymlinkCreate('../nested/deeper', work + '/nested/relative-link')
+            Check(FileReadText(work + '/nested/relative-link/item.txt') == 'item', 'relative directory link')
 
             DirRemoveTree(work + '/')
             Check(not DirExists(work), 'remove nonempty directory tree')

@@ -126,6 +126,10 @@ python3 tools/test-windows.py --compiler build/dq-comp \
     --mingw-root /path/to/llvm-mingw --wine /path/to/wine
 ```
 
+Pass `--windows-release /path/to/extracted/dq` to also verify that the
+Windows-hosted release can cross-link an ARM image without adding its bundled
+toolchain to `PATH`.
+
 It requires Linux, Python 3, llvm-mingw, and usable 64-bit Wine. Missing
 prerequisites fail the requested run; they are not silently skipped. Windows
 fixtures live in `autotest/cross-windows`; the suite also reuses the portable

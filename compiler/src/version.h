@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.102.5"
+#define DQ_COMPILER_VERSION  "0.102.6"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.102.6:
+  - Language server and VSCode plugin improvement: highlighting inactive #if... #endif regions
 v0.102.5:
   - VSCode plugin and langserver improvements (goto for `use` statements)
 v0.102.4:

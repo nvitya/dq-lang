@@ -196,6 +196,77 @@ private
         Require(m_client.HasDiagnostics(uri), 'Expected a diagnostic when deleting an embedded array element')
     endfunc
 
+    func RequireRange(item : OJson, start_line : int, start_char : int, end_line : int, end_char : int):
+        use *
+        var s : OJson = item.ChildByName('start')
+        var e : OJson = item.ChildByName('end')
+        var ok : bool = s.ChildByName('line').as_int == start_line
+                        and s.ChildByName('character').as_int == start_char
+                        and e.ChildByName('line').as_int == end_line
+                        and e.ChildByName('character').as_int == end_char
+        Require(ok, Format('Unexpected range {}: expected ({},{})-({},{})',
+                           [item.json, start_line, start_char, end_line, end_char]))
+    endfunc
+
+    func CheckInactiveRegions(root : str):
+        use *
+        const INC_TEXT : rostr = '#ifdef FEATURE_ON\nconst INC_A : int = 1\n#else\nconst INC_B : int = 2\n#endif\n'
+        const SOURCE : rostr =
+            '#define FEATURE_ON\n' +
+            '#include "./inactive_inc.dqi"\n' +
+            '#ifdef FEATURE_ON\n' +
+            'const ACTIVE : int = 1\n' +
+            '#elif false\n' +
+            'const DEAD_ELIF : int = 2\n' +
+            '#else\n' +
+            'const DEAD_ELSE : int = 3\n' +
+            '#if true\n' +
+            'const NESTED_DEAD : int = 4\n' +
+            '#endif\n' +
+            '#endif\n' +
+            '/* 😀 */ const INLINE : int = #{if false}111#{else}222#{endif}\n'
+        var inc_path : str = root + '/inactive_inc.dqi'
+        var dq_path : str = root + '/inactive.dq'
+        FileWriteText(inc_path, INC_TEXT)
+        var inc_uri : str = FileUri(inc_path)
+        var dq_uri : str = FileUri(dq_path)
+        m_client.OpenDocument(inc_uri, INC_TEXT)
+        m_client.OpenDocument(dq_uri, SOURCE)
+        m_client.AwaitReply(m_client.DocumentRequest('documentSymbol', dq_uri))
+        Require(not m_client.HasDiagnostics(dq_uri), 'Unexpected diagnostics in inactive-region test')
+
+        var ranges <- OJson()
+        m_client.InactiveRegions(dq_uri, ranges)
+        Require(ranges.length == 3, Format('Expected 3 inactive regions, got {}: {}', [ranges.length, ranges.json]))
+        // #elif false body on line 5
+        RequireRange(ranges.Child(0), 5, 0, 5, 25)
+        // #else body spanning lines 7..10 including nested #if true .. #endif
+        RequireRange(ranges.Child(1), 7, 0, 10, 6)
+        // Inline brace-form after 4-byte emoji (2 UTF-16 code units) on line 12
+        RequireRange(ranges.Child(2), 12, 41, 12, 44)
+
+        // Included .dqi file gets its inactive #else branch dimmed too
+        m_client.InactiveRegions(inc_uri, ranges)
+        Require(ranges.length == 1, Format('Expected 1 inactive region in include, got {}', [ranges.json]))
+        RequireRange(ranges.Child(0), 3, 0, 3, 21)
+
+        // Editing the buffer to flip #define updates inactive regions and clears previously dimmed ones
+        m_client.ChangeDocument(dq_uri, '#if true\nconst ONLY_ACTIVE : int = 1\n#endif\n', 2)
+        m_client.AwaitReply(m_client.DocumentRequest('documentSymbol', dq_uri))
+        m_client.InactiveRegions(dq_uri, ranges)
+        Require(ranges.length == 0, Format('Expected inactive regions to clear, got {}', [ranges.json]))
+
+        // Unclosed #if false still dims through EOF
+        m_client.ChangeDocument(dq_uri, '#if false\nconst UNCLOSED : int = 9\n', 3)
+        m_client.AwaitReply(m_client.DocumentRequest('documentSymbol', dq_uri))
+        m_client.InactiveRegions(dq_uri, ranges)
+        Require(ranges.length == 1, Format('Expected 1 unclosed inactive region, got {}', [ranges.json]))
+        RequireRange(ranges.Child(0), 1, 0, 1, 24)
+
+        m_client.CloseDocument(dq_uri)
+        m_client.CloseDocument(inc_uri)
+    endfunc
+
 public
     func Run(compiler : str, root : str, source_root : str):
         use *
@@ -279,6 +350,7 @@ public
         Require(not Analyze(), 'Closing the module overlay did not clear diagnostics')
         CheckMethodCompletion(root)
         CheckEmbeddedArrayDiagnostics(root)
+        CheckInactiveRegions(root)
         m_client.AwaitReply(m_client.Shutdown())
         m_client.SendExit()
         m_client.Finish()

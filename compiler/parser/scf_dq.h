@@ -56,12 +56,20 @@ private:
   using                super = OScFeederBase;
 
 public:
+  struct SInactiveRegion
+  {
+    string path;
+    size_t start;
+    size_t end;
+  };
+
   filesystem::path     main_source_path;
   filesystem::path     header_source_path;
 
   vector<OScFile *>    scfiles;
   vector<OScPosition>  returnpos;
   vector<SSourceDependency> source_dependencies;
+  vector<SInactiveRegion> inactive_regions;
 
   OScPosition          scpos_start_directive;
 
@@ -87,10 +95,15 @@ protected:
 
   OScfCondition *      curcond = nullptr;
   bool                 inactive_code = false;
+  OScFile *            inactive_region_file = nullptr;
+  size_t               inactive_region_start = 0;
   bool                 preproc_closer_brace = true;
   bool                 directive_expr_mode = false;
   bool                 asm_mode = false;
   bool                 implementation_section = false;
+
+  void BeginInactiveRegion();
+  void EndInactiveRegion(const OScFile * file, const char * end_pos);
 
   void ParseDirective();
 

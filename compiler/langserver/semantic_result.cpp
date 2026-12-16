@@ -291,6 +291,17 @@ bool WriteDqLanguageServerSemanticResult(const string & filename, bool success, 
   result.Add("success", success);
   TJsonNode & document_symbols = result.Add("documentSymbols").GetAsArray();
   TJsonNode & module_references = result.Add("moduleReferences").GetAsArray();
+  TJsonNode & inactive_regions = result.Add("inactiveRegions").GetAsArray();
+  if (g_compiler && g_compiler->scf)
+  {
+    for (const OScFeederDq::SInactiveRegion & region : g_compiler->scf->inactive_regions)
+    {
+      TJsonNode & entry = inactive_regions.Add().GetAsObject();
+      entry.Add("path", SourcePathIdentity(region.path).string());
+      entry.Add("start", static_cast<long long>(region.start));
+      entry.Add("end", static_cast<long long>(region.end));
+    }
+  }
   if (g_module)
   {
     for (const OModule::SModuleReference & reference : g_module->module_references)

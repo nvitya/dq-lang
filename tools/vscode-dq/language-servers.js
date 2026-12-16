@@ -16,6 +16,7 @@ class LanguageServers {
     this.pending = Promise.resolve();
     this.initialized = false;
     this.stopped = false;
+    this.inactiveDecoration = null;
     this.status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
     this.status.command = "dq.selectLanguageServerProject";
     this.status.name = "DQ Active Project";
@@ -23,6 +24,7 @@ class LanguageServers {
   }
 
   start() {
+    this.updateInactiveDecoration();
     const watcher = vscode.workspace.createFileSystemWatcher("**/{*.dqproj,.vscode/tasks.json}");
     this.context.subscriptions.push(
       watcher,
@@ -30,11 +32,17 @@ class LanguageServers {
       watcher.onDidDelete(() => this.scheduleRefresh(true)),
       watcher.onDidChange(() => this.scheduleRefresh(true)),
       vscode.workspace.onDidChangeConfiguration(event => {
+        if (event.affectsConfiguration("dq.inactiveRegionOpacity")) this.updateInactiveDecoration();
         if (event.affectsConfiguration("dq") || event.affectsConfiguration("tasks")) this.scheduleRefresh(true);
       }),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.scheduleRefresh(true)),
       vscode.workspace.onDidOpenTextDocument(() => this.scheduleRefresh()),
-      vscode.workspace.onDidCloseTextDocument(() => this.scheduleRefresh()),
+      vscode.workspace.onDidCloseTextDocument(document => {
+        const uri = document.uri.toString();
+        for (const entry of this.clients.values()) entry.inactiveRegions.delete(uri);
+        this.scheduleRefresh();
+      }),
+      vscode.window.onDidChangeVisibleTextEditors(() => this.applyInactiveRegions()),
       vscode.window.onDidChangeActiveTextEditor(editor => {
         this.activateEditorProject(editor);
         this.updateStatus();
@@ -43,6 +51,35 @@ class LanguageServers {
       vscode.commands.registerCommand("dq.selectLanguageServerProject", () => this.selectProject())
     );
     return this.scheduleRefresh(true);
+  }
+
+  updateInactiveDecoration() {
+    this.inactiveDecoration?.dispose();
+    const raw = vscode.workspace.getConfiguration("dq").get("inactiveRegionOpacity", 0.55);
+    const opacity = typeof raw === "number" && Number.isFinite(raw)
+      ? Math.min(1, Math.max(0.1, raw))
+      : 0.55;
+    this.inactiveDecoration = opacity < 1
+      ? vscode.window.createTextEditorDecorationType({ opacity: String(opacity) })
+      : null;
+    this.applyInactiveRegions();
+  }
+
+  applyInactiveRegions(uriFilter) {
+    if (!this.inactiveDecoration) return;
+    for (const editor of vscode.window.visibleTextEditors ?? []) {
+      const uri = editor.document.uri.toString();
+      if (uriFilter && uri !== uriFilter) continue;
+      let ranges = [];
+      for (const entry of this.clients.values()) {
+        const clientRanges = entry.inactiveRegions.get(uri);
+        if (clientRanges) {
+          ranges = clientRanges;
+          break;
+        }
+      }
+      editor.setDecorations(this.inactiveDecoration, ranges);
+    }
   }
 
   scheduleRefresh(discover = false) {
@@ -248,9 +285,19 @@ class LanguageServers {
           middleware: { didOpen: syncDocument, didClose: syncDocument },
           outputChannelName: `DQ Language Server (${server.name})` }
       );
+      const inactiveRegions = new Map();
+      client.onNotification("dq/inactiveRegions", params => {
+        if (!params || typeof params.uri !== "string" || !Array.isArray(params.ranges)) return;
+        const uri = vscode.Uri.parse ? vscode.Uri.parse(params.uri).toString() : params.uri;
+        inactiveRegions.set(uri, params.ranges.map(range => new vscode.Range(
+          range.start.line, range.start.character, range.end.line, range.end.character
+        )));
+        this.applyInactiveRegions(uri);
+      });
       try {
         await client.start();
-        this.clients.set(key, { client, pendingSync, signature: JSON.stringify(server) });
+        this.clients.set(key, { client, pendingSync, inactiveRegions, signature: JSON.stringify(server) });
+        this.applyInactiveRegions();
       } catch (error) {
         await client.dispose();
         void vscode.window.showErrorMessage(`DQ language server (${server.name}): ${error.message}`);
@@ -289,9 +336,11 @@ class LanguageServers {
     await this.scheduleRefresh(true);
   }
 
-  async stopClient({ client, pendingSync }) {
+  async stopClient({ client, pendingSync, inactiveRegions }) {
     // A document event can trigger a routing refresh while the client is still sending it.
     while (pendingSync.size) await Promise.allSettled(pendingSync);
+    inactiveRegions.clear();
+    this.applyInactiveRegions();
     await client.stop();
   }
 
@@ -300,6 +349,8 @@ class LanguageServers {
     await this.pending;
     await Promise.all([...this.clients.values()].map(entry => this.stopClient(entry)));
     this.clients.clear();
+    this.inactiveDecoration?.dispose();
+    this.inactiveDecoration = null;
   }
 }
 

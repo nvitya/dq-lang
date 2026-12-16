@@ -15,7 +15,7 @@ This folder contains a VSCode extension for `.dq`, `.dqh`, and `.dqi` files. It 
 - Pressing Enter after a new `if`, `for`, `while`, `func`, `object`, or `struct` header ending in `:` indents the body and adds its matching `end...` closer; it does not add one when an indented body is already nearby
 - A `DQ: Run Current File` command and editor play button powered by `dq-run`
 - A `$dq` problem matcher for compiler output like `file.dq(3,11) ERROR(TypeSpecExpected): expected type specifier`
-- Compiler diagnostics and top-level document symbols supplied by the DQ language server
+- Compiler diagnostics, top-level document symbols, and dimmed inactive `#if`/`#ifdef`/`#else` blocks (`dq.inactiveRegionOpacity`) supplied by the DQ language server
 
 Rainbow bracket coloring is limited to `(` and `)`. Square brackets still match and autoclose, but they do not affect rainbow nesting.
 

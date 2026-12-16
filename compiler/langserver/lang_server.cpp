@@ -671,6 +671,21 @@ SWorkerResult ODqLanguageServer::RunWorker(const filesystem::path & source,
             {size_t(start), size_t(end), std::move(target)});
       }
     }
+    const TJsonNode * inactive = JsonChild(root, "inactiveRegions");
+    if (inactive && inactive->GetKind() == nkArray)
+    {
+      for (int index = 0; index < inactive->GetCount(); ++index)
+      {
+        const TJsonNode & entry = inactive->Child(index);
+        string path;
+        if (!JsonString(entry, "path", path)) continue;
+        auto start = JsonInteger(JsonChild(entry, "start"), -1);
+        auto end = JsonInteger(JsonChild(entry, "end"), -1);
+        if (start < 0 || end <= start) continue;
+        result.inactive_regions[SourcePathIdentity(path).string()].push_back(
+            {size_t(start), size_t(end)});
+      }
+    }
     const TJsonNode * namespaces_obj = JsonChild(root, "namespaces");
     if (namespaces_obj && namespaces_obj->GetKind() == nkObject)
     {
@@ -809,6 +824,66 @@ void ODqLanguageServer::PublishDiagnostics(const SDocument & document, const vec
     json_diagnostic.Add("code", diagnostic.code);
     json_diagnostic.Add("source", "dq-comp");
     json_diagnostic.Add("message", diagnostic.message);
+  }
+  WriteMessage(message.GetAsJson(true));
+}
+
+void ODqLanguageServer::PublishInactiveRegions(const SDocument & document, vector<SInactiveRegion> regions)
+{
+  sort(regions.begin(), regions.end(), [](const SInactiveRegion & left, const SInactiveRegion & right)
+  {
+    return (left.start != right.start) ? (left.start < right.start) : (left.end < right.end);
+  });
+  vector<SInactiveRegion> merged;
+  for (const SInactiveRegion & region : regions)
+  {
+    size_t start = min(region.start, document.text.size());
+    size_t end = min(region.end, document.text.size());
+    if (start >= end) continue;
+    if (!merged.empty() && (start <= merged.back().end))
+    {
+      merged.back().end = max(merged.back().end, end);
+    }
+    else
+    {
+      merged.push_back({start, end});
+    }
+  }
+
+  TJsonNode message(nkObject);
+  message.Add("jsonrpc", "2.0");
+  message.Add("method", "dq/inactiveRegions");
+  TJsonNode & params = message.Add("params").GetAsObject();
+  params.Add("uri", document.uri);
+  params.Add("version", static_cast<long long>(document.version));
+  TJsonNode & json_ranges = params.Add("ranges").GetAsArray();
+
+  size_t pos = 0;
+  size_t line_start = 0;
+  int line = 0;
+  auto advance_to = [&](size_t target, int & rline, int & rcharacter)
+  {
+    while (pos < target)
+    {
+      if (document.text[pos] == '\n')
+      {
+        ++line;
+        line_start = pos + 1;
+      }
+      ++pos;
+    }
+    rline = line;
+    rcharacter = Utf16TextWidth(string_view(document.text).substr(line_start, target - line_start));
+  };
+
+  for (const SInactiveRegion & region : merged)
+  {
+    int start_line = 0, start_char = 0, end_line = 0, end_char = 0;
+    advance_to(region.start, start_line, start_char);
+    advance_to(region.end, end_line, end_char);
+    TJsonNode & range = json_ranges.Add().GetAsObject();
+    AddPosition(range, "start", start_line, start_char);
+    AddPosition(range, "end", end_line, end_char);
   }
   WriteMessage(message.GetAsJson(true));
 }
@@ -1000,6 +1075,7 @@ void ODqLanguageServer::Reanalyze()
   unordered_map<string, vector<SDiagnostic>> all_diagnostics;
   unordered_map<string, vector<SDocumentSymbol>> all_document_symbols;
   unordered_map<string, vector<SModuleReference>> all_module_references;
+  unordered_map<string, vector<SInactiveRegion>> all_inactive_regions;
   unordered_map<string, SSymbolListPtr> all_namespaces;
   unordered_map<string, unordered_map<string, SSymbolListPtr>> all_document_local_namespaces;
   unordered_set<string> all_module_namespaces;
@@ -1038,6 +1114,11 @@ void ODqLanguageServer::Reanalyze()
         auto & all_references = all_module_references[origin];
         all_references.insert(all_references.end(), references.begin(), references.end());
       }
+      for (const auto & [path, regions] : worker_result.inactive_regions)
+      {
+        auto & combined = all_inactive_regions[path];
+        combined.insert(combined.end(), regions.begin(), regions.end());
+      }
       for (const auto & [ns_name, ns_symbols] : worker_result.namespaces)
       {
         if ((ns_name == ".") || (ns_name == ".."))
@@ -1067,8 +1148,12 @@ void ODqLanguageServer::Reanalyze()
   module_namespaces = std::move(all_module_namespaces);
   for (const auto & [uri, document] : documents)
   {
-    auto it = all_diagnostics.find(SourcePathIdentity(document.path).string());
+    string identity = SourcePathIdentity(document.path).string();
+    auto it = all_diagnostics.find(identity);
     PublishDiagnostics(document, it == all_diagnostics.end() ? vector<SDiagnostic>() : it->second);
+    auto inactive_it = all_inactive_regions.find(identity);
+    PublishInactiveRegions(document, inactive_it == all_inactive_regions.end()
+                                         ? vector<SInactiveRegion>() : inactive_it->second);
   }
 }
 

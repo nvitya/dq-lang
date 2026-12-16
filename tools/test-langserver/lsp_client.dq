@@ -15,6 +15,7 @@ private
     m_outgoing <- OJson()
     m_incoming <- OJson()
     m_diagnostics <- OStrStrMap()
+    m_inactive_regions <- OStrStrMap()
     m_batch : bool
     m_wire : str = ''
     m_request_id : int = 0
@@ -44,6 +45,7 @@ public
     // The returned result belongs to the current reply, until the next read.
     func AwaitReply(id : int) -> OJson ..
     func Diagnostics(uri : str, target : OJson) ..
+    func InactiveRegions(uri : str, target : OJson) ..
     func HasDiagnostics(uri : str) -> bool ..
     func RequireCleanDiagnostics() ..
 endobject
@@ -309,6 +311,11 @@ func OLspClient.ReadMessage(deadline : int64):
         var uri : OJson = params.ChildByName('uri')
         var items : OJson = params.ChildByName('diagnostics')
         m_diagnostics[uri.as_str] = items.json
+    elif method <> nil and method.as_str == 'dq/inactiveRegions':
+        var params : OJson = m_incoming.ChildByName('params')
+        var uri : OJson = params.ChildByName('uri')
+        var items : OJson = params.ChildByName('ranges')
+        m_inactive_regions[uri.as_str] = items.json
     endif
 endfunc
 
@@ -341,6 +348,13 @@ func OLspClient.Diagnostics(uri : str, target : OJson):
     use *
     var content : str = m_diagnostics[uri]
     Require(content <> '', Format('Language server did not publish diagnostics for {}', [uri]))
+    target.Parse(content)
+endfunc
+
+func OLspClient.InactiveRegions(uri : str, target : OJson):
+    use *
+    var content : str = m_inactive_regions[uri]
+    Require(content <> '', Format('Language server did not publish inactive regions for {}', [uri]))
     target.Parse(content)
 endfunc
 

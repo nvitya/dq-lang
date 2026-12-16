@@ -17,6 +17,7 @@
 #include "string.h"
 #include "math.h"
 
+#include <cctype>
 #include <fstream>
 #include <print>
 #include <format>
@@ -119,9 +120,12 @@ void OScFeederDq::Reset()
   scfiles.clear();
   returnpos.clear();
   source_dependencies.clear();
+  inactive_regions.clear();
   main_source_path.clear();
   header_source_path.clear();
   inactive_code = false;
+  inactive_region_file = nullptr;
+  inactive_region_start = 0;
   preproc_closer_brace = true;
   directive_expr_mode = false;
   implementation_section = false;
@@ -321,6 +325,11 @@ repeat_skip:  // jumped here when returning from an include
       }
     }
   } // while
+
+  if (!directive_expr_mode && curp >= bufend)
+  {
+    EndInactiveRegion(curfile, bufend);
+  }
 
   if (!directive_expr_mode && returnpos.size() > 0) // is there any return position recorded ?
   {
@@ -883,6 +892,40 @@ void OScFeederDq::PreprocError2(const TDiagDefErr & adiag, OScPosition * ascpos,
   PreprocError2(adiag, "", "", "", ascpos, atryrecover);
 }
 
+void OScFeederDq::BeginInactiveRegion()
+{
+  if (!g_opt.langserver_worker || g_opt.ifgen || !curfile || !curfile->pstart || curp < curfile->pstart)
+  {
+    return;
+  }
+  inactive_region_file = curfile;
+  inactive_region_start = size_t(curp - curfile->pstart);
+}
+
+void OScFeederDq::EndInactiveRegion(const OScFile * file, const char * end_pos)
+{
+  if (!inactive_region_file)
+  {
+    return;
+  }
+  OScFile * region_file = inactive_region_file;
+  size_t start = inactive_region_start;
+  inactive_region_file = nullptr;
+  inactive_region_start = 0;
+  if (!file || (file != region_file) || !end_pos || !region_file->pstart
+      || (region_file->length <= 0) || (end_pos < region_file->pstart))
+  {
+    return;
+  }
+  size_t end = min(size_t(end_pos - region_file->pstart), size_t(region_file->length));
+  while ((start < end) && isspace(static_cast<unsigned char>(region_file->pstart[start]))) ++start;
+  while ((end > start) && isspace(static_cast<unsigned char>(region_file->pstart[end - 1]))) --end;
+  if (start < end)
+  {
+    inactive_regions.push_back({region_file->fullpath, start, end});
+  }
+}
+
 void OScFeederDq::StartConditionalBranch()
 {
   curcond = new OScfCondition(curcond, scpos_start_directive, inactive_code);
@@ -983,6 +1026,16 @@ bool OScFeederDq::CheckConditionals(const string aid)  // returns true if a cond
   bool condok = false;
   bool condval = false;
   bool skip_body = false;
+
+  // Close a top-level inactive branch right before its sibling/closing directive so
+  // #elif/#else/#endif remain active, while nested directives inside an inactive
+  // outer #if stay part of the outer dimmed region.
+  bool closes_branch = ("endif" == aid) || ("else" == aid)
+                       || ("elif" == aid) || ("elifdef" == aid) || ("elifndef" == aid);
+  if (closes_branch && curcond && !curcond->parent_inactive)
+  {
+    EndInactiveRegion(scpos_start_directive.scfile, scpos_start_directive.pos);
+  }
 
   // starters
 
@@ -1152,6 +1205,10 @@ bool OScFeederDq::CheckConditionals(const string aid)  // returns true if a cond
   }
 
   FindDirectiveEnd(skip_body);
+  if (inactive_code && !inactive_region_file)
+  {
+    BeginInactiveRegion();
+  }
   return true;
 }
 

@@ -84,12 +84,19 @@ struct SModuleReference
   string target;
 };
 
+struct SInactiveRegion
+{
+  size_t start;
+  size_t end;
+};
+
 struct SWorkerResult
 {
   bool success = false;
   vector<SDiagnostic> diagnostics;
   vector<SDocumentSymbol> document_symbols;
   unordered_map<string, vector<SModuleReference>> module_references;
+  unordered_map<string, vector<SInactiveRegion>> inactive_regions;
   unordered_map<string, SSymbolListPtr> namespaces;
   unordered_set<string> module_namespaces;
   vector<filesystem::path> used_module_sources;
@@ -150,6 +157,7 @@ private:
   void Respond(const TJsonNode & request, TJsonNode result);
   void RespondError(const TJsonNode * request, int code, string_view message);
   void PublishDiagnostics(const SDocument & document, const vector<SDiagnostic> & diagnostics);
+  void PublishInactiveRegions(const SDocument & document, vector<SInactiveRegion> regions);
   TJsonNode DocumentSymbolsJson(const SDocument & document) const;
   TJsonNode DefinitionJson(const SDocument & document, int line, int character) const;
   const SDocument * FindOpenDocument(const string & path) const;

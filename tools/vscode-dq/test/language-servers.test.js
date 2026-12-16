@@ -17,9 +17,18 @@ function fixture(options = {}) {
   const clients = [];
   const errors = [];
   const updates = [];
+  const decorations = [];
   const status = { show() { this.visible = true; }, hide() { this.visible = false; }, dispose() {} };
+  class Range {
+    constructor(startLine, startChar, endLine, endChar) {
+      this.start = { line: startLine, character: startChar };
+      this.end = { line: endLine, character: endChar };
+    }
+  }
   const vscode = {
-    Uri: { file: uri }, StatusBarAlignment: { Left: 1 }, ConfigurationTarget: { Workspace: 2 },
+    Range,
+    Uri: { file: uri, parse: value => uri(value.replace(/^file:\/\//, '')) },
+    StatusBarAlignment: { Left: 1 }, ConfigurationTarget: { Workspace: 2 },
     TaskGroup: { Build: { id: 'build' } },
     tasks: { fetchTasks: async () => (options.tasks ?? []).map(task => ({ ...task,
       scope: folders.find(folder => folder.uri.fsPath === task.folder) ?? task.scope })) },
@@ -40,13 +49,27 @@ function fixture(options = {}) {
       onDidChangeConfiguration: on('config'), onDidChangeWorkspaceFolders: on('folders'),
       onDidOpenTextDocument: on('open'), onDidCloseTextDocument: on('close')
     },
-    window: { createStatusBarItem: () => status, onDidChangeActiveTextEditor: on('focus'),
+    window: {
+      visibleTextEditors: [],
+      createStatusBarItem: () => status,
+      createTextEditorDecorationType: style => {
+        const decoration = { style, disposed: false, dispose() { this.disposed = true; } };
+        decorations.push(decoration);
+        return decoration;
+      },
+      onDidChangeVisibleTextEditors: on('visible'),
+      onDidChangeActiveTextEditor: on('focus'),
       showQuickPick: async choices => { vscode.choices = choices; return options.pick?.(choices); },
-      showInformationMessage: message => errors.push(message), showErrorMessage: message => errors.push(message) },
+      showInformationMessage: message => errors.push(message), showErrorMessage: message => errors.push(message)
+    },
     commands: { registerCommand: () => ({ dispose() {} }) }
   };
   class LanguageClient {
-    constructor(id, name, server, clientOptions) { Object.assign(this, { id, name, server, clientOptions, running: false }); clients.push(this); }
+    constructor(id, name, server, clientOptions) {
+      Object.assign(this, { id, name, server, clientOptions, running: false, handlers: new Map() });
+      clients.push(this);
+    }
+    onNotification(method, handler) { this.handlers.set(method, handler); return { dispose() {} }; }
     async start() { assert.ok(!clients.some(client => client !== this && client.running && client.id === this.id)); this.running = true; }
     async stop() {
       this.stopping = true;
@@ -72,7 +95,7 @@ function fixture(options = {}) {
     const base = selector.pattern.baseUri.fsPath;
     return filename.startsWith(base + '/') && (selector.pattern.pattern === '**/*' || path.dirname(filename) === base);
   }));
-  return { vscode, manager, state, clients, errors, updates, status, document, focus, running, clientFor, events };
+  return { vscode, manager, state, clients, errors, updates, decorations, status, document, focus, running, clientFor, events };
 }
 
 test('application and libraries share a client and inherit all compiler options', async t => {
@@ -271,4 +294,51 @@ test('saving a project reloads its application and library context only', async 
   assert.equal(f.clientFor(path.join(root, 'library/pins.dq')), f.clientFor(path.join(root, 'app/main.dq')));
   assert.equal(f.clientFor(path.join(root, 'other/main.dq')), other);
   assert.deepEqual(f.errors, []);
+});
+
+test('inactive preprocessor regions dim visible editors and react to opacity settings', async t => {
+  const global = { languageServerProjects: { blink: 'blink.dqproj' }, inactiveRegionOpacity: 0.55 };
+  const f = fixture({ folders: ['/ws/blink'], global });
+  t.after(() => f.manager.stop());
+  const applied = [];
+  const editor = {
+    document: f.document('/ws/blink/main.dq'),
+    setDecorations(decoration, ranges) { applied.push({ decoration, ranges }); }
+  };
+  f.vscode.window.visibleTextEditors = [editor];
+  await f.manager.start();
+
+  const client = f.clientFor('/ws/blink/main.dq');
+  const notify = client.handlers.get('dq/inactiveRegions');
+  assert.equal(typeof notify, 'function');
+  notify({
+    uri: editor.document.uri.toString(),
+    version: 1,
+    ranges: [{ start: { line: 2, character: 0 }, end: { line: 4, character: 10 } }]
+  });
+  assert.equal(f.decorations.at(-1).style.opacity, '0.55');
+  assert.equal(applied.at(-1).ranges.length, 1);
+  assert.deepEqual(applied.at(-1).ranges[0].start, { line: 2, character: 0 });
+  assert.deepEqual(applied.at(-1).ranges[0].end, { line: 4, character: 10 });
+
+  // Re-opening or splitting an editor re-applies stored inactive regions.
+  applied.length = 0;
+  f.events.get('visible')([editor]);
+  assert.equal(applied.length, 1);
+  assert.equal(applied[0].ranges.length, 1);
+
+  // Updating opacity replaces the decoration type and reapplies ranges.
+  const firstDecoration = f.decorations.at(-1);
+  global.inactiveRegionOpacity = 0.35;
+  f.events.get('config')({ affectsConfiguration: key => key === 'dq.inactiveRegionOpacity' });
+  assert.equal(firstDecoration.disposed, true);
+  assert.equal(f.decorations.at(-1).style.opacity, '0.35');
+  assert.equal(applied.at(-1).ranges.length, 1);
+
+  // Setting opacity to 1 disables dimming and disposes the decoration.
+  const secondDecoration = f.decorations.at(-1);
+  global.inactiveRegionOpacity = 1;
+  f.events.get('config')({ affectsConfiguration: key => key === 'dq.inactiveRegionOpacity' });
+  assert.equal(secondDecoration.disposed, true);
+  assert.equal(f.manager.inactiveDecoration, null);
 });

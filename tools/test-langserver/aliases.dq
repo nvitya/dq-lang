@@ -23,11 +23,14 @@ func CheckAliases(compiler : str, root : str, mode : NAliasMode):
     const ORIGINAL : rostr = 'use ^/helper\nconst VALUE : int = ROOT_VALUE\nimplementation\n'
     const EDIT_LINE : rostr = 'const UNSAVED : int = ROOT_VALUE + 2'
     const EDITED : rostr = 'use ^/helper\n' + EDIT_LINE + '\nimplementation\n'
-    const MAIN_TEXT : rostr = 'use lib/nested/editor\nvar result : int = UNSAVED\n'
+    const MAIN_USE : rostr = 'use lib/nested/editor, /* 😀 */ {"./empty"} as local --'
+    const MAIN_TEXT : rostr = MAIN_USE + '\nvar result : int = UNSAVED\n'
     var editor : str = physical + '/nested/editor.dq'
     var helper : str = physical + '/helper.dq'
+    var empty_module : str = workspace + '/empty.dq'
     FileWriteText(helper, 'const ROOT_VALUE : int = 7\n')
     FileWriteText(editor, ORIGINAL)
+    FileWriteText(empty_module, '// This module has no declarations.\n')
     FileWriteText(physical + '/broken.dq', 'use missing_board_package\n')
     FileWriteText(workspace + '/main.dq', MAIN_TEXT)
 
@@ -57,12 +60,19 @@ func CheckAliases(compiler : str, root : str, mode : NAliasMode):
     client.Initialized()
     client.OpenDocument(broken, 'use lib/broken\n')
     var import_symbols : int = client.DocumentRequest('documentSymbol', broken)
+    var broken_module_definition : int = client.DocumentRequest('definition', broken, 0, 9)
     client.CloseDocument(broken)
     client.OpenDocument(main, MAIN_TEXT)
     client.OpenDocument(alias, EDITED)
     var alias_symbols : int = client.DocumentRequest('documentSymbol', alias)
     var helper_definition : int = client.DocumentRequest('definition', alias, 1, EDIT_LINE.IndexOf('ROOT_VALUE'))
     var alias_definition : int = client.DocumentRequest('definition', main, 1, 21)
+    var import_prefix : int = client.DocumentRequest('definition', main, 0, MAIN_USE.IndexOf('lib'))
+    var import_name : int = client.DocumentRequest('definition', main, 0, MAIN_USE.IndexOf('editor'))
+    var root_import : int = client.DocumentRequest('definition', alias, 0, 7)
+    // The emoji takes four UTF-8 bytes but only two LSP columns.
+    var local_import : int = client.DocumentRequest('definition', main, 0, MAIN_USE.IndexOf('empty') - 2)
+    var import_modifier : int = client.DocumentRequest('definition', main, 0, MAIN_USE.IndexOf('local') - 2)
 
     // Both URIs must share the same source identity, even with different versions.
     client.OpenDocument(package_uri, ORIGINAL)
@@ -90,12 +100,19 @@ func CheckAliases(compiler : str, root : str, mode : NAliasMode):
     var message : OJson = first_error.ChildByName('message')
     Require(message <> nil and message.as_str.Contains('Package "missing_board_package" was not found'),
             errors.json)
+    RequireDefinition(client.AwaitReply(broken_module_definition), FileUri(physical + '/broken.dq'))
     var symbols : OJson = client.AwaitReply(alias_symbols)
     Require(HasField(symbols, 'name', 'UNSAVED'), symbols.json)
     Require(not client.HasDiagnostics(main) and not client.HasDiagnostics(alias),
             'Unsaved declaration did not resolve through the alias')
     RequireDefinition(client.AwaitReply(helper_definition), FileUri(helper))
     RequireDefinition(client.AwaitReply(alias_definition), alias)
+    RequireDefinition(client.AwaitReply(import_prefix), alias)
+    RequireDefinition(client.AwaitReply(import_name), alias)
+    RequireDefinition(client.AwaitReply(root_import), FileUri(helper))
+    RequireDefinition(client.AwaitReply(local_import), FileUri(empty_module))
+    var modifier : OJson = client.AwaitReply(import_modifier)
+    Require(modifier.length == 0, 'Import alias unexpectedly linked to the module')
     symbols = client.AwaitReply(package_symbols)
     Require(HasField(symbols, 'name', 'UNSAVED'), symbols.json)
     client.RequireCleanDiagnostics()

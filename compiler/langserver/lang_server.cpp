@@ -66,8 +66,15 @@ static string FilePathFromUri(const string & uri)
 
 static string FileUri(const filesystem::path & path)
 {
-  string raw = path.string();
-  string encoded;
+  string raw = path.generic_string();
+  string encoded = "file://";
+#if defined(_WIN32)
+  if ((raw.size() >= 2) && (raw[1] == ':'))
+  {
+    encoded += '/' + raw.substr(0, 2);
+    raw.erase(0, 2);
+  }
+#endif
   static constexpr char hex[] = "0123456789ABCDEF";
   for (unsigned char c : raw)
   {
@@ -79,7 +86,7 @@ static string FileUri(const filesystem::path & path)
       encoded.push_back(hex[c & 0x0f]);
     }
   }
-  return "file://" + encoded;
+  return encoded;
 }
 
 static bool HasPendingInput()
@@ -267,14 +274,20 @@ static int Utf16TextWidth(string_view text)
   return width;
 }
 
+static size_t LineStart(string_view text, int line)
+{
+  size_t line_start = 0;
+  for (int current_line = 0; current_line < line && line_start < text.size(); ++current_line)
+  {
+    size_t line_end = text.find('\n', line_start);
+    line_start = line_end == string_view::npos ? text.size() : line_end + 1;
+  }
+  return line_start;
+}
+
 static int Utf16Column(const string & text, int wanted_line, int wanted_byte_column)
 {
-  size_t start = 0;
-  for (int line = 1; (line < wanted_line) && (start < text.size()); ++line)
-  {
-    size_t end = text.find('\n', start);
-    start = (end == string::npos ? text.size() : end + 1);
-  }
+  size_t start = LineStart(text, wanted_line - 1);
   size_t end = min(text.size(), start + size_t(max(0, wanted_byte_column)));
   int column = 0;
   for (size_t pos = start; pos < end;)
@@ -297,14 +310,8 @@ static int Utf16Column(const string & text, int wanted_line, int wanted_byte_col
 
 static int DocumentSymbolNameColumn(const SDocument & document, const SDocumentSymbol & symbol)
 {
-  size_t line_start = 0;
-  for (int line = 1; (line < symbol.line) && (line_start < document.text.size()); ++line)
-  {
-    size_t line_end = document.text.find('\n', line_start);
-    line_start = (line_end == string::npos ? document.text.size() : line_end + 1);
-  }
-  size_t line_end = document.text.find('\n', line_start);
-  if (line_end == string::npos) line_end = document.text.size();
+  size_t line_start = LineStart(document.text, symbol.line - 1);
+  size_t line_end = min(document.text.find('\n', line_start), document.text.size());
   size_t name_start = document.text.find(symbol.name, line_start);
   if ((name_start == string::npos) || (name_start >= line_end))
   {
@@ -318,17 +325,24 @@ static bool IsIdentifierChar(char character)
   return isalnum(static_cast<unsigned char>(character)) || character == '_';
 }
 
-static bool IdentifierAt(const SDocument & document, int line, int character, string & ridentifier, size_t & rstart)
+static size_t CursorOffset(string_view text, size_t line_start, int character)
 {
-  size_t line_start = 0;
-  for (int current_line = 0; current_line < line && line_start < document.text.size(); ++current_line)
+  size_t line_end = min(text.find('\n', line_start), text.size());
+  size_t cursor = line_start;
+  // LSP columns use UTF-16 code units, but source ranges count bytes.
+  while (cursor < line_end && character > 0)
   {
-    size_t line_end = document.text.find('\n', line_start);
-    line_start = line_end == string::npos ? document.text.size() : line_end + 1;
+    int bytes = Utf8CharBytes(static_cast<unsigned char>(text[cursor]));
+    cursor = min(line_end, cursor + bytes);
+    character -= (bytes == 4 ? 2 : 1);
   }
-  size_t line_end = document.text.find('\n', line_start);
-  if (line_end == string::npos) line_end = document.text.size();
-  size_t cursor = min(line_end, line_start + size_t(max(0, character)));
+  return cursor;
+}
+
+static bool IdentifierAt(const SDocument & document, size_t line_start, size_t cursor,
+                         string & ridentifier, size_t & rstart)
+{
+  size_t line_end = min(document.text.find('\n', line_start), document.text.size());
   if (cursor == line_end || !IsIdentifierChar(document.text[cursor]))
   {
     if (cursor == line_start || !IsIdentifierChar(document.text[cursor - 1])) return false;
@@ -373,16 +387,15 @@ static string InferVariableType(const SDocument & document, const string & name,
   return result;
 }
 
-static string SymbolUri(const SDocumentSymbol & symbol, const unordered_map<string, SDocument> & documents)
+const SDocument * ODqLanguageServer::FindOpenDocument(const string & path) const
 {
-  string symbol_path = SourcePathIdentity(symbol.path).string();
   const SDocument * latest = nullptr;
   for (const auto & [uri, document] : documents)
   {
-    if ((SourcePathIdentity(document.path).string() == symbol_path)
+    if ((SourcePathIdentity(document.path).string() == path)
         && (!latest || (latest->revision < document.revision))) latest = &document;
   }
-  return latest ? latest->uri : FileUri(symbol.path);
+  return latest;
 }
 
 static void AddDocumentSymbol(TJsonNode & symbols, const SDocument & document, const SDocumentSymbol & document_symbol)
@@ -641,6 +654,23 @@ SWorkerResult ODqLanguageServer::RunWorker(const filesystem::path & source,
         if (ReadDocumentSymbol(symbols->Child(index), symbol)) result.document_symbols.push_back(std::move(symbol));
       }
     }
+    const TJsonNode * references = JsonChild(root, "moduleReferences");
+    if (references && references->GetKind() == nkArray)
+    {
+      for (int index = 0; index < references->GetCount(); ++index)
+      {
+        const TJsonNode & entry = references->Child(index);
+        string origin;
+        string target;
+        if (!JsonString(entry, "origin", origin) || !JsonString(entry, "target", target)) continue;
+        auto start = JsonInteger(JsonChild(entry, "start"), -1);
+        auto end = JsonInteger(JsonChild(entry, "end"), -1);
+        if (start < 0 || end <= start) continue;
+        if (!target.empty()) target = SourcePathIdentity(target).string();
+        result.module_references[SourcePathIdentity(origin).string()].push_back(
+            {size_t(start), size_t(end), std::move(target)});
+      }
+    }
     const TJsonNode * namespaces_obj = JsonChild(root, "namespaces");
     if (namespaces_obj && namespaces_obj->GetKind() == nkObject)
     {
@@ -800,12 +830,38 @@ TJsonNode ODqLanguageServer::DocumentSymbolsJson(const SDocument & document) con
 TJsonNode ODqLanguageServer::DefinitionJson(const SDocument & document, int line, int character) const
 {
   TJsonNode result(nkArray);
-  auto document_it = document_symbols.find(SourcePathIdentity(document.path).string());
+  string path = SourcePathIdentity(document.path).string();
+  size_t line_start = LineStart(document.text, line);
+  size_t cursor = CursorOffset(document.text, line_start, character);
+  if (auto references = module_references.find(path); references != module_references.end())
+  {
+    const SModuleReference * reference = nullptr;
+    for (const SModuleReference & candidate : references->second)
+    {
+      if (cursor < candidate.start || cursor >= candidate.end) continue;
+      // An include may be analyzed in multiple modules with different settings.
+      if (reference && reference->target != candidate.target) return result;
+      reference = &candidate;
+    }
+    if (reference)
+    {
+      if (reference->target.empty()) return result;
+      const SDocument * target = FindOpenDocument(reference->target);
+      error_code ec;
+      if (!target && !filesystem::is_regular_file(reference->target, ec)) return result;
+      TJsonNode & location = result.Add().GetAsObject();
+      location.Add("uri", target ? target->uri : FileUri(reference->target));
+      AddRange(location, 0, 0, 0, 0);
+      return result;
+    }
+  }
+
+  auto document_it = document_symbols.find(path);
   if (document_it == document_symbols.end()) return result;
 
   string name;
   size_t name_start = 0;
-  if (!IdentifierAt(document, line, character, name, name_start)) return result;
+  if (!IdentifierAt(document, line_start, cursor, name, name_start)) return result;
   const SDocumentSymbol * target = nullptr;
   string target_owner;
   bool module_scope = (name_start >= 2) && (document.text[name_start - 2] == '@') && (document.text[name_start - 1] == '.');
@@ -880,21 +936,13 @@ TJsonNode ODqLanguageServer::DefinitionJson(const SDocument & document, int line
   }
   if (!target) return result;
 
-  const SDocument * target_document = nullptr;
+  const SDocument * target_document = FindOpenDocument(target->path);
   SDocument closed_document;
-  string target_path = SourcePathIdentity(target->path).string();
-  for (const auto & [uri, open_document] : documents)
-  {
-    if ((SourcePathIdentity(open_document.path).string() == target_path)
-        && (!target_document || (target_document->revision < open_document.revision)))
-    {
-      target_document = &open_document;
-    }
-  }
   if (!target_document)
   {
     ifstream input(target->path, ios::binary);
     closed_document.path = target->path;
+    closed_document.uri = FileUri(target->path);
     closed_document.text.assign(istreambuf_iterator<char>(input), istreambuf_iterator<char>());
     target_document = &closed_document;
   }
@@ -914,10 +962,8 @@ TJsonNode ODqLanguageServer::DefinitionJson(const SDocument & document, int line
     }
   }
   TJsonNode & location = result.Add().GetAsObject();
-  location.Add("uri", SymbolUri(*target, documents));
-  TJsonNode & range = location.Add("range").GetAsObject();
-  AddPosition(range, "start", target_line, target_character);
-  AddPosition(range, "end", target_line, target_character + Utf16TextWidth(target->name));
+  location.Add("uri", target_document->uri);
+  AddRange(location, target_line, target_character, target_line, target_character + Utf16TextWidth(target->name));
   return result;
 }
 
@@ -953,6 +999,7 @@ void ODqLanguageServer::Reanalyze()
   filesystem::path build_root;
   unordered_map<string, vector<SDiagnostic>> all_diagnostics;
   unordered_map<string, vector<SDocumentSymbol>> all_document_symbols;
+  unordered_map<string, vector<SModuleReference>> all_module_references;
   unordered_map<string, SSymbolListPtr> all_namespaces;
   unordered_map<string, unordered_map<string, SSymbolListPtr>> all_document_local_namespaces;
   unordered_set<string> all_module_namespaces;
@@ -986,6 +1033,11 @@ void ODqLanguageServer::Reanalyze()
       {
         all_document_symbols[symbol.path].push_back(symbol);
       }
+      for (const auto & [origin, references] : worker_result.module_references)
+      {
+        auto & all_references = all_module_references[origin];
+        all_references.insert(all_references.end(), references.begin(), references.end());
+      }
       for (const auto & [ns_name, ns_symbols] : worker_result.namespaces)
       {
         if ((ns_name == ".") || (ns_name == ".."))
@@ -1009,6 +1061,7 @@ void ODqLanguageServer::Reanalyze()
     }
   }
   document_symbols = std::move(all_document_symbols);
+  module_references = std::move(all_module_references);
   namespaces = std::move(all_namespaces);
   document_local_namespaces = std::move(all_document_local_namespaces);
   module_namespaces = std::move(all_module_namespaces);
@@ -1181,23 +1234,8 @@ void ODqLanguageServer::Handle(const TJsonNode & request)
     int line = position ? int(JsonInteger(JsonChild(*position, "line"), 0)) : 0;
     int character = position ? int(JsonInteger(JsonChild(*position, "character"), 0)) : 0;
     
-    size_t line_start = 0;
-    for (int l = 0; (l < line) && (line_start < document.text.size()); ++l)
-    {
-      size_t line_end = document.text.find('\n', line_start);
-      line_start = (line_end == string::npos ? document.text.size() : line_end + 1);
-    }
-    size_t line_end = document.text.find('\n', line_start);
-    if (line_end == string::npos) line_end = document.text.size();
-    
-    size_t cursor = line_start;
-    // LSP columns use UTF-16 code units, but method body offsets count bytes.
-    while (cursor < line_end && character > 0)
-    {
-      int bytes = Utf8CharBytes(static_cast<unsigned char>(document.text[cursor]));
-      cursor = min(line_end, cursor + bytes);
-      character -= (bytes == 4 ? 2 : 1);
-    }
+    size_t line_start = LineStart(document.text, line);
+    size_t cursor = CursorOffset(document.text, line_start, character);
     size_t prefix_start = cursor;
     while (prefix_start > line_start && IsIdentifierChar(document.text[prefix_start - 1]))
     {

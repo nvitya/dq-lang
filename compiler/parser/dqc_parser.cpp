@@ -538,13 +538,12 @@ void ODqCompParser::ParseModule()
   }
 }
 
-bool ODqCompParser::ParseUseModulePath(OModulePath & rpath)
+bool ODqCompParser::ParseUseModulePath(OModulePath & rpath, OScPosition & rend)
 {
   string path_text;
   string sid;
   bool path_started = false;
 
-  scf->SkipWhite();
   // Expand expressions while collecting the path; validate only the final text.
   while (true)
   {
@@ -600,6 +599,7 @@ bool ODqCompParser::ParseUseModulePath(OModulePath & rpath)
       break;
     }
     path_started = true;
+    scf->SaveCurPos(rend);
 
     // A directive on the next line may depend on symbols imported by this use.
     // Leave it for ParseModule(), after the module has populated the scope.
@@ -638,10 +638,22 @@ void ODqCompParser::ParseUseStatement()
 {
   while (true)  // for multiple use_blocks
   {
+    scf->SkipWhite();
+    OScPosition path_start;
+    OScPosition path_end;
+    scf->SaveCurPos(path_start);
     OModulePath use_path;
-    if (!ParseUseModulePath(use_path))
+    if (!ParseUseModulePath(use_path, path_end))
     {
       return;
+    }
+
+    OModule::SModuleReference * reference = nullptr;
+    if (g_opt.langserver_worker && path_start.scfile && path_start.scfile == path_end.scfile)
+    {
+      const OScFile & file = *path_start.scfile;
+      reference = &g_module->module_references.emplace_back(
+          file.fullpath, size_t(path_start.pos - file.pstart), size_t(path_end.pos - file.pstart), filesystem::path{});
     }
 
     string namespace_name;
@@ -781,31 +793,31 @@ void ODqCompParser::ParseUseStatement()
       Error(DQERR_INTRINSIC_NAME_RESERVED, namespace_name, &scpos_statement_start);
       return;
     }
+    bool repeated_use = false;
     if (g_namespaces.end() != g_namespaces.find(namespace_name))
     {
-      bool already_used = false;
-      for (OModuleUse * existing : g_module->used_modules)
+      const OModuleUse * existing = g_module->FindModuleUseByNamespace(namespace_name);
+      repeated_use = existing && existing->module && (existing->module->name == use_path.source_text)
+                 && (MUM_ALL == merge_mode) && symbol_names.empty() && !reexport;
+      if (!repeated_use)
       {
-        if (existing && existing->module
-            && (existing->namespace_name == namespace_name)
-            && (existing->module->name == use_path.source_text))
-        {
-          already_used = true;
-          break;
-        }
+        Error(DQERR_USE_NAMESPACE_CONFLICT, namespace_name, &scpos_statement_start);
+        return;
       }
-      if (already_used && (MUM_ALL == merge_mode) && symbol_names.empty() && !reexport)
-      {
-        if (more_use_blocks) continue;
-        break;
-      }
-      Error(DQERR_USE_NAMESPACE_CONFLICT, namespace_name, &scpos_statement_start);
-      return;
     }
 
     OModulePath current_module;
     string path_error;
-    if (!current_module.InitCurrent(CurrentSourcePath(), path_error))
+    bool valid_current = (!repeated_use || reference) && current_module.InitCurrent(CurrentSourcePath(), path_error);
+    bool resolved = valid_current && use_path.ResolveFrom(current_module, path_error);
+    if (reference && resolved) reference->target = use_path.source_path;
+    if (repeated_use)
+    {
+      if (more_use_blocks) continue;
+      break;
+    }
+
+    if (!valid_current)
     {
       OScPosition errpos;
       errpos.Assign(scpos_statement_start);
@@ -814,7 +826,7 @@ void ODqCompParser::ParseUseStatement()
       return;
     }
 
-    if (!use_path.ResolveFrom(current_module, path_error))
+    if (!resolved)
     {
       OScPosition errpos;
       errpos.Assign(scpos_statement_start);

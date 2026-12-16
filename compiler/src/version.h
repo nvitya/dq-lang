@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.102.4"
+#define DQ_COMPILER_VERSION  "0.102.5"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.102.5:
+  - VSCode plugin and langserver improvements (goto for `use` statements)
 v0.102.4:
   - dq-pkg v0.7: remove command implemented
   - DirRemove() handles symlink removal

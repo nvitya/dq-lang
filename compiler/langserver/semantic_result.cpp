@@ -290,8 +290,17 @@ bool WriteDqLanguageServerSemanticResult(const string & filename, bool success, 
   result.Add("formatVersion", 1);
   result.Add("success", success);
   TJsonNode & document_symbols = result.Add("documentSymbols").GetAsArray();
+  TJsonNode & module_references = result.Add("moduleReferences").GetAsArray();
   if (g_module)
   {
+    for (const OModule::SModuleReference & reference : g_module->module_references)
+    {
+      TJsonNode & entry = module_references.Add().GetAsObject();
+      entry.Add("origin", reference.origin);
+      entry.Add("start", static_cast<long long>(reference.start));
+      entry.Add("end", static_cast<long long>(reference.end));
+      entry.Add("target", reference.target.string());
+    }
     for (const ODecl * declaration : g_module->declarations)
     {
       if (!declaration) continue;

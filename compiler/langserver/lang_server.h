@@ -77,11 +77,19 @@ struct SWorkerDependency
 
 using SSymbolListPtr = shared_ptr<const vector<SDocumentSymbol>>;
 
+struct SModuleReference
+{
+  size_t start;
+  size_t end;
+  string target;
+};
+
 struct SWorkerResult
 {
   bool success = false;
   vector<SDiagnostic> diagnostics;
   vector<SDocumentSymbol> document_symbols;
+  unordered_map<string, vector<SModuleReference>> module_references;
   unordered_map<string, SSymbolListPtr> namespaces;
   unordered_set<string> module_namespaces;
   vector<filesystem::path> used_module_sources;
@@ -123,6 +131,7 @@ private:
   unordered_map<string, SStagedSource> staged_sources;
   unordered_map<string, SDocument> documents;
   unordered_map<string, vector<SDocumentSymbol>> document_symbols;
+  unordered_map<string, vector<SModuleReference>> module_references;
   unordered_map<string, SSymbolListPtr> namespaces;
   unordered_map<string, unordered_map<string, SSymbolListPtr>> document_local_namespaces;
   unordered_map<string, SCachedInterfaceSymbols> cached_interface_namespaces;
@@ -143,6 +152,7 @@ private:
   void PublishDiagnostics(const SDocument & document, const vector<SDiagnostic> & diagnostics);
   TJsonNode DocumentSymbolsJson(const SDocument & document) const;
   TJsonNode DefinitionJson(const SDocument & document, int line, int character) const;
+  const SDocument * FindOpenDocument(const string & path) const;
   const SDocumentSymbol * FindMethodOwner(const string & path, size_t cursor) const;
   void FlushPendingAnalysis();
   void Reanalyze();

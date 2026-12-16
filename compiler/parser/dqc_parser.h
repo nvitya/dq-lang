@@ -48,7 +48,7 @@ public:
   void ParseModule();
 
 public: // root level items
-  bool ParseUseModulePath(OModulePath & rpath);
+  bool ParseUseModulePath(OModulePath & rpath, OScPosition & rend);
   void ParseUseStatement();
   bool ParseUseSymbolList(const string & amodifier, vector<string> & rsymbol_names);
   void ParseRootTypeDecl();

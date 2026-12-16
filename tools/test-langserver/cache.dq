@@ -85,7 +85,7 @@ const INCLUDE_TEXT : rostr = 'const VALUE : int = 7\n'
 const EDITED_INCLUDE : rostr = 'const OTHER : int = 7\n'
 const MODULE_TEXT : rostr = '#include "./value.dqi"\n'
 const RESULT_LINE : rostr = 'var result : int = VALUE'
-const MAIN_TEXT : rostr = 'use lib\n' + RESULT_LINE + '\n'
+const MAIN_TEXT : rostr = 'use lib\n' + RESULT_LINE + '\nuse lib\n'
 
 struct SIncludeError:
     text : rostr
@@ -227,6 +227,16 @@ public
         m_client.Initialized()
         m_client.OpenDocument(m_main_uri, MAIN_TEXT)
         Require(not Analyze(), 'Unexpected diagnostics on initial analysis')
+        var definition : OJson = m_client.AwaitReply(m_client.DocumentRequest('definition', m_main_uri, 0, 5))
+        RequireDefinition(definition, m_module_uri)
+        var location : OJson = definition.Child(0)
+        var location_range : OJson = location.ChildByName('range')
+        var start : OJson = location_range.ChildByName('start')
+        var line : OJson = start.ChildByName('line')
+        var character : OJson = start.ChildByName('character')
+        Require(line.as_int == 0 and character.as_int == 0,
+                'Module definition did not point to the start of the file')
+        RequireDefinition(m_client.AwaitReply(m_client.DocumentRequest('definition', m_main_uri, 2, 5)), m_module_uri)
         var initial <- OInterfaceSnapshot(temporary)
         Require(not initial.Empty(), 'No cached module interfaces')
         RequireAbsent(root + '/unwritten', 'Analysis created the project output lock directory')
@@ -237,12 +247,13 @@ public
         m_client.OpenDocument(include_uri, INCLUDE_TEXT)
         Require(not Analyze(), 'Opening the include produced diagnostics')
         var cached <- OInterfaceSnapshot(temporary)
-        m_client.ChangeDocument(m_main_uri, MAIN_TEXT + '\n', 2)
+        m_client.ChangeDocument(m_main_uri, '\n' + MAIN_TEXT, 2)
         Require(not Analyze(), 'An unrelated edit produced diagnostics')
         Require(cached.Unchanged(temporary), 'An unrelated edit rebuilt unchanged module interfaces')
         var column : int = RESULT_LINE.IndexOf('VALUE')
-        RequireCompletion(m_client.AwaitReply(m_client.DocumentRequest('completion', m_main_uri, 1, column)), 'VALUE')
-        RequireDefinition(m_client.AwaitReply(m_client.DocumentRequest('definition', m_main_uri, 1, column)), include_uri)
+        RequireCompletion(m_client.AwaitReply(m_client.DocumentRequest('completion', m_main_uri, 2, column)), 'VALUE')
+        RequireDefinition(m_client.AwaitReply(m_client.DocumentRequest('definition', m_main_uri, 2, column)), include_uri)
+        RequireDefinition(m_client.AwaitReply(m_client.DocumentRequest('definition', m_main_uri, 1, 5)), m_module_uri)
         m_client.ChangeDocument(include_uri, INCLUDE_TEXT, 2)
         Require(not Analyze(), 'Identical buffer text produced diagnostics')
         Require(cached.Unchanged(temporary), 'Identical buffer text invalidated the cache')

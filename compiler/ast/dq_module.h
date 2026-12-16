@@ -73,7 +73,16 @@ private:
   typedef OModuleIntf  super;
 
 public:
+  struct SModuleReference
+  {
+    string origin;
+    size_t start;
+    size_t end;
+    filesystem::path target;
+  };
+
   vector<ODecl *>  declarations;
+  vector<SModuleReference> module_references;
   vector<OModuleIntf *>  loaded_modules;
   vector<OValSymFunc *>  imported_module_init_funcs;
   vector<string>   link_module_artifacts;

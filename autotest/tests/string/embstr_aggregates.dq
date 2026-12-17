@@ -1,0 +1,19 @@
+use libc/stdio
+
+struct SEntry:
+    id : uint
+    name : embstr(32)
+endstruct
+
+func *Main():
+    var entry : SEntry
+    entry = {1, 'first'}
+    printf("entry = %lu %s\n", entry.id, entry.name.pchar) //?check("entry", "1 first")
+
+    var source : embstr(16) = 'second'
+    entry = {id: 2, name: source}
+    var names : [2]embstr(4) = ['first', source]
+    source.Clear()
+    printf("copy = %lu %s\n", entry.id, entry.name.pchar) //?check("copy", "2 second")
+    printf("names = %s %s\n", names[0].pchar, names[1].pchar) //?check("names", "fir sec")
+endfunc

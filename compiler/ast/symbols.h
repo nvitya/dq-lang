@@ -709,6 +709,7 @@ public:
   static OExpr * FoldScalarExpr(OExpr * expr);
   static bool TryFoldScalarReplacement(OExpr * expr, OExpr ** rreplacement);
 
+  LlValue * GenerateAggregateElement(OScope * scope, OType * target);
   virtual LlValue * Generate(OScope * scope)
   {
     throw logic_error(std::format("Unhandled OExpr::Generate for \"{}\"", typeid(this).name()));

@@ -3268,14 +3268,32 @@ OIndirectCallExpr::~OIndirectCallExpr()
   }
 }
 
+LlValue * OExpr::GenerateAggregateElement(OScope * scope, OType * target)
+{
+  // Lazy embstr conversion leaves the source as a pointer or descriptor.
+  // Aggregate values need the destination's inline bytes instead.
+  auto * buffer = dynamic_cast<OTypeEmbStr *>(target->ResolveAlias());
+  if (!buffer || !buffer->maxlen) return Generate(scope);
+
+  OValueEmbStr constant(buffer, buffer->maxlen);
+  if (constant.CalculateConstant(this, false)) return constant.CreateLlConst();
+
+  LlType * type = buffer->GetLlType();
+  auto * storage = CreateEntryBlockAlloca(type, nullptr, "embstr.element");
+  ll_builder.CreateStore(llvm::Constant::getNullValue(type), storage);
+  buffer->GenerateStore(scope, storage, this);
+  return ll_builder.CreateLoad(type, storage);
+}
+
 LlValue * OArrayLit::Generate(OScope * scope)
 {
   // Create an undefined array value and insert elements one by one
   LlValue * ll_arr = llvm::UndefValue::get(ptype->GetLlType());
+  OType * elemtype = static_cast<OTypeArray *>(ResolvedType())->elemtype;
 
   for (size_t i = 0; i < elements.size(); ++i)
   {
-    LlValue * ll_val = elements[i]->Generate(scope);
+    LlValue * ll_val = elements[i]->GenerateAggregateElement(scope, elemtype);
     ll_arr = ll_builder.CreateInsertValue(ll_arr, ll_val, {(unsigned)i});
   }
 
@@ -3323,7 +3341,8 @@ LlValue * OStructLit::Generate(OScope * scope)
   }
   for (OStructLitEntry & entry : entries)
   {
-    result = ll_builder.CreateInsertValue(result, entry.value->Generate(scope), entry.ll_path);
+    LlValue * value = entry.value->GenerateAggregateElement(scope, entry.field->ptype);
+    result = ll_builder.CreateInsertValue(result, value, entry.ll_path);
   }
   return result;
 }

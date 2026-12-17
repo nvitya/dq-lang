@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.102.7"
+#define DQ_COMPILER_VERSION  "0.103.0"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.103.0:
+  - Compiler crash fix for struct literals with embstr(n)
 v0.102.7:
   - VSCode Plugin: function body completition with ctrl+shift+c
   - VSCode Plugin: function body and declaration jump with ctrl+shift+up/down

@@ -5,8 +5,11 @@
 //?check('slice-formatter', '|é   |0007| true')
 //?check('slice-embstr', '|é   |0007|')
 //?check('slice-embstr-alias', '|é   |0007|')
+//?check('setfmt-embstr-alias', '|é   |0008|')
+//?check('setfmt-bounded', '0 abcde')
 //?check('slice-unterminated', '42!')
 //?check('slice-empty', '42!')
+//?check('setfmt-empty-length', 0)
 //?check('slice-source-types', '567')
 //?check('slice-exception', '|é   |0007|')
 main = 'tf_slice.dq'

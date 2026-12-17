@@ -47,6 +47,7 @@ except for the explicitly Unicode-oriented members `.wclen` and `.wchar[...]`.
 | [`.RPad(length, fill)`](#lpad-and-rpad) | `*` | `str` | Copy with padding on the right |
 | [`.RTrim()`](#trim-ltrim-and-rtrim)<br>[`.RTrim(set)`](#trim-ltrim-and-rtrim) | `*` | `str` | Copy without matching bytes at the right end |
 | [`.Set(value)`](#set) | `str`, `embstr` | — | Replace the contents |
+| [`.SetFmt(fmt, args)`](#setfmt) | `str`, `embstr` | — | Replace the contents with formatted text |
 | [`.SetCapacity(capacity)`](#setcapacity-and-compact) | `str` | — | Set capacity, shortening the text if necessary |
 | [`.SetLength(length, fill)`](#setlength-and-truncate) | `str` | — | Resize, filling new bytes with a `char` |
 | [`.StartsWith(prefix)`](#contains-startswith-and-endswith) | `*` | `bool` | Test the beginning of the text |
@@ -540,6 +541,22 @@ var text : str = "value="
 text.AddFmt("{:04X}", [255]) // "value=00FF"
 var buffer : embstr(16)
 buffer.AddFmt("{} items", [3]) // "3 items"
+```
+
+### .SetFmt
+
+```text
+.SetFmt(fmt : strslice, args : varargs)
+```
+
+`.SetFmt(fmt, args)` clears the string before evaluating the formatting
+arguments and appending the result with `.AddFmt()`. It works on both `str` and
+`embstr(N)`. Dynamic strings reuse their capacity when possible, and embedded
+strings truncate the output to fit.
+
+```dq
+var text : str = "old value"
+text.SetFmt("value={:04X}", [255]) // "value=00FF"
 ```
 
 ### .Prepend and .Insert

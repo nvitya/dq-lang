@@ -66,7 +66,8 @@ enum EEmbStrMethod
   ESM_PREPEND,
   ESM_INSERT,
   ESM_DELETE,
-  ESM_ADDFMT
+  ESM_ADDFMT,
+  ESM_SETFMT
 };
 
 // OTypeEmbStr: embedded, null-terminated string type

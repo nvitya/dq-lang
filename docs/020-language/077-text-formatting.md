@@ -469,6 +469,7 @@ The same placeholders and `varargs` argument syntax work with each API:
 | [`Format(fmt, args)`](#format) | A new `str` | Implicit `sys`; requires dynamic-string support |
 | [`.AddFmt(fmt, args)` on `str`](#addfmt) | Appends to a dynamic string | Requires dynamic-string support |
 | [`.AddFmt(fmt, args)` on `embstr`](#addfmt) | Appends to a fixed buffer | Works without dynamic-string support |
+| [`.SetFmt(fmt, args)`](075-string-functions.md#setfmt) | Replaces the contents of a `str` or `embstr` | Works without dynamic-string support for `embstr` |
 | [`Exception(fmt, args)`](#exception-messages) | Exception message | Requires exception support |
 
 The `fmt` parameter is `strslice`: literals, `str`, `rostr`, `embstr`, and
@@ -621,7 +622,7 @@ PrintLn("{:d}", [b]) // = "<b-f!>": a Boolean with a numeric placeholder
 
 ### Low-Level Formatter Flags
 
-`Format()`, `.AddFmt()`, and the print helpers do not return a formatting status.
+`Format()`, `.AddFmt()`, `.SetFmt()`, and the print helpers do not return a formatting status.
 For direct control, `rtl/textformat` exposes `OTextFormatter`, which writes
 through an `OTextSink` such as `OTextSinkEmbStr`, `OTextSinkStr`, or
 `OTextSinkStdOut`. Its `.flags` records `DQFMT_FMT_ERROR` for malformed braces

@@ -2204,10 +2204,10 @@ OExpr * ODqCompParserExpr::ParseEmbStrMethod(OExpr * receiver_expr, OLValueExpr 
     method = ESM_APPEND;
     source_arg_index = 0;
   }
-  else if ("AddFmt" == membername)
+  else if ("AddFmt" == membername || "SetFmt" == membername)
   {
     if (!check_count(2, 2)) return free_and_fail();
-    method = ESM_ADDFMT;
+    method = ("SetFmt" == membername ? ESM_SETFMT : ESM_ADDFMT);
     argtypes.push_back(g_builtins->type_strslice);
     argtypes.push_back(g_builtins->type_varargs);
     if (!EnsureTextFormatRtlUse()) return free_and_fail();
@@ -2253,7 +2253,7 @@ OExpr * ODqCompParserExpr::ParseEmbStrMethod(OExpr * receiver_expr, OLValueExpr 
     if (i < argtypes.size())
     {
       uint32_t flags = EXPCF_GENERATE_ERRORS;
-      if (ESM_ADDFMT == method) flags |= EXPCF_ALLOW_VARARGS;
+      if (argtypes[i] == g_builtins->type_varargs) flags |= EXPCF_ALLOW_VARARGS;
       if (!ConvertExprToType(argtypes[i], &argexpr, flags))
       {
         delete argexpr;
@@ -2380,10 +2380,10 @@ OExpr * ODqCompParserExpr::ParseStringMethod(OExpr * receiver_expr, OLValueExpr 
     source_arg_index = 0;
     argtypes.push_back(g_builtins->type_strslice);
   }
-  else if ("AddFmt" == membername)
+  else if ("AddFmt" == membername || "SetFmt" == membername)
   {
     if (!check_count(2, 2)) return free_and_fail();
-    method = STRM_ADDFMT;
+    method = ("SetFmt" == membername ? STRM_SETFMT : STRM_ADDFMT);
     argtypes.push_back(g_builtins->type_strslice);
     argtypes.push_back(g_builtins->type_varargs);
     if (!EnsureTextFormatRtlUse()) return free_and_fail();
@@ -2595,7 +2595,7 @@ OExpr * ODqCompParserExpr::ParseStringMethod(OExpr * receiver_expr, OLValueExpr 
     if (i < argtypes.size())
     {
       uint32_t flags = EXPCF_GENERATE_ERRORS | EXPCF_ALLOW_LAZY_EMBSTR;
-      if (STRM_ADDFMT == method) flags |= EXPCF_ALLOW_VARARGS;
+      if (argtypes[i] == g_builtins->type_varargs) flags |= EXPCF_ALLOW_VARARGS;
       if (!ConvertExprToType(argtypes[i], &argexpr, flags))
       {
         delete argexpr;

@@ -1,0 +1,81 @@
+// Generic Single Producer - Single Consumer FIFO Buffer
+
+object OSpscFifo:
+private
+    bufstart  : ^byte
+    bufend    : ^byte
+
+    m_bufsize   : uint
+    m_elemcount : uint
+    m_elemsize  : uint
+
+    m_writeptr     : ^byte
+    m_readptr_real : ^byte
+    m_readptr      : ^byte
+
+public
+    func *Create(aelemsize : uint, aelemcount : uint) ..
+    func *Destroy() ..
+    func Reset() ..
+    func ReadNext() -> ^byte ..
+    func Write(adata : pointer) -> bool ..
+
+    property readptr  : ^byte  read m_readptr
+    property writeptr : ^byte  read m_writeptr
+
+endobject
+
+
+implementation
+
+
+func OSpscFifo.*Create(aelemsize : uint, aelemcount : uint):
+    m_elemsize  = aelemsize
+    m_elemcount = aelemcount
+    m_bufsize   = m_elemsize * m_elemcount
+    bufstart = ^byte(@sys.MemAlloc(m_bufsize))
+    bufend = bufstart[m_bufsize]
+    Reset()
+endfunc
+
+func OSpscFifo.*Destroy():
+    @sys.MemFree(bufstart)
+endfunc
+
+func OSpscFifo.Reset():
+    m_writeptr     = bufstart
+    m_readptr_real = bufstart
+    m_readptr      = nil
+endfunc
+
+
+func OSpscFifo.ReadNext() -> ^byte:
+    if m_readptr_real == m_writeptr:
+        m_readptr = nil  // was empty already
+    else:
+        m_readptr_real = m_readptr_real + m_elemsize
+        if m_readptr_real >= bufend:
+            m_readptr_real = bufstart // wrap-around
+        endif
+        if m_readptr_real == m_writeptr:
+            m_readptr = nil  // empty
+        else:
+            m_readptr = m_readptr_real
+        endif
+    endif
+    return m_readptr
+endfunc
+
+func OSpscFifo.Write(adata : pointer) -> bool:
+    var nextwp : ^byte = m_writeptr + m_elemsize
+    if nextwp >= bufend:
+        nextwp = bufstart
+    endif
+    if nextwp == m_readptr_real:
+        return false  // buffer full when the next position is the readptr
+    endif
+    @sys.MemCopy(m_writeptr, adata, m_elemsize)
+    m_writeptr = nextwp
+    m_readptr = m_readptr_real // m_readptr might have been nil before
+    return true
+endfunc

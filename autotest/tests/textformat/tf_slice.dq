@@ -5,6 +5,10 @@ func AppendSlice(dest : embstr, fmt : strslice):
     dest.AddFmt(fmt, ['é', 7])
 endfunc
 
+func SetSlice(dest : embstr, fmt : strslice, args : varargs):
+    dest.SetFmt(fmt, args)
+endfunc
+
 #ifdef DYNSTRINGS
 var shared_format : str
 
@@ -34,6 +38,12 @@ func *Main():
     text.Clear()
     AppendSlice(text, fmt)
     PrintLn('slice-embstr-alias = {}', [text]) //?check('slice-embstr-alias', '|é   |0007|')
+    SetSlice(text, fmt, ['é', 8])
+    PrintLn('setfmt-embstr-alias = {}', [text]) //?check('setfmt-embstr-alias', '|é   |0008|')
+
+    var bounded : embstr(8) = 'old'
+    bounded.SetFmt('{} {}', [bounded.length, 'abcdefg'])
+    PrintLn('setfmt-bounded = {}', [bounded]) //?check('setfmt-bounded', '0 abcde')
 
     // This buffer has no zero terminator anywhere in its storage.
     var raw : [4]char = ['{', '}', '!', '!']
@@ -44,6 +54,8 @@ func *Main():
     var empty : strslice = fmt[0:0]
     text.AddFmt(empty, [])
     PrintLn('slice-empty = {}', [text]) //?check('slice-empty', '42!')
+    text.SetFmt(empty, [])
+    PrintLn('setfmt-empty-length = {}', [text.length]) //?check('setfmt-empty-length', 0)
 
     var pointer_fmt : ^char = '{}'
     var readonly_fmt : rostr = pointer_fmt
@@ -68,6 +80,10 @@ func *Main():
     dynamic_text.Clear()
     dynamic_text.AddFmt(fmt, ['é', 7])
     PrintLn('slice-str = {}', [dynamic_text]) //?check('slice-str', '|é   |0007|')
+    dynamic_text.Reserve(128)
+    var capacity : int = dynamic_text.capacity
+    dynamic_text.SetFmt(fmt, ['é', dynamic_text.length])
+    PrintLn('setfmt-str = {} {}', [dynamic_text, dynamic_text.capacity == capacity]) //?check('setfmt-str', '|é   |0000| true')
 
     shared_format = '|{}|'
     var refs : int = shared_format.refcount

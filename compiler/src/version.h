@@ -11,10 +11,13 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.103.0"
+#define DQ_COMPILER_VERSION  "0.103.1"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.103.1:
+  - .SetFmt() method added to str and embstr(n) types
+  - collections/spscfifo module created
 v0.103.0:
   - Compiler crash fix for struct literals with embstr(n)
 v0.102.7:

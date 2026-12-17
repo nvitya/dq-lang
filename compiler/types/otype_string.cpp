@@ -679,7 +679,12 @@ LlValue * OTypeDynString::GenerateMethodCall(OScope * scope, OLValueExpr * recei
     case STRM_POP_FIRST_CHAR:
       return CallDynStrFunc(scope, "DynStrPopFirstChar", {straddr});
     case STRM_ADDFMT:
+    case STRM_SETFMT:
     {
+      if (STRM_SETFMT == method)
+      {
+        CallDynStrFunc(scope, "DynStrClear", {straddr, LlBool(false)});
+      }
       LlValue * arg0_val = args[0]->Generate(scope);
       LlValue * arg1_val = args[1]->Generate(scope);
       CallTextFormatFunc(scope, "DynStrAddFmt", {straddr, arg0_val, arg1_val});

@@ -423,7 +423,12 @@ LlValue * OTypeEmbStr::GenerateMethodCall(OScope * scope, LlValue * embstraddr,
     }
 
     case ESM_ADDFMT:
+    case ESM_SETFMT:
     {
+      if (ESM_SETFMT == method)
+      {
+        CallEmbStrFunc(scope, "EmbStrClear", {dstdesc});
+      }
       LlValue * arg0_val = args[0]->Generate(scope);
       LlValue * arg1_val = args[1]->Generate(scope);
       return CallTextFormatFunc(scope, "EmbStrAddFmt", {dstdesc, arg0_val, arg1_val});

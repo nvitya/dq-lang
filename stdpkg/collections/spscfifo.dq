@@ -1,9 +1,10 @@
 // Generic Single Producer - Single Consumer FIFO Buffer
 
 object OSpscFifo:
-private
+protected
     bufstart  : ^byte
     bufend    : ^byte
+    heapused  : bool
 
     m_bufsize   : uint
     m_elemcount : uint
@@ -14,14 +15,18 @@ private
     m_readptr      : ^byte
 
 public
-    func *Create(aelemsize : uint, aelemcount : uint) ..
+    func *Create(aelemsize : uint, aelemcount : uint) [[overload]] ..
+    func *Create(aelemsize : uint, abufstart : pointer, abuflen : uint) [[overload]] ..  // heapless version
     func *Destroy() ..
     func Reset() ..
     func ReadNext() -> ^byte ..
     func Write(adata : pointer) -> bool ..
 
-    property readptr  : ^byte  read m_readptr
-    property writeptr : ^byte  read m_writeptr
+    property readptr   : ^byte  read m_readptr
+    property writeptr  : ^byte  read m_writeptr
+    property elemsize  : uint   read m_elemsize
+    property elemcount : uint   read m_elemcount
+    property bufsize   : uint   read m_bufsize
 
 endobject
 
@@ -29,17 +34,30 @@ endobject
 implementation
 
 
-func OSpscFifo.*Create(aelemsize : uint, aelemcount : uint):
+func OSpscFifo.*Create(aelemsize : uint, aelemcount : uint)  [[overload]]:
     m_elemsize  = aelemsize
     m_elemcount = aelemcount
     m_bufsize   = m_elemsize * m_elemcount
     bufstart = ^byte(@sys.MemAlloc(m_bufsize))
     bufend = bufstart[m_bufsize]
+    heapused = true
+    Reset()
+endfunc
+
+func OSpscFifo.*Create(aelemsize : uint, abufstart : pointer, abuflen : uint)  [[overload]]:
+    m_elemsize  = aelemsize
+    m_elemcount = abuflen div m_elemsize
+    m_bufsize   = m_elemsize * m_elemcount
+    bufstart = ^byte(abufstart)
+    bufend = bufstart[m_bufsize]
+    heapused = false
     Reset()
 endfunc
 
 func OSpscFifo.*Destroy():
-    @sys.MemFree(bufstart)
+    if heapused:
+        @sys.MemFree(bufstart)
+    endif
 endfunc
 
 func OSpscFifo.Reset():
@@ -47,7 +65,6 @@ func OSpscFifo.Reset():
     m_readptr_real = bufstart
     m_readptr      = nil
 endfunc
-
 
 func OSpscFifo.ReadNext() -> ^byte:
     if m_readptr_real == m_writeptr:

@@ -4,11 +4,14 @@ use threads
 use time
 
 struct STest:
-    id   : uint
-    name : embstr(32)
+    id    : uint
+    batch : uint
+    name  : embstr(32)
 endstruct
 
-var gfifo : OSpscFifo
+var fifobuf : [8] STest
+
+var gfifo <- OSpscFifo(SizeOf(STest), %fifobuf, SizeOf(fifobuf))
 
 object OProducer(OThread):
     st : STest
@@ -18,16 +21,20 @@ object OProducer(OThread):
         PrintLn('Producer Thread Started')
 
         st.id = 1
-        while st.id <= 10:
-            st.name.SetFmt('ID={}', st.id)
-            gfifo.Write(%st)
-            st.name.SetFmt('IDx10={}', st.id * 10)
-            gfifo.Write(%st)
-            st.name.SetFmt('IDx100={}', st.id * 100)
-            gfifo.Write(%st)
-
-            ++st.id
-            SleepSecs(0.2)
+        st.batch = 1
+        var msgcnt : uint = 1
+        while st.batch <= 10:
+            st.name.SetFmt('MSGCNT={}', [msgcnt])
+            if gfifo.Write(%st):
+                ++st.id
+                ++msgcnt
+            else:
+                if st.id <> 1:
+                    ++st.batch
+                    st.id = 1
+                endif
+                SleepMillis(20)
+            endif
         endwhile
 
         st.id = 0
@@ -43,9 +50,9 @@ endobject
 var prod <- OProducer()
 
 func *Main():
-    PrintLn('SpscFifo Test')
+    PrintLn('GenDataQueue test')
 
-    gfifo = new OSpscFifo(SizeOf(STest), 8)
+    //gfifo = new OSpscFifo(SizeOf(STest), 8)  // alternative constructor allocating data buffer on heap
 
     prod.StartSelf(nil)
 
@@ -55,14 +62,15 @@ func *Main():
     while true:
         pst = ^STest(gfifo.readptr)
         if pst <> nil:
-            PrintLn('Consumer receive: {}, "{}"', [pst.id, pst.name])
+            PrintLn('Consumer receive: BATCH={}, ID={}, "{}"', [pst.batch, pst.id, pst.name])
             if pst.id == 0:
                 break
             endif
             gfifo.ReadNext()
         else:
-            SleepMillis(20)
+            // move the sleep here for a real application
         endif
+        SleepMillis(5)  // we now sleep here in every cycle for more interesting output
     endwhile
 
     PrintLn('Test finished.')

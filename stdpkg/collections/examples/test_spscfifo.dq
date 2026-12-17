@@ -1,0 +1,69 @@
+use print
+use collections/spscfifo
+use threads
+use time
+
+struct STest:
+    id   : uint
+    name : embstr(32)
+endstruct
+
+var gfifo : OSpscFifo
+
+object OProducer(OThread):
+    st : STest
+
+    func Run(aarg : pointer) -> pointer  [[override]]:
+        use *
+        PrintLn('Producer Thread Started')
+
+        st.id = 1
+        while st.id <= 10:
+            st.name.SetFmt('ID={}', st.id)
+            gfifo.Write(%st)
+            st.name.SetFmt('IDx10={}', st.id * 10)
+            gfifo.Write(%st)
+            st.name.SetFmt('IDx100={}', st.id * 100)
+            gfifo.Write(%st)
+
+            ++st.id
+            SleepSecs(0.2)
+        endwhile
+
+        st.id = 0
+        st.name = 'END_MARK'
+        gfifo.Write(%st)
+
+        PrintLn('Producer finished.')
+
+        return nil
+    endfunc
+endobject
+
+var prod <- OProducer()
+
+func *Main():
+    PrintLn('SpscFifo Test')
+
+    gfifo = new OSpscFifo(SizeOf(STest), 8)
+
+    prod.StartSelf(nil)
+
+    PrintLn('Waiting producer messages...')
+
+    var pst : ^STest
+    while true:
+        pst = ^STest(gfifo.readptr)
+        if pst <> nil:
+            PrintLn('Consumer receive: {}, "{}"', [pst.id, pst.name])
+            if pst.id == 0:
+                break
+            endif
+            gfifo.ReadNext()
+        else:
+            SleepMillis(20)
+        endif
+    endwhile
+
+    PrintLn('Test finished.')
+endfunc

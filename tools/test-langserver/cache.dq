@@ -172,6 +172,46 @@ private
         endfor
     endfunc
 
+    func CheckParameterCompletion(root : str):
+        use *
+        const PREFIX : rostr = 'aele'
+        const SOURCE : rostr = '''
+            object OQueue:
+                elemsize : uint
+                func *Create(aelemsize : uint, aelemcount : uint):
+                    elemsize = \{PREFIX} // constructor
+                endfunc
+            endobject
+
+            func Pick(aelemint : int) -> int [[overload]]:
+                subfn Read(aelemread : int) -> int { return \{PREFIX} }
+                return \{PREFIX} // enclosing function
+            endfunc
+
+            func Pick(aelemfloat : float) -> int [[overload]] { return \{PREFIX} }
+            '''
+        var uri : str = FileUri(root + '/queue.dq')
+        m_client.OpenDocument(uri, SOURCE)
+        var lines : [*]str = StrSplit(SOURCE, '\n')
+        var site : int = 0
+        for line : int = 0 count lines.length:
+            var start : int = lines[line].IndexOf(PREFIX + ' ')
+            if start < 0:
+                continue
+            endif
+            var reply : OJson = m_client.AwaitReply(m_client.DocumentRequest('completion', uri, line, start + PREFIX.length))
+            RequireCompletion(reply, 'aelemsize', site == 0)
+            RequireCompletion(reply, 'aelemcount', site == 0)
+            RequireCompletion(reply, 'aelemint', site == 1 or site == 2)
+            RequireCompletion(reply, 'aelemread', site == 1)
+            RequireCompletion(reply, 'aelemfloat', site == 3)
+            RequireCompletion(reply, 'elemsize', site == 0)
+            ++site
+        endfor
+        Require(site == 4, 'Expected four parameter completion sites')
+        m_client.CloseDocument(uri)
+    endfunc
+
     func CheckEmbeddedArrayDiagnostics(root : str):
         use *
         const SOURCE : rostr = '''
@@ -349,6 +389,7 @@ public
         m_client.CloseDocument(m_module_uri)
         Require(not Analyze(), 'Closing the module overlay did not clear diagnostics')
         CheckMethodCompletion(root)
+        CheckParameterCompletion(root)
         CheckEmbeddedArrayDiagnostics(root)
         CheckInactiveRegions(root)
         m_client.AwaitReply(m_client.Shutdown())
@@ -373,5 +414,5 @@ func RunCache(compiler : str, source_root : str):
         DirRemoveTree(root)
     endtry
     Require(failure == '', failure)
-    PrintLn('PASS: persistent interfaces, stable overlays, include invalidation, recovery, no output locks, method completion, and embedded array diagnostics')
+    PrintLn('PASS: persistent interfaces, stable overlays, include invalidation, recovery, no output locks, scoped completion, and embedded array diagnostics')
 endfunc

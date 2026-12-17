@@ -1,6 +1,7 @@
 const path = require("path");
 const vscode = require("vscode");
 const { LanguageServers } = require("./language-servers");
+const { functionAction } = require("./function-navigation");
 const { blockCloserForHeader, hasIndentedBodyLine } = require("./block-closer");
 
 let languageServers;
@@ -38,12 +39,32 @@ function appendBlockCloser(event) {
   });
 }
 
+async function navigateFunction(create) {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || editor.document.languageId !== "dq") return;
+  const { document, options } = editor;
+  const text = document.getText();
+  const indent = options.insertSpaces ? " ".repeat(options.tabSize) : "\t";
+  const eol = document.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n";
+  const action = functionAction(text, document.offsetAt(editor.selection.active), create, indent, eol);
+  if (action.message) return vscode.window.showInformationMessage(action.message);
+  if (action.append) {
+    const applied = await editor.edit(edit => edit.insert(document.positionAt(text.length), action.append));
+    if (!applied) return vscode.window.showErrorMessage("Could not insert the function body.");
+  }
+  const target = document.positionAt(action.cursor);
+  editor.selection = new vscode.Selection(target, target);
+  editor.revealRange(editor.selection, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+}
+
 async function activate(context) {
   languageServers = new LanguageServers(context);
   context.subscriptions.push(vscode.workspace.onDidChangeTextDocument(appendBlockCloser));
   const ready = languageServers.start();
 
   context.subscriptions.push(
+    vscode.commands.registerCommand("dq.createImplementation", () => navigateFunction(true)),
+    vscode.commands.registerCommand("dq.switchDeclaration", () => navigateFunction(false)),
     vscode.commands.registerCommand("dq.runCurrentFile", async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor || editor.document.languageId !== "dq") {

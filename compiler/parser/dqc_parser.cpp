@@ -1856,16 +1856,7 @@ void ODqCompParser::ReadFunctionBody(OValSymFunc * bodyfunc)
     return;
   }
 
-  bool track_body = g_opt.langserver_worker && bodyfunc->receiver_arg;
-  if (track_body) scf->SaveCurPos(bodyfunc->scpos_body_start);
-  string block_end;
-  ReadStatementBlock(bodyfunc->body, "endfunc", track_body ? &block_end : nullptr);
-  if (track_body)
-  {
-    if (block_end.empty()) scf->SaveCurPos(bodyfunc->scpos_body_end);
-    else bodyfunc->scpos_body_end = scf->prevpos;
-  }
-
+  ReadFunctionStatementBlock(*bodyfunc, "endfunc");
   bodyfunc->scpos_endfunc = scf->prevpos;
   bodyfunc->has_body = true;
   bodyfunc->UpdateTrivialBodyFlags();
@@ -1878,6 +1869,19 @@ void ODqCompParser::ReadFunctionBody(OValSymFunc * bodyfunc)
   ValidateConstructorEmbeddedObjects(bodyfunc);
 
   curvsfunc = nullptr;
+}
+
+void ODqCompParser::ReadFunctionStatementBlock(OValSymFunc & function, const char * closer)
+{
+  bool track_body = g_opt.langserver_worker;
+  if (track_body) scf->SaveCurPos(function.scpos_body_start);
+  string block_end;
+  ReadStatementBlock(function.body, closer, track_body ? &block_end : nullptr);
+  if (track_body)
+  {
+    if (block_end.empty()) scf->SaveCurPos(function.scpos_body_end);
+    else function.scpos_body_end = scf->prevpos;
+  }
 }
 
 void ODqCompParser::DeclareFunctionSymbol(OValSymFunc * fn, OScope * decl_scope, bool ahidden_decl)
@@ -2793,7 +2797,7 @@ void ODqCompParser::ParseSubFunction()
   loop_depth = 0;
   except_depth = 0;
   curvsfunc = fn;
-  ReadStatementBlock(fn->body, "endsubfn");
+  ReadFunctionStatementBlock(*fn, "endsubfn");
   fn->scpos_endfunc = scf->prevpos;
   fn->has_body = true;
   fn->UpdateTrivialBodyFlags();

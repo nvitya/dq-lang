@@ -19,6 +19,17 @@ This folder contains a VSCode extension for `.dq`, `.dqh`, and `.dqi` files. It 
 
 Rainbow bracket coloring is limited to `(` and `)`. Square brackets still match and autoclose, but they do not affect rainbow nesting.
 
+## Function shortcuts
+
+Press **Ctrl+Shift+C** on a forward declaration ending in `..` to append its
+implementation to the current file. The cursor moves into the empty body.
+For methods, the extension adds the type name, for example `func OQueue.*Create()`.
+If a matching body already exists, the shortcut opens it.
+
+Press **Ctrl+Shift+Up** or **Ctrl+Shift+Down** on a declaration or anywhere
+inside a function to switch between the two locations in the current file.
+Both shortcuts use the current editor contents, including unsaved edits.
+
 ## Language server
 
 The extension follows each folder's **default build task** when it directly runs

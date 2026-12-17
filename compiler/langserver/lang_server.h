@@ -55,6 +55,7 @@ struct SDocumentSymbol
     string path;
     size_t start;
     size_t end;
+    vector<string> parameters;
   };
 
   string path;
@@ -63,7 +64,7 @@ struct SDocumentSymbol
   int kind = 13;
   int line = 1;
   int column = 1;
-  optional<SBody> body;
+  vector<SBody> bodies;
   vector<SDocumentSymbol> children;
 };
 
@@ -161,7 +162,6 @@ private:
   TJsonNode DocumentSymbolsJson(const SDocument & document) const;
   TJsonNode DefinitionJson(const SDocument & document, int line, int character) const;
   const SDocument * FindOpenDocument(const string & path) const;
-  const SDocumentSymbol * FindMethodOwner(const string & path, size_t cursor) const;
   void FlushPendingAnalysis();
   void Reanalyze();
   bool IsWorkerCacheFresh(const SWorkerResult & cached) const;

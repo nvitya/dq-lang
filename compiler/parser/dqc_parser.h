@@ -95,6 +95,7 @@ protected:
   bool    ValidateFunctionDecl(OValSymFunc * vsfunc, bool aallow_external, const string & aowner_desc);
   void    ConsumeFunctionDeclarationEnd(bool has_body, const string & what);
   void    ReadFunctionBody(OValSymFunc * bodyfunc);
+  void    ReadFunctionStatementBlock(OValSymFunc & function, const char * closer);
   void    DeclareFunctionSymbol(OValSymFunc * fn, OScope * decl_scope, bool ahidden_decl);
   void    DeclareOverloadSet(OValSymOverloadSet * ovset, OScope * decl_scope, bool ahidden_decl);
   bool    ResolveForwardDecl(OValSymFunc * fwdfunc, OValSymFunc *& vsfunc, OScope * body_parent_scope,

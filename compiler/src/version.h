@@ -11,10 +11,14 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.102.6"
+#define DQ_COMPILER_VERSION  "0.102.7"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.102.7:
+  - VSCode Plugin: function body completition with ctrl+shift+c
+  - VSCode Plugin: function body and declaration jump with ctrl+shift+up/down
+  - Language server fix: completition list includes function arguments
 v0.102.6:
   - Language server and VSCode plugin improvement: highlighting inactive #if... #endif regions
 v0.102.5:

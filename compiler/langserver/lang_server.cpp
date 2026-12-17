@@ -226,13 +226,25 @@ static bool ReadDocumentSymbol(const TJsonNode & json_symbol, SDocumentSymbol & 
   rsymbol.kind = int(JsonInteger(JsonChild(json_symbol, "kind"), 13));
   rsymbol.line = int(JsonInteger(JsonChild(json_symbol, "line"), 1));
   rsymbol.column = int(JsonInteger(JsonChild(json_symbol, "column"), 1));
-  if (const TJsonNode * body = JsonChild(json_symbol, "body"); body && JsonString(*body, "path", path))
+  if (const TJsonNode * bodies = JsonChild(json_symbol, "bodies"); bodies && bodies->GetKind() == nkArray)
   {
-    auto start = JsonInteger(JsonChild(*body, "start"), -1);
-    auto end = JsonInteger(JsonChild(*body, "end"), -1);
-    if (start >= 0 && end >= start)
+    for (int index = 0; index < bodies->GetCount(); ++index)
     {
-      rsymbol.body = {SourcePathIdentity(path).string(), size_t(start), size_t(end)};
+      const TJsonNode & body = bodies->Child(index);
+      if (!JsonString(body, "path", path)) continue;
+      auto start = JsonInteger(JsonChild(body, "start"), -1);
+      auto end = JsonInteger(JsonChild(body, "end"), -1);
+      if (start < 0 || end < start) continue;
+      SDocumentSymbol::SBody & scope = rsymbol.bodies.emplace_back(
+          SourcePathIdentity(path).string(), size_t(start), size_t(end), vector<string>());
+      if (const TJsonNode * parameters = JsonChild(body, "parameters"); parameters && parameters->GetKind() == nkArray)
+      {
+        for (int param_index = 0; param_index < parameters->GetCount(); ++param_index)
+        {
+          const TJsonNode & parameter = parameters->Child(param_index);
+          if (parameter.GetKind() == nkString) scope.parameters.push_back(parameter.GetAsString());
+        }
+      }
     }
   }
   const TJsonNode * json_children = JsonChild(json_symbol, "children");
@@ -1172,23 +1184,6 @@ static int DocumentSymbolToCompletionKind(int kind)
   return 6; // Variable default
 }
 
-const SDocumentSymbol * ODqLanguageServer::FindMethodOwner(const string & path, size_t cursor) const
-{
-  auto worker = worker_cache.find(path);
-  if (worker == worker_cache.end()) return nullptr;
-  for (const SDocumentSymbol & symbol : worker->second.document_symbols)
-  {
-    for (const SDocumentSymbol & member : symbol.children)
-    {
-      if (member.body && member.body->path == path && member.body->start <= cursor && cursor <= member.body->end)
-      {
-        return &symbol;
-      }
-    }
-  }
-  return nullptr;
-}
-
 void ODqLanguageServer::Handle(const TJsonNode & request)
 {
   string method;
@@ -1379,19 +1374,43 @@ void ODqLanguageServer::Handle(const TJsonNode & request)
       // Unqualified lookup contains the merged core scopes and every module imported with `use`.
       // Keep type member scopes out: they are recorded in `namespaces` too for member completion.
       unordered_set<string> completed_names;
+      auto add_symbol = [&](const string & name, int kind)
+      {
+        if (completed_names.insert(name).second) AddCompletionItem(result, name, DocumentSymbolToCompletionKind(kind));
+      };
       auto add_symbols = [&](const vector<SDocumentSymbol> * symbols)
       {
         if (!symbols) return;
         for (const auto & symbol : *symbols)
         {
-          if (completed_names.insert(symbol.name).second)
-          {
-            AddCompletionItem(result, symbol.name, DocumentSymbolToCompletionKind(symbol.kind));
-          }
+          add_symbol(symbol.name, symbol.kind);
         }
       };
+      auto add_parameters = [&](const SDocumentSymbol & symbol)
+      {
+        bool in_body = false;
+        for (const auto & body : symbol.bodies)
+        {
+          if (body.path == path && body.start <= cursor && cursor <= body.end)
+          {
+            in_body = true;
+            for (const string & name : body.parameters) add_symbol(name, 13); // Variable
+          }
+        }
+        return in_body;
+      };
 
-      if (const SDocumentSymbol * owner = FindMethodOwner(path, cursor)) add_symbols(&owner->children);
+      if (auto worker = worker_cache.find(path); worker != worker_cache.end())
+      {
+        for (const SDocumentSymbol & symbol : worker->second.document_symbols)
+        {
+          add_parameters(symbol);
+          for (const SDocumentSymbol & member : symbol.children)
+          {
+            if (add_parameters(member)) add_symbols(&symbol.children);
+          }
+        }
+      }
       const char* merged_scopes[] = { "..", ".", "dq", "def" };
       for (const char* ns : merged_scopes)
       {

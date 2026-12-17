@@ -159,6 +159,26 @@ bool IsCompoundMember(const OValSym * symbol)
   return false;
 }
 
+void AddFunctionBody(TJsonNode & bodies, const OValSymFunc & function)
+{
+  // Visit inner scopes first, so their parameters are offered before enclosing ones.
+  for (const OValSymFunc * subfunction : function.subfunctions) AddFunctionBody(bodies, *subfunction);
+
+  const OScPosition & start = function.scpos_body_start;
+  const OScPosition & end = function.scpos_body_end;
+  if (!start.scfile || start.scfile != end.scfile) return;
+  TJsonNode & body = bodies.Add().GetAsObject();
+  body.Add("path", start.scfile->fullpath);
+  body.Add("start", static_cast<long long>(start.pos - start.scfile->pstart));
+  body.Add("end", static_cast<long long>(end.pos - start.scfile->pstart));
+  TJsonNode & parameters = body.Add("parameters").GetAsArray();
+  for (const OValSym * parameter : function.args)
+  {
+    if (parameter == function.receiver_arg || parameter->name.empty() || parameter->name.starts_with("__dq_")) continue;
+    parameters.Add().SetAsString(parameter->name);
+  }
+}
+
 void AddSymbol(TJsonNode & symbols, const OSymbol & symbol, int kind, TJsonNode ** rout = nullptr)
 {
   OScPosition position = SymbolPosition(symbol);
@@ -168,6 +188,15 @@ void AddSymbol(TJsonNode & symbols, const OSymbol & symbol, int kind, TJsonNode 
   json_symbol.Add("path", position.scfile->fullpath);
   json_symbol.Add("line", position.line);
   json_symbol.Add("column", position.col);
+  if (const auto * function = dynamic_cast<const OValSymFunc *>(&symbol))
+  {
+    AddFunctionBody(json_symbol.Add("bodies").GetAsArray(), *function);
+  }
+  else if (const auto * overload_set = dynamic_cast<const OValSymOverloadSet *>(&symbol))
+  {
+    TJsonNode & bodies = json_symbol.Add("bodies").GetAsArray();
+    for (const OValSymFunc * overload : overload_set->funcs) AddFunctionBody(bodies, *overload);
+  }
   if (rout) *rout = &json_symbol;
 }
 
@@ -219,17 +248,7 @@ void AddCompoundMembers(TJsonNode & json_parent, const OCompoundType & compound)
   TJsonNode & json_members = json_parent.Add("children").GetAsArray();
   for (const SMember & member : members)
   {
-    TJsonNode * json_member = nullptr;
-    AddSymbol(json_members, *member.symbol, member.kind, &json_member);
-    const auto * method = dynamic_cast<const OValSymFunc *>(member.symbol);
-    if (!method) continue;
-    const OScPosition & start = method->scpos_body_start;
-    const OScPosition & end = method->scpos_body_end;
-    if (!start.scfile || start.scfile != end.scfile) continue;
-    TJsonNode & body = json_member->Add("body").GetAsObject();
-    body.Add("path", start.scfile->fullpath);
-    body.Add("start", static_cast<long long>(start.pos - start.scfile->pstart));
-    body.Add("end", static_cast<long long>(end.pos - start.scfile->pstart));
+    AddSymbol(json_members, *member.symbol, member.kind);
   }
 }
 

@@ -2,7 +2,7 @@
   "name": "dq-syntax",
   "displayName": "DQ Language Support",
   "description": "DQ editing, language-server, build, and debug support.",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "publisher": "local",
   "license": "UNLICENSED",
   "scripts": {
@@ -26,6 +26,7 @@
     "extension.js",
     "language-servers.js",
     "block-closer.js",
+    "function-navigation.js",
     "language-configuration.json",
     "package.json",
     "README.md",
@@ -55,6 +56,18 @@
         "command": "dq.selectLanguageServerProject",
         "title": "Select Active Project",
         "category": "DQ"
+      },
+      {
+        "command": "dq.createImplementation",
+        "title": "Create Function Implementation",
+        "category": "DQ",
+        "enablement": "editorLangId == dq && !editorReadonly"
+      },
+      {
+        "command": "dq.switchDeclaration",
+        "title": "Switch Between Declaration and Implementation",
+        "category": "DQ",
+        "enablement": "editorLangId == dq"
       }
     ],
     "menus": {
@@ -163,6 +176,23 @@
       {
         "language": "dq",
         "path": "./snippets/dq.json"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "dq.createImplementation",
+        "key": "ctrl+shift+c",
+        "when": "editorTextFocus && editorLangId == dq && !editorReadonly"
+      },
+      {
+        "command": "dq.switchDeclaration",
+        "key": "ctrl+shift+up",
+        "when": "editorTextFocus && editorLangId == dq"
+      },
+      {
+        "command": "dq.switchDeclaration",
+        "key": "ctrl+shift+down",
+        "when": "editorTextFocus && editorLangId == dq"
       }
     ]
   },

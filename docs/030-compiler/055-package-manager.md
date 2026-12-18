@@ -86,6 +86,8 @@ Edits to those sources are immediately visible through the package links.
 Linux uses symbolic links. Windows uses directory junctions for local targets
 and symbolic links for network shares. Network links may require Developer
 Mode or the symbolic-link privilege.
+The compiler resolves imports through these links to the same package as
+imports made from the original source directory.
 
 ## Install project dependencies
 

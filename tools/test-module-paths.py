@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for package roots and unrestricted relative imports."""
 import argparse
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -33,14 +34,21 @@ def run(compiler):
         write('packages/lib/helper.dq', 'const ROOT_VALUE : int = 7\n')
         paths = ['--pkg-path', root / 'packages']
         compile(nested, '-c', *paths)
-        # Search-directory symlinks and package symlinks both preserve identity.
-        (root / 'search-alias').symlink_to(root / 'packages', target_is_directory=True)
+        def link_directory(link, target):
+            if os.name == 'nt':
+                subprocess.run(['cmd', '/d', '/c', 'mklink', '/J', link, target], check=True)
+            else:
+                link.symlink_to(target, target_is_directory=True)
+
+        # Match dq-pkg's local directory links, including Windows junctions.
+        link_directory(root / 'search-alias', root / 'packages')
         compile(nested, '-c', '--pkg-path', root / 'search-alias')
         (root / 'links').mkdir()
-        (root / 'links/lib').symlink_to(root / 'packages/lib', target_is_directory=True)
+        link_directory(root / 'links/lib', root / 'packages/lib')
         compile(nested, '-c', '--pkg-path', root / 'links')
-        (root / 'source-alias.dq').symlink_to(nested)
-        compile(root / 'source-alias.dq', '-c', '--pkg-path', root / 'links')
+        if os.name != 'nt':
+            (root / 'source-alias.dq').symlink_to(nested)
+            compile(root / 'source-alias.dq', '-c', '--pkg-path', root / 'links')
 
         # Last search path wins; the shadowed source is not the active package.
         override = write('override/lib/deep/module.dq', nested.read_text())

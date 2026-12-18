@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.103.1"
+#define DQ_COMPILER_VERSION  "0.103.2"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.103.2:
+  - Windows package discovery fix for directory junktions
 v0.103.1:
   - .SetFmt() method added to str and embstr(n) types
   - collections/spscfifo module created

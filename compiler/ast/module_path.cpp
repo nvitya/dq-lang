@@ -11,6 +11,13 @@
  * brief:   DQ module path resolution
  */
 
+#if defined(_WIN32)
+  #ifndef NOMINMAX
+    #define NOMINMAX
+  #endif
+  #include <windows.h>
+#endif
+
 #include "module_path.h"
 
 #include <format>
@@ -213,7 +220,7 @@ bool OModulePath::FindPackage(const filesystem::path & source, string & rpackage
     if (!relative.empty() && *relative.begin() != ".." && !relative.parent_path().empty()
         && match(relative.begin()->string())) return true;
 
-    // A package symlink may point outside its search directory entirely.
+    // A linked package may point outside its search directory entirely.
     static unordered_map<string, vector<string>> symlink_cache;
     string search_key = search_root.string();
     auto sym_it = symlink_cache.find(search_key);
@@ -224,7 +231,14 @@ bool OModulePath::FindPackage(const filesystem::path & source, string & rpackage
       filesystem::directory_iterator entry(search_root, ec), end;
       while (!ec && entry != end)
       {
-        if (entry->is_symlink(ec)) symlinks.push_back(entry->path().filename().string());
+#if defined(_WIN32)
+        // dq-pkg creates directory junctions, which is_symlink does not recognize.
+        DWORD attrs = GetFileAttributesW(entry->path().c_str());
+        bool linked = attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_REPARSE_POINT);
+#else
+        bool linked = entry->is_symlink(ec);
+#endif
+        if (linked) symlinks.push_back(entry->path().filename().string());
         entry.increment(ec);
       }
       sym_it = symlink_cache.emplace(std::move(search_key), std::move(symlinks)).first;

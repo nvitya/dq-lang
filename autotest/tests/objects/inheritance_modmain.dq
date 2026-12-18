@@ -3,6 +3,11 @@
 use libc/stdio
 use ./inherit_mod
 
+object OChannels:
+    selectors : [3]byte
+    calibration : [2][4]SCalibration
+endobject
+
 func PrintImported(b : OModBase):
     @.printf("imported = %d\n", b.Get())
 endfunc
@@ -11,4 +16,9 @@ func *Main():
     var c <- OModChild(11)
     PrintImported(c) //?check("imported", 23)
     c.PrintProt()    //?check('Protected_value', 11)
+
+    var channels <- OChannels()
+    var start : uint = uint(%channels.selectors[0])
+    printf("calibration offset = %d\n", int(uint(%channels.calibration[0][0].scale) - start)) //?check("calibration offset", 4)
+    printf("last offset = %d\n", int(uint(%channels.calibration[1][3].offset) - start)) //?check("last offset", 64)
 endfunc

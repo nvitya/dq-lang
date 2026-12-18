@@ -1322,6 +1322,7 @@ void OCompoundType::EnsureLayout()
     base_type->EnsureLayout();
     offset = base_type->bytesize;
     max_align = max<uint32_t>(max_align, base_type->alignsize);
+    if (base_type->manual_ll_layout && base_type->alignsize > 1) manual_ll_layout = true;
   }
   else if (is_polymorphic)
   {
@@ -1343,6 +1344,14 @@ void OCompoundType::EnsureLayout()
     if (!is_packed)
     {
       field_align = max<uint32_t>(storage_type->alignsize, 1);
+      // Imported and explicitly padded compounds use packed LLVM storage.
+      // Arrays inherit its byte alignment, so the enclosing type must supply padding.
+      if (field_align > 1 && !manual_ll_layout)
+      {
+        OType * element = storage_type->ResolveAlias();
+        while (auto * array = dynamic_cast<OTypeArray *>(element)) element = array->elemtype->ResolveAlias();
+        if (auto * compound = dynamic_cast<OCompoundType *>(element)) manual_ll_layout = compound->manual_ll_layout;
+      }
       if (m->attr_align)
       {
         if (m->attr_align > storage_type->alignsize)

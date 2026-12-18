@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.103.3"
+#define DQ_COMPILER_VERSION  "0.103.4"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.103.4:
+  - Fixed structure alignment bug causing bus errors on ARMHF
 v0.103.3:
   - Language server fix for offering completition for inherited members
 v0.103.2:

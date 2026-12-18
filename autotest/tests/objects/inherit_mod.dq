@@ -2,6 +2,11 @@
 
 use libc/stdio
 
+struct SCalibration:
+    scale : float32
+    offset : float32
+endstruct
+
 object OModBase:
 protected
     value : int = 0

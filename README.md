@@ -26,10 +26,9 @@ The DQ language and compiler documentation can be found here:
 
 For quick start visit this page:
 
-[Getting Started](https://nvitya.github.io/dq-lang/getting-started/)
+[Getting Started](https://nvitya.github.io/dq-lang/010-project/030-getting-started/)
 
 For more information about the DQ language follow these links:
 
-- [Language Guide](https://nvitya.github.io/dq-lang/language/basics/)
-- [Language Reference](https://nvitya.github.io/dq-lang/reference/)
+- [Language Reference](https://nvitya.github.io/dq-lang/020-language/)
 

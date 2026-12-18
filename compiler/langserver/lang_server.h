@@ -66,6 +66,7 @@ struct SDocumentSymbol
   int column = 1;
   vector<SBody> bodies;
   vector<SDocumentSymbol> children;
+  vector<pair<string, int>> inherited_members;
 };
 
 struct SWorkerDependency

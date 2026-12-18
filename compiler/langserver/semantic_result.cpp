@@ -202,6 +202,21 @@ void AddSymbol(TJsonNode & symbols, const OSymbol & symbol, int kind, TJsonNode 
 
 void AddCompoundMembers(TJsonNode & json_parent, const OCompoundType & compound)
 {
+  // Imported base members have no source positions in the compiler's interface.
+  // Record their visible names independently of declarations in the document.
+  if (compound.base_type)
+  {
+    TJsonNode & inherited = json_parent.Add("inheritedMembers").GetAsObject();
+    for (const OCompoundType * base = compound.base_type; base; base = base->base_type)
+    {
+      for (const auto & [name, member] : base->member_scope.valsyms)
+      {
+        if (!member || name.empty() || name.starts_with("__dq_") || member->member_visibility == MV_PRIVATE) continue;
+        if (compound.FindMemberSymbol(name) == member) inherited.Add(name, ValSymKind(member->kind));
+      }
+    }
+  }
+
   struct SMember
   {
     const OValSym * symbol;

@@ -141,8 +141,22 @@ private
     func CheckMethodCompletion(root : str):
         use *
         const RETURN_EXPRESSION : rostr = 'return 32 / win'
+        const BASE_TEXT : rostr = '''
+            object ORootFilter:
+                func StartSelf() {}
+            endobject
+
+            object OBaseFilter(ORootFilter):
+            protected
+                basevalue : int = 1
+            private
+                func Hidden() {}
+            endobject
+            '''
         const FILTER_TEXT : rostr = '''
-            object OFilter:
+            use ./filter_base
+
+            object OFilter(OBaseFilter):
             private
                 winsize : int = 1
             public
@@ -152,12 +166,14 @@ private
             implementation
 
             func OFilter . Next() -> int:
+                use *
                 \{RETURN_EXPRESSION}
             endfunc
 
             func Outside() -> int { \{RETURN_EXPRESSION} }
 
             '''
+        FileWriteText(root + '/filter_base.dq', BASE_TEXT)
         var uri : str = FileUri(root + '/filters.dq')
         m_client.OpenDocument(uri, FILTER_TEXT)
         var lines : [*]str = StrSplit(FILTER_TEXT, '\n')
@@ -168,6 +184,9 @@ private
                 var inside_method : bool = lines[line].Trim() == RETURN_EXPRESSION
                 var reply : OJson = m_client.AwaitReply(m_client.DocumentRequest('completion', uri, line, column))
                 RequireCompletion(reply, 'winsize', inside_method)
+                RequireCompletion(reply, 'StartSelf', inside_method)
+                RequireCompletion(reply, 'basevalue', inside_method)
+                RequireCompletion(reply, 'Hidden', false)
             endif
         endfor
     endfunc

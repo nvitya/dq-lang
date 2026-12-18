@@ -226,6 +226,14 @@ static bool ReadDocumentSymbol(const TJsonNode & json_symbol, SDocumentSymbol & 
   rsymbol.kind = int(JsonInteger(JsonChild(json_symbol, "kind"), 13));
   rsymbol.line = int(JsonInteger(JsonChild(json_symbol, "line"), 1));
   rsymbol.column = int(JsonInteger(JsonChild(json_symbol, "column"), 1));
+  if (const TJsonNode * inherited = JsonChild(json_symbol, "inheritedMembers"); inherited && inherited->GetKind() == nkObject)
+  {
+    for (int index = 0; index < inherited->GetCount(); ++index)
+    {
+      const TJsonNode & member = inherited->Child(index);
+      rsymbol.inherited_members.emplace_back(member.GetName(), int(JsonInteger(&member, 13)));
+    }
+  }
   if (const TJsonNode * bodies = JsonChild(json_symbol, "bodies"); bodies && bodies->GetKind() == nkArray)
   {
     for (int index = 0; index < bodies->GetCount(); ++index)
@@ -1407,7 +1415,11 @@ void ODqLanguageServer::Handle(const TJsonNode & request)
           add_parameters(symbol);
           for (const SDocumentSymbol & member : symbol.children)
           {
-            if (add_parameters(member)) add_symbols(&symbol.children);
+            if (add_parameters(member))
+            {
+              add_symbols(&symbol.children);
+              for (const auto & [name, kind] : symbol.inherited_members) add_symbol(name, kind);
+            }
           }
         }
       }

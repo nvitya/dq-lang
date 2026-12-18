@@ -280,7 +280,7 @@ done
 require_file "$ROOT_DIR/LICENSE"
 require_file "$ROOT_DIR/README.md"
 require_file "$ROOT_DIR/install.sh"
-require_file "$ROOT_DIR/tools/vscode-dq/dq-syntax-0.0.1.vsix"
+require_file "$ROOT_DIR/tools/vscode-dq/dq-syntax-0.1.9.vsix"
 
 if [[ -e "$STAGE_PARENT" ]]; then
   echo "Temporary staging path already exists: $STAGE_PARENT" >&2

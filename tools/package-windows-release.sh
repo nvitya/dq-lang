@@ -104,7 +104,7 @@ for tool in "${TOOLS[@]}"; do
 done
 require_file "$ROOT_DIR/LICENSE"
 require_file "$ROOT_DIR/README.md"
-require_file "$ROOT_DIR/tools/vscode-dq/dq-syntax-0.0.1.vsix"
+require_file "$ROOT_DIR/tools/vscode-dq/dq-syntax-0.1.9.vsix"
 require_dir "$ROOT_DIR/examples"
 require_dir "$ROOT_DIR/autotest/tests"
 

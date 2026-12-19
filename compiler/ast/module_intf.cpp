@@ -1481,19 +1481,9 @@ private:
       IncludeType(pointer->basetype, consumer_module);
       return;
     }
-    if (auto * array = dynamic_cast<OTypeArray *>(type))
+    if (auto * array = dynamic_cast<OTypeArrayBase *>(type))
     {
       IncludeType(array->elemtype, consumer_module);
-      return;
-    }
-    if (auto * slice = dynamic_cast<OTypeArraySlice *>(type))
-    {
-      IncludeType(slice->elemtype, consumer_module);
-      return;
-    }
-    if (auto * dynarray = dynamic_cast<OTypeDynArray *>(type))
-    {
-      IncludeType(dynarray->elemtype, consumer_module);
       return;
     }
     if (auto * funcref = dynamic_cast<OTypeFuncRef *>(type))
@@ -2589,17 +2579,17 @@ bool OModuleIntf::ReadInlineValue(ODqmIfReader & reader, OType * atype, OValue *
     }
     auto * av = new OValueArray(arrtype);
     av->ptype = atype;
-    for (OValue *& elem : av->elements)
+    OType * storage = arrtype->ElementStorageType();
+    for (uint32_t i = 0; i < arrtype->arraylength; ++i)
     {
       OValue * elem_val = nullptr;
-      if (!reader.NextRec() || !ReadInlineValue(reader, arrtype->elemtype, elem_val))
+      if (!reader.NextRec() || !ReadInlineValue(reader, storage, elem_val))
       {
         delete elem_val;
         delete av;
         return false;
       }
-      delete elem;
-      elem = elem_val;
+      av->elements.push_back(elem_val);
     }
     if (!reader.NextRec() || !reader.ExpectEmpty(DQMIF_VALUE_ARRAY_END))
     {

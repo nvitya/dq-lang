@@ -102,9 +102,9 @@ static LlValue * IntExprValue(OScope * scope, OExpr * expr)
   return ToNativeUInt(expr->Generate(scope));
 }
 
-OType * OTypeDynArray::ElementStorageType() const
+OType * OTypeArrayBase::ElementStorageType() const
 {
-  if (AsAutoFreeType(elemtype))
+  if (embedded_objects || AsAutoFreeType(elemtype))
   {
     return elemtype;
   }
@@ -155,14 +155,15 @@ static void GenerateElementDestructor(OType * elemtype, LlValue * elem_addr)
   else if (TK_ARRAY == elemtype->kind)
   {
     OTypeArray * arrtype = static_cast<OTypeArray *>(elemtype);
-    if (arrtype->elemtype->ContainsManagedStorage())
+    OType * storage = arrtype->ElementStorageType();
+    if (storage->ContainsManagedStorage())
     {
       for (uint32_t i = 0; i < arrtype->arraylength; ++i)
       {
         LlValue * idx = LlConstUInt(i);
         LlValue * ll_zero = LlZero();
         LlValue * ll_field_addr = ll_builder.CreateGEP(arrtype->GetLlType(), elem_addr, {ll_zero, idx}, "arr.elem.addr");
-        GenerateElementDestructor(arrtype->elemtype, ll_field_addr);
+        GenerateElementDestructor(storage, ll_field_addr);
       }
     }
   }
@@ -257,7 +258,7 @@ static bool CanGenerateElementCopyRefs(OType * elemtype)
   if (TK_ARRAY == elemtype->kind)
   {
     OTypeArray * arrtype = static_cast<OTypeArray *>(elemtype);
-    return CanGenerateElementCopyRefs(arrtype->elemtype);
+    return CanGenerateElementCopyRefs(arrtype->ElementStorageType());
   }
   if (elemtype->IsCompound())
   {
@@ -287,14 +288,15 @@ static void GenerateElementCopyRefs(OType * elemtype, LlValue * elem_addr)
   else if (TK_ARRAY == elemtype->kind)
   {
     OTypeArray * arrtype = static_cast<OTypeArray *>(elemtype);
-    if (CanGenerateElementCopyRefs(arrtype->elemtype))
+    OType * storage = arrtype->ElementStorageType();
+    if (CanGenerateElementCopyRefs(storage))
     {
       for (uint32_t i = 0; i < arrtype->arraylength; ++i)
       {
         LlValue * idx = LlConstUInt(i);
         LlValue * ll_zero = LlZero();
         LlValue * ll_field_addr = ll_builder.CreateGEP(arrtype->GetLlType(), elem_addr, {ll_zero, idx}, "arr.elem.copy.addr");
-        GenerateElementCopyRefs(arrtype->elemtype, ll_field_addr);
+        GenerateElementCopyRefs(storage, ll_field_addr);
       }
     }
   }
@@ -467,15 +469,6 @@ OValueArray::OValueArray(OTypeArray * atype)
   super(atype)
 {
   elements.reserve(atype->arraylength);
-  for (uint32_t i = 0; i < atype->arraylength; ++i)
-  {
-    OValue * elemvalue = atype->elemtype->CreateValue();
-    if (!elemvalue)
-    {
-      throw logic_error(format("Array element type \"{}\" does not support constant values", atype->elemtype->name));
-    }
-    elements.push_back(elemvalue);
-  }
 }
 
 OValueArray::~OValueArray()
@@ -611,7 +604,21 @@ bool OValueArray::CalculateConstant(OExpr * expr, bool emit_errors)
 
 OValue * OTypeArray::CreateValue()
 {
-  return embedded_objects ? nullptr : new OValueArray(this);
+  if (embedded_objects) return nullptr;
+
+  OType * storage = ElementStorageType();
+  auto * value = new OValueArray(this);
+  for (uint32_t i = 0; i < arraylength; ++i)
+  {
+    OValue * element = storage->CreateValue();
+    if (!element)
+    {
+      delete value;
+      return nullptr;
+    }
+    value->elements.push_back(element);
+  }
+  return value;
 }
 
 OValSym * OTypeArray::CreateValSym(OScPosition & apos, const string aname)
@@ -658,19 +665,20 @@ void OTypeArray::GenerateElementLoop(LlValue * addr, LlValue * count, bool rever
 
 void OTypeArray::EnsureLayout()
 {
-  elemtype->EnsureLayout();
+  OType * storage = ElementStorageType();
+  storage->EnsureLayout();
   uint64_t size = uint64_t(StorageElementSize()) * arraylength;
   if (embedded_objects && size > numeric_limits<uint32_t>::max())
   {
     throw logic_error(format("Embedded object array {} exceeds maximum storage size", name));
   }
   bytesize = uint32_t(size);
-  alignsize = elemtype->alignsize;
+  alignsize = storage->alignsize;
 }
 
 LlType * OTypeArray::CreateLlType()
 {
-  LlType * storage = embedded_objects && !elemtype->bytesize ? LlType::getInt8Ty(ll_ctx) : elemtype->GetLlType();
+  LlType * storage = embedded_objects && !elemtype->bytesize ? LlType::getInt8Ty(ll_ctx) : ElementStorageType()->GetLlType();
   return llvm::ArrayType::get(storage, arraylength);
 }
 
@@ -682,7 +690,7 @@ LlDiType * OTypeArray::CreateDiType()
   return di_builder->createArrayType(
       bytesize * 8,
       0,
-      elemtype->GetDiType(),
+      ElementStorageType()->GetDiType(),
       di_builder->getOrCreateArray(subscripts)
   );
 }
@@ -719,7 +727,7 @@ LlValue * OTypeArraySlice::GenerateElementAddress(LlValue * sliceaddr, LlValue *
   LlValue * ptraddr = ll_builder.CreateStructGEP(GetLlType(), sliceaddr, 0, "slice.ptr.addr");
   LlValue * dataptr = ll_builder.CreateLoad(LlPtrType(), ptraddr, "slice.ptr");
   index = ll_builder.CreateSExtOrTrunc(index, g_builtins->native_int->GetLlType());
-  return ll_builder.CreateGEP(elemtype->GetLlType(), dataptr, {index}, "slice.elem");
+  return ll_builder.CreateGEP(ElementStorageType()->GetLlType(), dataptr, {index}, "slice.elem");
 }
 
 LlType * OTypeArraySlice::CreateLlType()
@@ -734,7 +742,7 @@ LlType * OTypeArraySlice::CreateLlType()
 LlDiType * OTypeArraySlice::CreateDiType()
 {
   // For debug info, represent as a struct with pointer and length fields
-  LlDiType * ptr_di = di_builder->createPointerType(elemtype->GetDiType(), TARGET_PTRSIZE * 8);
+  LlDiType * ptr_di = di_builder->createPointerType(ElementStorageType()->GetDiType(), TARGET_PTRSIZE * 8);
   unsigned native_bits = TARGET_PTRSIZE * 8;
   LlDiType * len_di = di_builder->createBasicType(
       format("uint{}", native_bits), native_bits, llvm::dwarf::DW_ATE_unsigned);
@@ -1106,17 +1114,8 @@ LlValue * OTypeDynArray::GeneratePop(OScope * scope, LlValue * dynaddr, bool fir
 // Element type of fixed, dynamic and slice array types, nullptr for other types
 static OType * ArrayLikeElemType(OType * type)
 {
-  switch (type->kind)
-  {
-    case TK_ARRAY:
-    {
-      auto * array = static_cast<OTypeArray *>(type);
-      return array->embedded_objects ? nullptr : array->elemtype;
-    }
-    case TK_DYN_ARRAY:    return static_cast<OTypeDynArray *>(type)->elemtype;
-    case TK_ARRAY_SLICE:  return static_cast<OTypeArraySlice *>(type)->elemtype;
-    default:              return nullptr;
-  }
+  auto * array = dynamic_cast<OTypeArrayBase *>(type);
+  return array && !array->embedded_objects ? array->elemtype : nullptr;
 }
 
 // Converts (or rates) the elements of an untyped array literal to elemtype; the literal cost is the highest element cost

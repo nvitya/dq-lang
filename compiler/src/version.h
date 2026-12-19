@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.103.4"
+#define DQ_COMPILER_VERSION  "0.103.5"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.103.5:
+  - Compiler fix for fixed size array of objects (references)
 v0.103.4:
   - Fixed structure alignment bug causing bus errors on ARMHF
 v0.103.3:

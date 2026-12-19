@@ -605,26 +605,18 @@ OLValueExpr * OLValueMember::Clone() const
 /* ctor */ OLValueIndex::OLValueIndex(OLValueExpr * abase, OType * acontainertype, OExpr * aindex)
 {
   base          = abase;
-  containertype = acontainertype;
+  containertype = acontainertype->ResolveAlias();
   indexexpr     = aindex;
 
-  if (TK_ARRAY == acontainertype->kind)
+  if (auto * array = dynamic_cast<OTypeArrayBase *>(containertype))
   {
-    ptype = static_cast<OTypeArray *>(acontainertype)->elemtype;
+    ptype = array->elemtype;
   }
-  else if (TK_ARRAY_SLICE == acontainertype->kind)
-  {
-    ptype = static_cast<OTypeArraySlice *>(acontainertype)->elemtype;
-  }
-  else if (TK_DYN_ARRAY == acontainertype->kind)
-  {
-    ptype = static_cast<OTypeDynArray *>(acontainertype)->elemtype;
-  }
-  else if (TK_EMBSTR == acontainertype->kind)
+  else if (TK_EMBSTR == containertype->kind)
   {
     ptype = g_builtins->type_char;
   }
-  else if (TK_DYNSTR == acontainertype->kind || TK_STRSLICE == acontainertype->kind || TK_ROSTR == acontainertype->kind)
+  else if (TK_DYNSTR == containertype->kind || TK_STRSLICE == containertype->kind || TK_ROSTR == containertype->kind)
   {
     ptype = g_builtins->type_char;
   }
@@ -694,7 +686,7 @@ bool OLValueIndex::TryCalculateConstantAddress(SConstAddress & raddress) const
     return false;
   }
   auto * arrtype = static_cast<OTypeArray *>(ctype);
-  arrtype->elemtype->EnsureLayout();
+  arrtype->ElementStorageType()->EnsureLayout();
   raddress.AddByteOffset(idx * int64_t(arrtype->StorageElementSize()));
   return true;
 }
@@ -722,11 +714,7 @@ bool OLValueIndex::IsFixedObjectStorageExpr() const
 
 bool OLValueIndex::IsObjectReferenceExpr() const
 {
-  OType * resolved_container = containertype ? containertype->ResolveAlias() : nullptr;
-  OType * resolved_type = ptype ? ptype->ResolveAlias() : nullptr;
-  return resolved_container && resolved_type
-      && (TK_OBJECT == resolved_type->kind)
-      && ((TK_DYN_ARRAY == resolved_container->kind) || AsAutoFreeType(ptype));
+  return ptype && (TK_OBJECT == ptype->ResolveAlias()->kind) && !IsFixedObjectStorageExpr();
 }
 
 bool OLValueIndex::RequiresVolatileMemoryAccess() const
@@ -758,26 +746,12 @@ LlValue * OLValueIndex::GenerateObjectAddress(OScope * scope)
                                             bool aend_inclusive)
 {
   base = abase;
-  containertype = acontainertype;
+  containertype = acontainertype->ResolveAlias();
   startexpr = astart;
   endexpr = aend;
   end_inclusive = aend_inclusive;
-
-  if (TK_ARRAY == containertype->kind)
-  {
-    ptype = static_cast<OTypeArray *>(containertype)->elemtype->GetSliceType();
-  }
-  else if (TK_ARRAY_SLICE == containertype->kind)
-  {
-    ptype = containertype;
-  }
-  else if (TK_DYN_ARRAY == containertype->kind)
-  {
-    ptype = static_cast<OTypeDynArray *>(containertype)->elemtype->GetSliceType();
-  }
+  ptype = static_cast<OTypeArrayBase *>(containertype)->elemtype->GetSliceType();
 }
-
-
 
 LlValue * OArraySliceExpr::Generate(OScope * scope)
 {
@@ -790,18 +764,16 @@ LlValue * OArraySliceExpr::Generate(OScope * scope)
   LlValue * baseaddr = base->GenerateAddress(scope);
   LlValue * len = nullptr;
   LlValue * data_ptr = nullptr;
-  OType * elemtype = nullptr;
+  OType * elemtype = static_cast<OTypeArrayBase *>(containertype)->ElementStorageType();
   if (TK_ARRAY == containertype->kind)
   {
     auto * arrtype = static_cast<OTypeArray *>(containertype);
-    elemtype = arrtype->elemtype;
     len = LlNativeIntConst(arrtype->arraylength);
     LlValue * zero = LlNativeIntConst(0);
     data_ptr = ll_builder.CreateGEP(containertype->GetLlType(), baseaddr, {zero, zero}, "arr.slice.ptr");
   }
   else if (TK_ARRAY_SLICE == containertype->kind)
   {
-    elemtype = static_cast<OTypeArraySlice *>(containertype)->elemtype;
     LlType * ll_slicetype = containertype->GetLlType();
     LlValue * ptr_addr = ll_builder.CreateStructGEP(ll_slicetype, baseaddr, 0, "slice.ptr.addr");
     data_ptr = ll_builder.CreateLoad(llvm::PointerType::get(ll_ctx, 0), ptr_addr, "slice.ptr");
@@ -856,8 +828,8 @@ OArraySliceExpr::~OArraySliceExpr()
 
 LlValue * OArrayIndexOfExpr::Generate(OScope * scope)
 {
-  OType * arraytype = receiver->ptype->ResolveAlias();
-  OType * elemtype = nullptr;
+  auto * arraytype = static_cast<OTypeArrayBase *>(receiver->ptype->ResolveAlias());
+  OType * elemtype = arraytype->ElementStorageType();
   LlValue * dataptr = nullptr;
   LlValue * length = nullptr;
 
@@ -866,14 +838,12 @@ LlValue * OArrayIndexOfExpr::Generate(OScope * scope)
     auto * lval = dynamic_cast<OLValueExpr *>(receiver);
     if (!lval) throw logic_error("fixed array IndexOf requires an lvalue receiver");
     auto * fixedtype = static_cast<OTypeArray *>(arraytype);
-    elemtype = fixedtype->elemtype;
     LlValue * zero = LlNativeIntConst(0);
     dataptr = ll_builder.CreateGEP(arraytype->GetLlType(), lval->GenerateAddress(scope), {zero, zero}, "arr.indexof.ptr");
     length = LlNativeIntConst(fixedtype->arraylength);
   }
   else if (TK_ARRAY_SLICE == arraytype->kind)
   {
-    elemtype = static_cast<OTypeArraySlice *>(arraytype)->elemtype;
     LlValue * slice = receiver->Generate(scope);
     dataptr = ll_builder.CreateExtractValue(slice, {0}, "slice.indexof.ptr");
     length = ll_builder.CreateExtractValue(slice, {1}, "slice.indexof.len");
@@ -883,7 +853,6 @@ LlValue * OArrayIndexOfExpr::Generate(OScope * scope)
     auto * lval = dynamic_cast<OLValueExpr *>(receiver);
     if (!lval) throw logic_error("dynamic array IndexOf requires an lvalue receiver");
     auto * dyntype = static_cast<OTypeDynArray *>(arraytype);
-    elemtype = dyntype->ElementStorageType();
     LlValue * dynaddr = lval->GenerateAddress(scope);
     dataptr = dyntype->GenerateDataPtr(scope, dynaddr);
     length = dyntype->GenerateLength(scope, dynaddr);

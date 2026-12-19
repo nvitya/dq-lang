@@ -1349,7 +1349,7 @@ void OCompoundType::EnsureLayout()
       if (field_align > 1 && !manual_ll_layout)
       {
         OType * element = storage_type->ResolveAlias();
-        while (auto * array = dynamic_cast<OTypeArray *>(element)) element = array->elemtype->ResolveAlias();
+        while (auto * array = dynamic_cast<OTypeArray *>(element)) element = array->ElementStorageType()->ResolveAlias();
         if (auto * compound = dynamic_cast<OCompoundType *>(element)) manual_ll_layout = compound->manual_ll_layout;
       }
       if (m->attr_align)

@@ -1,0 +1,38 @@
+use libc/stdio
+
+object ODevice:
+    id : byte
+
+    func Register(index : int) ..
+endobject
+
+var devices : [3]ODevice
+
+implementation
+
+func ODevice.Register(index : int):
+    use *
+    devices[index] = self
+endfunc
+
+func *Main():
+    printf("layout = %d\n", SizeOf(devices) == 3 * SizeOf(pointer)) //?check("layout", 1)
+    if devices[0] == nil and devices[1] == nil and devices[2] == nil:
+        printf("initial = nil\n") //?check("initial", "nil")
+    endif
+
+    var first <- ODevice()
+    var second <- ODevice()
+    first.Register(0)
+    second.Register(2)
+    devices[0].id = 7
+    var view : []ODevice = devices[1:]
+    view[1].id = 9
+    printf("ids = %d/%d\n", first.id, second.id) //?check("ids", "7/9")
+    printf("indices = %li/%li\n", devices.IndexOf(second), view.IndexOf(second)) //?check("indices", "2/1")
+
+    view[1] = nil
+    if devices[0] == first and devices[1] == nil and devices[2] == nil:
+        printf("cleared = yes\n") //?check("cleared", "yes")
+    endif
+endfunc

@@ -33,28 +33,43 @@ public:
   bool       WriteDqmIfValue(ODqmIfWriter & writer) override;
 };
 
+// All arrays expose the declared element type, but store ordinary objects as references.
+class OTypeArrayBase : public OType
+{
+public:
+  OType *      elemtype;
+  bool         embedded_objects;
+
+  OTypeArrayBase(const string & aname, ETypeKind akind, OType * aelemtype, bool aembedded_objects = false)
+  :
+    OType(aname, akind),
+    elemtype(aelemtype),
+    embedded_objects(aembedded_objects)
+  {
+  }
+
+  OType * ElementStorageType() const;
+};
+
 // Fixed-size array type, e.g. [3]int
 // LLVM representation: [N x T], e.g. [3 x i32]
 
-class OTypeArray : public OType
+class OTypeArray : public OTypeArrayBase
 {
 private:
-  using        super = OType;
+  using        super = OTypeArrayBase;
 
 public:
-  OType *      elemtype;
   uint32_t     arraylength;
-  bool         embedded_objects;
 
   OTypeArray(OType * aelemtype, uint32_t alength, bool aembedded_objects)
   :
-    super((aembedded_objects ? "<- [" : "[") + to_string(alength) + "]" + aelemtype->name, TK_ARRAY),
-    elemtype(aelemtype),
-    arraylength(alength),
-    embedded_objects(aembedded_objects)
+    super((aembedded_objects ? "<- [" : "[") + to_string(alength) + "]" + aelemtype->name,
+          TK_ARRAY, aelemtype, aembedded_objects),
+    arraylength(alength)
   {
     bytesize = StorageElementSize() * alength;
-    alignsize = aelemtype->alignsize;
+    alignsize = ElementStorageType()->alignsize;
   }
 
   OValue * CreateValue() override;
@@ -65,7 +80,7 @@ public:
   uint32_t StorageElementSize() const
   {
     // Empty embedded objects still need distinct addresses.
-    return embedded_objects ? max<uint32_t>(elemtype->bytesize, 1) : elemtype->bytesize;
+    return embedded_objects ? max<uint32_t>(elemtype->bytesize, 1) : ElementStorageType()->bytesize;
   }
   void EnsureLayout() override;
   bool ContainsManagedStorage() const override
@@ -87,18 +102,15 @@ public:
 // LLVM representation: {ptr, target-native uint}
 // Used for function parameters that accept arrays of any size
 
-class OTypeArraySlice : public OType
+class OTypeArraySlice : public OTypeArrayBase
 {
 private:
-  using        super = OType;
+  using        super = OTypeArrayBase;
 
 public:
-  OType *      elemtype;
-
   OTypeArraySlice(OType * aelemtype)
   :
-    super("[]" + aelemtype->name, TK_ARRAY_SLICE),
-    elemtype(aelemtype)
+    super("[]" + aelemtype->name, TK_ARRAY_SLICE, aelemtype)
   {
     bytesize = TARGET_PTRSIZE * 2;  // pointer + length
     alignsize = TARGET_PTRSIZE;
@@ -115,19 +127,16 @@ public:
 // Owning dynamic array type, e.g. [*]int
 // LLVM representation: nullable ODynArrMgr reference
 
-class OTypeDynArray : public OType
+class OTypeDynArray : public OTypeArrayBase
 {
 private:
-  using        super = OType;
+  using        super = OTypeArrayBase;
   LlValue * GenerateManagerFieldAddress(LlValue * mgr, const string & fieldname);
 
 public:
-  OType *      elemtype;
-
   OTypeDynArray(OType * aelemtype)
   :
-    super("[*]" + aelemtype->name, TK_DYN_ARRAY),
-    elemtype(aelemtype)
+    super("[*]" + aelemtype->name, TK_DYN_ARRAY, aelemtype)
   {
     bytesize = TARGET_PTRSIZE;
     alignsize = TARGET_PTRSIZE;
@@ -147,7 +156,6 @@ public:
   void GenerateCleanup(OScope * scope, LlValue * addr) override { GenerateDestroy(scope, addr); }
   int AnalyzeConversion(OExpr ** rexpr, uint32_t aflags, bool convert) override;
 
-  OType *   ElementStorageType() const;
   LlValue * GetTypeInfo();
 
   LlValue * GenerateDataPtr(OScope * scope, LlValue * dynaddr);

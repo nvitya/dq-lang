@@ -54,6 +54,16 @@ protected:
   OValSym * CreateRefLocal(OScPosition & scpos, const string & name, OType * type);
   void WarnLocalVarObjectMemberCollision(const string & name, OScPosition & scpos);
 
+  struct TLoopState
+  {
+    OScope * body;
+    bool unconditional;
+    bool has_break = false;
+    vector<OValSym *> assigned_at_break;
+  };
+  TLoopState * current_loop = nullptr;
+  void ReadLoopBody(OStmtBlock * body, const string & closer, bool unconditional = false);
+
   int except_depth = 0;
   vector<string> expected_block_closers;
 };

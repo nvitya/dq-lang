@@ -4687,11 +4687,17 @@ OExpr * ODqCompParserExpr::ParseExprOverloadCallWithRawArgs(OValSymOverloadSet *
     return nullptr;
   }
 
-  vector<TFuncCallArgMatch> callargs;
+  vector<OExpr *> callargs;
   callargs.reserve(rawargs.size());
   for (const TRawCallArg & rawarg : rawargs)
   {
-    callargs.push_back({rawarg.expr, rawarg.FindDiag(SLEDK_VAR_INIT) != nullptr});
+    // A deferred initialization error would reject every overload.
+    if (rawarg.FindDiag(SLEDK_VAR_INIT))
+    {
+      EmitStoredLeftExprDiags(rawarg.diags, SLEDK_VAR_INIT);
+      return nullptr;
+    }
+    callargs.push_back(rawarg.expr);
   }
 
   OValSymFunc * best_func = nullptr;

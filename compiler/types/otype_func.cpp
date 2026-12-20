@@ -487,7 +487,7 @@ bool TFuncCallMatchScore::MatchValue(OType * type, OExpr * arg, OExpr ** rejecte
   return true;
 }
 
-bool OTypeFunc::AnalyzeCallCandidate(const vector<TFuncCallArgMatch> & callargs,
+bool OTypeFunc::AnalyzeCallCandidate(const vector<OExpr *> & callargs,
                                      TFuncCallMatchScore & rscore, OExpr ** rejected_pack) const
 {
   rscore = TFuncCallMatchScore();
@@ -504,15 +504,15 @@ bool OTypeFunc::AnalyzeCallCandidate(const vector<TFuncCallArgMatch> & callargs,
 
   for (size_t i = 0; i < callargs.size(); ++i)
   {
-    const TFuncCallArgMatch & callarg = callargs[i];
-    if (!callarg.expr || callarg.has_init_diags)
+    OExpr * callarg = callargs[i];
+    if (!callarg)
     {
       return false;
     }
 
     if (i >= params.size())
     {
-      if (callarg.expr->ResolvedType() == g_builtins->type_varargs) return false;
+      if (callarg->ResolvedType() == g_builtins->type_varargs) return false;
       rscore.uses_varargs = true;
       continue;
     }
@@ -520,11 +520,11 @@ bool OTypeFunc::AnalyzeCallCandidate(const vector<TFuncCallArgMatch> & callargs,
     OFuncParam * fparam = params[i];
     if (!fparam->IsRefLike())
     {
-      if (!rscore.MatchValue(fparam->ptype, callarg.expr, rejected_pack)) return false;
+      if (!rscore.MatchValue(fparam->ptype, callarg, rejected_pack)) return false;
       continue;
     }
 
-    bool is_null_arg = dynamic_cast<ONullLit *>(callarg.expr);
+    bool is_null_arg = dynamic_cast<ONullLit *>(callarg);
     if (is_null_arg)
     {
       if (FPM_REFNIL != fparam->mode)
@@ -535,7 +535,7 @@ bool OTypeFunc::AnalyzeCallCandidate(const vector<TFuncCallArgMatch> & callargs,
       continue;
     }
 
-    OLValueExpr * arglval = dynamic_cast<OLValueExpr *>(callarg.expr);
+    OLValueExpr * arglval = dynamic_cast<OLValueExpr *>(callarg);
     OValSym * rootvalsym = (arglval ? g_compiler->GetAssignRootValSym(arglval) : nullptr);
     bool bind_ok = (arglval != nullptr)
         && (FPM_REFIN == fparam->mode || !arglval->IsReadOnlyTextElement());
@@ -548,7 +548,7 @@ bool OTypeFunc::AnalyzeCallCandidate(const vector<TFuncCallArgMatch> & callargs,
     }
 
     bool hidden_receiver_arg = (0 == i) && ("__this" == fparam->name);
-    if (!bind_ok || !SameRefBindingType(fparam->ptype, callarg.expr->ptype, hidden_receiver_arg))
+    if (!bind_ok || !SameRefBindingType(fparam->ptype, callarg->ptype, hidden_receiver_arg))
     {
       return false;
     }

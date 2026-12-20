@@ -90,3 +90,42 @@ func dq_array_elem_plainassign_ok() -> int:
     a[0] = 1
     result = a[0]
 endfunc
+
+func dq_while_read_id(id : uint8) -> uint8:
+    var rv : uint8
+    while true:
+        rv = id
+        if rv == 0x52:
+            break
+        endif
+        if rv == 0xD2:
+            break
+        endif
+        return 0
+    endwhile
+    return rv
+endfunc
+
+func dq_while_missing_assignment(stop : bool) -> int:
+    var i : int
+    while true:
+        if stop:
+            i = 1
+            break
+        endif
+        break
+    endwhile
+    result = i  //?error(VarNotInit)
+endfunc
+
+func dq_while_may_skip(run : bool) -> int:
+    var i : int
+    while run:
+        while true:
+            i = 1
+            break
+        endwhile
+        break
+    endwhile
+    result = i  //?error(VarNotInit)
+endfunc

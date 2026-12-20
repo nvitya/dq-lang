@@ -150,7 +150,8 @@ func *Main():
     oambig(1)  //?error(OverloadAmbiguous)
 
     var x : int
-    orescue(x)  //?error(OverloadNoMatch)
+    oltest_int(1, x)  //?error(VarNotInit)
+    orescue(x)  //?error(VarNotInit)
 
 endfunc
 

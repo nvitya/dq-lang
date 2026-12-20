@@ -11,10 +11,13 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.103.5"
+#define DQ_COMPILER_VERSION  "0.103.6"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.103.6:
+  - Not-initialized variable tracking improved
+  - Compiler error message fix for passing a non-initialized variable to varargs
 v0.103.5:
   - Compiler fix for fixed size array of objects (references)
 v0.103.4:

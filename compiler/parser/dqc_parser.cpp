@@ -2791,10 +2791,10 @@ void ODqCompParser::ParseSubFunction()
       if (!symbol->initialized) uninitialized.push_back(symbol);
     }
   }
-  int saved_loop_depth = loop_depth;
+  auto * saved_loop = current_loop;
   int saved_except_depth = except_depth;
   OScPosition saved_stmtpos = scpos_statement_start;
-  loop_depth = 0;
+  current_loop = nullptr;
   except_depth = 0;
   curvsfunc = fn;
   ReadFunctionStatementBlock(*fn, "endsubfn");
@@ -2807,7 +2807,7 @@ void ODqCompParser::ParseSubFunction()
   }
   // Defining a helper does not execute its writes to enclosing variables.
   for (OValSym * symbol : uninitialized) symbol->initialized = false;
-  loop_depth = saved_loop_depth;
+  current_loop = saved_loop;
   except_depth = saved_except_depth;
   scpos_statement_start = saved_stmtpos;
   curvsfunc = parent;

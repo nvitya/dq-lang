@@ -82,7 +82,6 @@ public:
 public: // Moved from ODqCompParser
   OStmtBlock *  curblock = nullptr;
   OScope *      curscope = nullptr;
-  int           loop_depth = 0;
   int64_t       array_index_context_len = -1;
   OLValueExpr * array_index_context_lval = nullptr;
   bool          array_index_context_wchar = false;

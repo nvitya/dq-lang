@@ -52,12 +52,6 @@ enum EInlineAsmOperandKind : uint8_t
   IAOP_MEM_READWRITE
 };
 
-struct TFuncCallArgMatch
-{
-  OExpr *  expr = nullptr;
-  bool     has_init_diags = false;
-};
-
 struct TFuncCallMatchScore
 {
   int   packs = 0;
@@ -149,7 +143,7 @@ public:
   bool          MatchesOverloadDeclIdentity(const OTypeFunc * other) const { return MatchesSignature(other, false); }
   void          MergeForwardDeclFrom(OTypeFunc * other, bool copy_param_names);
   bool          HasVarArgsParameter() const;
-  bool          AnalyzeCallCandidate(const vector<TFuncCallArgMatch> & callargs,
+  bool          AnalyzeCallCandidate(const vector<OExpr *> & callargs,
                                      TFuncCallMatchScore & rscore, OExpr ** rejected_pack = nullptr) const;
 
   static bool   SameRefBindingType(OType * dsttype, OType * srctype, bool ignore_source_autofree = false);

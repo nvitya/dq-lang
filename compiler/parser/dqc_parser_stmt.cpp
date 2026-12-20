@@ -1410,7 +1410,7 @@ void ODqCompParserStmt::ParseStmtIncDec(EBinOp op)
 
 void ODqCompParserStmt::ParseStmtBreak()
 {
-  if (loop_depth < 1)
+  if (!current_loop)
   {
     StatementError(DQERR_STMT_INVALID, "break");
     return;
@@ -1419,12 +1419,30 @@ void ODqCompParserStmt::ParseStmtBreak()
   {
     return;
   }
+  if (current_loop->unconditional)
+  {
+    // Only assignments common to every break survive a while true loop.
+    auto & assigned = current_loop->assigned_at_break;
+    if (!current_loop->has_break)
+    {
+      for (OScope * scope = curscope; scope; scope = scope->parent_scope)
+      {
+        assigned.insert(assigned.end(), scope->firstassign.begin(), scope->firstassign.end());
+        if (scope == current_loop->body) break;
+      }
+      current_loop->has_break = true;
+    }
+    else
+    {
+      erase_if(assigned, [](OValSym * vs) { return !vs->initialized; });
+    }
+  }
   curblock->AddStatement(new OBreakStmt(scpos_statement_start));
 }
 
 void ODqCompParserStmt::ParseStmtContinue()
 {
-  if (loop_depth < 1)
+  if (!current_loop)
   {
     StatementError(DQERR_STMT_INVALID, "continue");
     return;
@@ -1784,6 +1802,21 @@ OExpr * ODqCompParserStmt::ParseCondition(const char * statement)
   return cond;
 }
 
+void ODqCompParserStmt::ReadLoopBody(OStmtBlock * body, const string & closer, bool unconditional)
+{
+  TLoopState loop{body->scope, unconditional, false, {}};
+  auto * outer = current_loop;
+  current_loop = &loop;
+  ReadStatementBlock(body, closer);
+  current_loop = outer;
+
+  body->scope->RevertFirstAssignments();
+  for (OValSym * vs : loop.assigned_at_break)
+  {
+    curscope->SetVarInitialized(vs);
+  }
+}
+
 void ODqCompParserStmt::ParseStmtWhile()
 {
   // note: "while" is already consumed
@@ -1800,11 +1833,8 @@ void ODqCompParserStmt::ParseStmtWhile()
   OStmtWhile * st = new OStmtWhile(scpos_statement_start, cond, curscope);
   curblock->AddStatement(st);
 
-  ++loop_depth;
-  ReadStatementBlock(st->body, "endwhile");
-  --loop_depth;
-
-  st->body->scope->RevertFirstAssignments();
+  auto * literal = dynamic_cast<OBoolLit *>(cond);
+  ReadLoopBody(st->body, "endwhile", literal && literal->value);
 }
 
 void ODqCompParserStmt::ParseStmtFor()
@@ -2086,10 +2116,7 @@ void ODqCompParserStmt::ParseStmtFor()
     st->step->AddStatement(new OStmtModifyAssign(scpos_statement_start, new OLValueVar(indexvar), BINOP_ADD, new OIntLit(1)));
 
     curscope = st->init->scope;
-    ++loop_depth;
-    ReadStatementBlock(st->body, "endfor");
-    --loop_depth;
-    st->body->scope->RevertFirstAssignments();
+    ReadLoopBody(st->body, "endfor");
     restore_scope();
     return;
   }
@@ -2298,10 +2325,7 @@ void ODqCompParserStmt::ParseStmtFor()
   EBinOp step_op = (EForKind::DOWNTO == kind || EForKind::DOWNCOUNT == kind) ? BINOP_SUB : BINOP_ADD;
   st->step->AddStatement(new OStmtModifyAssign(scpos_statement_start, new OLValueVar(loopvar), step_op, step_expr));
 
-  ++loop_depth;
-  ReadStatementBlock(st->body, "endfor");
-  --loop_depth;
-  st->body->scope->RevertFirstAssignments();
+  ReadLoopBody(st->body, "endfor");
 
   restore_scope();
 }
@@ -2397,7 +2421,7 @@ void ODqCompParserStmt::ParseStmtIf()
       }
       if (initok)
       {
-        vs->initialized = true;
+        curscope->SetVarInitialized(vs);
       }
     }
   }

@@ -1,7 +1,8 @@
 
-const PRG_VERSION : rostr = '0.7'
+const PRG_VERSION : rostr = '0.8'
 /* Version History:
 ----------------------------------------------------------------
+0.8: update runs when untracked files are present
 0.7: remove command implemented
 0.6: update command implemented
 0.5: Windows symlinking fixes

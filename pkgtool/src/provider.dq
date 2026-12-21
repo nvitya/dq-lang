@@ -234,7 +234,7 @@ func OPkgProvider.Update() -> str:
 endfunc
 
 func OPkgProvider.UpdateGit(branch : str) -> str:
-    if Run(['git', '-C', copath, 'status', '--porcelain', '--untracked-files=normal']) <> '':
+    if Run(['git', '-C', copath, 'status', '--porcelain', '--untracked-files=no']) <> '':
         return 'skipped (local changes)'
     endif
     var current : str = Run(['git', '-C', copath, 'branch', '--show-current'])

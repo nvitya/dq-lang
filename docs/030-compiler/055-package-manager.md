@@ -134,13 +134,16 @@ The first command updates the shared `dqutils` checkout once. Selecting just
 The second command considers every provider in the root. Unknown registration
 names stop the command before any checkout changes.
 
-Git updates are fast-forward only. The current branch must track the
+Git updates are fast-forward only. Staged or unstaged changes to tracked
+files cause the checkout to be skipped. Untracked files are allowed, but Git
+refuses an update that would overwrite a non-ignored untracked file.
+The current branch must track the
 same-named branch on `origin`. Default-branch installs also check
 `origin/HEAD`. SVN runs `svn update` with externals excluded. Locally linked
 directories can participate if they contain `.git` or `.svn` at their root.
 
 The command reports updated, unchanged, skipped or failed checkouts. It skips
-local directories without version control, dirty working copies, detached
+local directories without version control, dirty SVN working copies, detached
 Git checkouts and pinned providers. Missing checkouts, mismatched origins
 and unexpected branches cause errors. After an update, the tool checks all
 registrations for that checkout against its catalog. A moved or missing

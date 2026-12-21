@@ -47,7 +47,9 @@ func PrintCmdHelp(cmd : strslice):
         PrintLn("""
         dq-pkg update [root=dir] [pkg=name,...]
           Update all Git and SVN checkouts or only those providing the named packages.
-          Packages from the same checkout update together. Dirty and pinned checkouts are skipped.
+          Packages from the same checkout update together. Pinned checkouts are skipped.
+          Git updates are fast-forward only and skip tracked changes. Untracked files are allowed
+          unless Git would overwrite them. SVN skips working copies with local changes.
         """)
     elif 'link' == cmd:
         PrintLn("""

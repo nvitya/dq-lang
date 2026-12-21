@@ -57,19 +57,31 @@ check_version third 1
 
 pkg update
 check_version third 2
+echo upstream > git-provider/first/incoming
 advance 3
-touch packages/first/untracked packages/third/untracked
+echo ' ' >> packages/first/dq-package.json
+touch packages/third/untracked
 pkg update
 check_version first 2
 check_version third 2
-unlink packages/first/untracked
+git -C packages/first restore dq-package.json
 unlink packages/third/untracked
 
 pkg update pkg=third
 check_version third 3
 check_version first 2
+# Git must refuse an update that would overwrite an untracked file.
+echo local > packages/first/incoming
+if pkg update pkg=second; then exit 1; fi
+check_version first 2
+test "$(cat packages/first/incoming)" = local
+unlink packages/first/incoming
+
+echo local > packages/first/untracked
 pkg update pkg=second
 check_version first 3
+test "$(cat packages/first/untracked)" = local
+unlink packages/first/untracked
 echo 'Provider updates passed'
 
 # Removing one package must keep the checkout usable by the other.

@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.103.6"
+#define DQ_COMPILER_VERSION  "0.103.7"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.103.7:
+  - dq-pkg v0.8: update runs when untracked files are present
 v0.103.6:
   - Not-initialized variable tracking improved
   - Compiler error message fix for passing a non-initialized variable to varargs

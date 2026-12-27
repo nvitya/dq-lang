@@ -561,6 +561,15 @@ public
         CheckEmbeddedArrayDiagnostics(app)
         CheckInactiveRegions(app)
         CheckSemanticTokens(app)
+
+        // A worker can reject a source before the parser has any file position.
+        var outside : str = FileUri(root + '/outside.dq')
+        m_client.OpenDocument(outside, 'const VALUE : int = 1\n')
+        m_client.AwaitReply(m_client.DocumentRequest('semanticTokens/full', outside))
+        var errors <- OJson()
+        m_client.Diagnostics(outside, errors)
+        Require(HasField(errors, 'code', 'ModuleRootInvalid'), 'Missing package root diagnostic')
+        m_client.CloseDocument(outside)
         m_client.AwaitReply(m_client.Shutdown())
         m_client.SendExit()
         m_client.Finish()

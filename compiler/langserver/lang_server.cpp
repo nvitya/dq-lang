@@ -639,7 +639,8 @@ SWorkerResult ODqLanguageServer::RunWorker(const filesystem::path & source,
       string message;
       if (!JsonString(object, "path", path) || !JsonString(object, "message", message)) continue;
       SDiagnostic diagnostic;
-      diagnostic.path = SourcePathIdentity(path).string();
+      // Package configuration can fail before the worker opens its source.
+      diagnostic.path = SourcePathIdentity(path.empty() ? source : filesystem::path(path)).string();
       JsonString(object, "severity", diagnostic.severity);
       if (diagnostic.severity.empty()) diagnostic.severity = "ERROR";
       JsonString(object, "code", diagnostic.code);

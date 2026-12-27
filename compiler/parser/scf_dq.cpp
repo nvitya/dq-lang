@@ -664,12 +664,14 @@ void OScFeederDq::ParseDirectiveDefine()
     PreprocError2(DQERR_CDIR_DEF_ID_MISSING);
     return;
   }
+  const OScPosition name_pos = prevpos;
 
   // Override the source code position, to point to the #define ... statement start
   g_compiler->errorpos = &scpos_start_directive;
   OValSymConst * defineval = g_compiler->ParseDefineConst(scpos_start_directive, sid);
   if (defineval)
   {
+    g_module->RecordDeclaration(name_pos, defineval);
     g_module->DeclareDefine(!implementation_section, defineval);
   }
   FindDirectiveEnd();
@@ -1037,7 +1039,7 @@ bool OScFeederDq::CheckConditionals(const string aid)  // returns true if a cond
     }
     else if (not inactive_code)
     {
-      bool isdefined = g_compiler->IsSymbolDefined(nsname, sid, condok, &scpos_start_directive);
+      bool isdefined = g_compiler->IsSymbolDefined(nsname, sid, condok, prevpos, &scpos_start_directive);
       if (condok)
       {
         ApplyConditionalResult((("ifdef" == aid) and isdefined) or (("ifndef" == aid) and not isdefined));
@@ -1151,7 +1153,7 @@ bool OScFeederDq::CheckConditionals(const string aid)  // returns true if a cond
     }
     else if (branch_active)
     {
-      bool isdefined = g_compiler->IsSymbolDefined(nsname, sid, condok, &scpos_start_directive);
+      bool isdefined = g_compiler->IsSymbolDefined(nsname, sid, condok, prevpos, &scpos_start_directive);
       if (condok)
       {
         ApplyConditionalResult((("elifdef" == aid) and isdefined) or (("elifndef" == aid) and not isdefined));

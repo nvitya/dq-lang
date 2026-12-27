@@ -9,6 +9,7 @@
 #include "otype_enum.h"
 
 #include "dqc.h"
+#include "dq_module.h"
 #include "dqm_if.h"
 #include "expressions.h"
 #include "named_scopes.h"
@@ -109,6 +110,7 @@ int OTypeEnum::AnalyzeConversion(OExpr ** rexpr, uint32_t aflags, bool convert)
     }
     if (convert)
     {
+      g_module->RecordReference(unresolved->position, *this, *item);
       delete unresolved;
       *rexpr = new OEnumValueExpr(this, item->value);
     }

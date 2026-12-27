@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.104.0"
+#define DQ_COMPILER_VERSION  "0.104.1"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.104.1:
+  - Language server: semantic highlighting of constants and member variables
 v0.104.0:
   - `project` package created automatically based on the main file
   - packages, and package search paths cannot overlap, not even with `project` source code

@@ -706,6 +706,26 @@ SWorkerResult ODqLanguageServer::RunWorker(const filesystem::path & source,
             {size_t(start), size_t(end)});
       }
     }
+    const TJsonNode * tokens = JsonChild(root, "semanticTokens");
+    if (tokens && tokens->GetKind() == nkArray)
+    {
+      for (int index = 0; index < tokens->GetCount(); ++index)
+      {
+        const TJsonNode & entry = tokens->Child(index);
+        string path;
+        const TJsonNode * data = JsonChild(entry, "data");
+        if (!JsonString(entry, "path", path) || !data || data->GetKind() != nkArray) continue;
+        auto & file_tokens = result.semantic_tokens[SourcePathIdentity(path).string()];
+        for (int offset = 0; offset + 2 < data->GetCount(); offset += 3)
+        {
+          auto start = JsonInteger(&data->Child(offset), -1);
+          auto length = JsonInteger(&data->Child(offset + 1), -1);
+          auto kind = JsonInteger(&data->Child(offset + 2), -1);
+          if (start < 0 || length <= 0 || kind < 0 || kind > int(ESemanticTokenKind::EnumMember)) continue;
+          file_tokens.push_back({size_t(start), size_t(length), ESemanticTokenKind(kind)});
+        }
+      }
+    }
     const TJsonNode * namespaces_obj = JsonChild(root, "namespaces");
     if (namespaces_obj && namespaces_obj->GetKind() == nkObject)
     {
@@ -922,6 +942,44 @@ TJsonNode ODqLanguageServer::DocumentSymbolsJson(const SDocument & document) con
   return result;
 }
 
+TJsonNode ODqLanguageServer::SemanticTokensJson(const SDocument & document) const
+{
+  TJsonNode result(nkObject);
+  TJsonNode & data = result.Add("data").GetAsArray();
+  auto found = semantic_tokens.find(SourcePathIdentity(document.path).string());
+  if (found == semantic_tokens.end()) return result;
+
+  string_view text = document.text;
+  size_t line_start = 0;
+  size_t line_end = min(text.find('\n'), text.size());
+  size_t previous_start = 0;
+  size_t previous_end = 0;
+  int line = 0;
+  int previous_line = 0;
+  for (const SSemanticToken & token : found->second)
+  {
+    // Included source can be seen by several workers. LSP ranges cannot overlap.
+    if (token.start < previous_end || token.start >= text.size()) continue;
+    while (token.start > line_end)
+    {
+      line_start = line_end + 1;
+      line_end = min(text.find('\n', line_start), text.size());
+      ++line;
+    }
+    if (token.length > line_end - token.start) continue;
+    size_t base = line == previous_line ? previous_start : line_start;
+    data.Add().SetAsNumber(line - previous_line);
+    data.Add().SetAsNumber(Utf16TextWidth(text.substr(base, token.start - base)));
+    data.Add().SetAsNumber(Utf16TextWidth(text.substr(token.start, token.length)));
+    data.Add().SetAsNumber(int(token.kind));
+    data.Add().SetAsNumber(token.kind == ESemanticTokenKind::Constant ? 1 : 0); // readonly
+    previous_start = token.start;
+    previous_end = token.start + token.length;
+    previous_line = line;
+  }
+  return result;
+}
+
 TJsonNode ODqLanguageServer::DefinitionJson(const SDocument & document, int line, int character) const
 {
   TJsonNode result(nkArray);
@@ -1096,6 +1154,7 @@ void ODqLanguageServer::Reanalyze()
   unordered_map<string, vector<SDocumentSymbol>> all_document_symbols;
   unordered_map<string, vector<SModuleReference>> all_module_references;
   unordered_map<string, vector<SInactiveRegion>> all_inactive_regions;
+  unordered_map<string, vector<SSemanticToken>> all_semantic_tokens;
   unordered_map<string, SSymbolListPtr> all_namespaces;
   unordered_map<string, unordered_map<string, SSymbolListPtr>> all_document_local_namespaces;
   unordered_set<string> all_module_namespaces;
@@ -1139,6 +1198,11 @@ void ODqLanguageServer::Reanalyze()
         auto & combined = all_inactive_regions[path];
         combined.insert(combined.end(), regions.begin(), regions.end());
       }
+      for (const auto & [path, tokens] : worker_result.semantic_tokens)
+      {
+        auto & combined = all_semantic_tokens[path];
+        combined.insert(combined.end(), tokens.begin(), tokens.end());
+      }
       for (const auto & [ns_name, ns_symbols] : worker_result.namespaces)
       {
         if ((ns_name == ".") || (ns_name == ".."))
@@ -1163,6 +1227,14 @@ void ODqLanguageServer::Reanalyze()
   }
   document_symbols = std::move(all_document_symbols);
   module_references = std::move(all_module_references);
+  for (auto & [path, tokens] : all_semantic_tokens)
+  {
+    sort(tokens.begin(), tokens.end(), [](const SSemanticToken & left, const SSemanticToken & right)
+    {
+      return left.start < right.start;
+    });
+  }
+  semantic_tokens = std::move(all_semantic_tokens);
   namespaces = std::move(all_namespaces);
   document_local_namespaces = std::move(all_document_local_namespaces);
   module_namespaces = std::move(all_module_namespaces);
@@ -1220,6 +1292,12 @@ void ODqLanguageServer::Handle(const TJsonNode & request)
     text_document_sync.Add("save").GetAsObject().Add("includeText", false);
     capabilities.Add("documentSymbolProvider", true);
     capabilities.Add("definitionProvider", true);
+    TJsonNode & semantic_provider = capabilities.Add("semanticTokensProvider").GetAsObject();
+    semantic_provider.Add("full", true);
+    TJsonNode & legend = semantic_provider.Add("legend").GetAsObject();
+    TJsonNode & token_types = legend.Add("tokenTypes").GetAsArray();
+    for (const char * name : {"variable", "property", "enumMember"}) token_types.Add().SetAsString(name);
+    legend.Add("tokenModifiers").GetAsArray().Add().SetAsString("readonly");
     TJsonNode & completion_provider = capabilities.Add("completionProvider").GetAsObject();
     completion_provider.Add("resolveProvider", false);
     TJsonNode & trigger_characters = completion_provider.Add("triggerCharacters").GetAsArray();
@@ -1272,7 +1350,7 @@ void ODqLanguageServer::Handle(const TJsonNode & request)
   if (!params || ((method != "textDocument/didOpen") && (method != "textDocument/didChange")
                   && (method != "textDocument/didClose") && (method != "textDocument/didSave")
                   && (method != "textDocument/documentSymbol") && (method != "textDocument/completion")
-                  && (method != "textDocument/definition")))
+                  && (method != "textDocument/definition") && (method != "textDocument/semanticTokens/full")))
   {
     if (IsRequest(request)) RespondError(&request, -32601, "Method not found");
     return;
@@ -1284,6 +1362,13 @@ void ODqLanguageServer::Handle(const TJsonNode & request)
   if (!text_document || text_document->GetKind() != nkObject) return;
   string uri;
   if (!JsonString(*text_document, "uri", uri)) return;
+  if (method == "textDocument/semanticTokens/full")
+  {
+    auto it = documents.find(uri);
+    if (it == documents.end()) Respond(request, TJsonNode(nkNull));
+    else Respond(request, SemanticTokensJson(it->second));
+    return;
+  }
   if (method == "textDocument/documentSymbol")
   {
     auto it = documents.find(uri);

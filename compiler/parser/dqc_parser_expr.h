@@ -91,7 +91,7 @@ public: // utility from parser that are needed early
   bool ParseParamModeKeyword(const string & sid, EParamMode & rmode);
   bool ParseAttributes(bool areset);
   bool IsSymbolDefined(const string & namespace_name, const string & symbol_name,
-                       bool & rok, OScPosition * position = nullptr);
+                       bool & rok, const OScPosition & name_pos, OScPosition * position = nullptr);
 
 protected:
   struct BinOpEntry { const char * sym; EBinOp op; };

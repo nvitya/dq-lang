@@ -816,6 +816,8 @@ public:
   uint32_t     field_offset = 0;
   uint32_t     ll_field_index = 0;
   bool         is_anonymous_union = false;
+  bool         is_field = false;
+  struct SValueReferences * references = nullptr;
 
   uint32_t     attr_align = 0;
   string       attr_section_name = "";

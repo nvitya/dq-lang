@@ -26,6 +26,7 @@
 #include <regex>
 
 #include "jsontools.h"
+#include "semantic_result.h"
 
 using namespace std;
 
@@ -99,6 +100,7 @@ struct SWorkerResult
   vector<SDocumentSymbol> document_symbols;
   unordered_map<string, vector<SModuleReference>> module_references;
   unordered_map<string, vector<SInactiveRegion>> inactive_regions;
+  unordered_map<string, vector<SSemanticToken>> semantic_tokens;
   unordered_map<string, SSymbolListPtr> namespaces;
   unordered_set<string> module_namespaces;
   vector<filesystem::path> used_module_sources;
@@ -141,6 +143,7 @@ private:
   unordered_map<string, SDocument> documents;
   unordered_map<string, vector<SDocumentSymbol>> document_symbols;
   unordered_map<string, vector<SModuleReference>> module_references;
+  unordered_map<string, vector<SSemanticToken>> semantic_tokens;
   unordered_map<string, SSymbolListPtr> namespaces;
   unordered_map<string, unordered_map<string, SSymbolListPtr>> document_local_namespaces;
   unordered_map<string, SCachedInterfaceSymbols> cached_interface_namespaces;
@@ -161,6 +164,7 @@ private:
   void PublishDiagnostics(const SDocument & document, const vector<SDiagnostic> & diagnostics);
   void PublishInactiveRegions(const SDocument & document, vector<SInactiveRegion> regions);
   TJsonNode DocumentSymbolsJson(const SDocument & document) const;
+  TJsonNode SemanticTokensJson(const SDocument & document) const;
   TJsonNode DefinitionJson(const SDocument & document, int line, int character) const;
   const SDocument * FindOpenDocument(const string & path) const;
   void FlushPendingAnalysis();

@@ -760,6 +760,7 @@ void ODqCompParserStmt::ParseConstDecl(bool arootstmt, OType * asharedtype, bool
     emit_error(DQERR_ID_EXP_AFTER, "const");
     return;
   }
+  const OScPosition name_pos = scf->prevpos;
   if (arootstmt && !CheckSpecialReservedRootName(sid))
   {
     return;
@@ -807,12 +808,15 @@ void ODqCompParserStmt::ParseConstDecl(bool arootstmt, OType * asharedtype, bool
   if (arootstmt)
   {
     ODecl * decl = AddDeclConst(scpos_statement_start, sid, ptype, pvalue);
-    decl->pvalsym->ApplyAttributes(attr, ATGT_GLOBAL_CONST);
+    pvalsym = decl->pvalsym;
+    pvalsym->ApplyAttributes(attr, ATGT_GLOBAL_CONST);
   }
   else
   {
-    curscope->DefineValSym(new OValSymConst(scpos_statement_start, sid, ptype, pvalue));
+    pvalsym = new OValSymConst(scpos_statement_start, sid, ptype, pvalue);
+    curscope->DefineValSym(pvalsym);
   }
+  g_module->RecordDeclaration(name_pos, pvalsym);
 
   if (not CheckStatementClose())
   {
@@ -848,6 +852,7 @@ void ODqCompParserStmt::ParseStmtConstExpr(bool arootstmt)
     emit_error(DQERR_ID_EXP_AFTER, "constexpr");
     return;
   }
+  const OScPosition name_pos = scf->prevpos;
   if (arootstmt && !CheckSpecialReservedRootName(sid))
   {
     return;
@@ -919,6 +924,7 @@ void ODqCompParserStmt::ParseStmtConstExpr(bool arootstmt)
   }
 
   auto * vscexpr = new OValSymConstExpr(scpos_statement_start, sid, sigtype);
+  g_module->RecordDeclaration(name_pos, vscexpr);
   vscexpr->BuildParamSyms();
 
   OScope param_scope(curscope, "constexpr");

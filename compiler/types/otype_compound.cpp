@@ -1139,6 +1139,7 @@ void OCompoundType::AddMember(OValSym * amember)
   }
   else
   {
+    amember->is_field = true;
     member_scope.DefineValSym(amember);
   }
   member_order.push_back(amember);
@@ -1875,6 +1876,10 @@ int OCompoundType::AnalyzeLiteral(OStructLit * literal, uint32_t aflags, bool co
     bool promoted_union_entry = field->is_anonymous_union && !entry.name.empty();
     if (convert)
     {
+      if (!entry.name.empty() && entry.name_pos.scfile)
+      {
+        g_module->RecordReference(entry.name_pos, promoted_union_entry ? FindMemberSymbol(entry.name) : field);
+      }
       if (promoted_union_entry)
       {
         entry.value = new OStructLit({{entry.name, entry.value, nullptr, {}}}, false);

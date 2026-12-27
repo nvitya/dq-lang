@@ -1093,6 +1093,7 @@ void ODqCompParser::ParseEnumDecl()
       Error(DQERR_ID_EXP_AFTER, "enum item");
       break;
     }
+    const OScPosition item_pos = scf->prevpos;
     if (enum_type->FindItem(item_name))
     {
       Error(DQERR_ENUM_ITEM_DUPLICATE, item_name);
@@ -1175,7 +1176,7 @@ void ODqCompParser::ParseEnumDecl()
     {
       Error(DQERR_ENUM_VALUE_DUPLICATE, item_name);
     }
-    enum_type->items.push_back({item_name, item_value});
+    enum_type->items.push_back({item_name, item_value, item_pos});
     previous_was_max = (item_value == (storage_type->issigned
         ? (storage_type->bitlength == 64 ? uint64_t(INT64_MAX)
                                          : uint64_t((int64_t(1) << (storage_type->bitlength - 1)) - 1))
@@ -2257,6 +2258,7 @@ bool ODqCompParser::ReadObjectProperty(OTypeObject * object_type, EMemberVisibil
     Error(DQERR_ID_EXP_AFTER, "property");
     return false;
   }
+  OScPosition property_pos = scf->prevpos;
   scf->SkipWhite();
   if (!scf->CheckSymbol(":"))
   {
@@ -2264,7 +2266,7 @@ bool ODqCompParser::ReadObjectProperty(OTypeObject * object_type, EMemberVisibil
     return false;
   }
 
-  auto * property = new OValSymProperty(scpos_statement_start, property_name, nullptr);
+  auto * property = new OValSymProperty(property_pos, property_name, nullptr);
   property->member_visibility = avisibility;
 
   scf->SkipWhite();
@@ -2370,6 +2372,8 @@ bool ODqCompParser::ReadObjectProperty(OTypeObject * object_type, EMemberVisibil
   bool seen_write = false;
   string read_name;
   string write_name;
+  OScPosition read_pos;
+  OScPosition write_pos;
   int last_stage = -1;
 
   while (!scf->Eof())
@@ -2420,12 +2424,20 @@ bool ODqCompParser::ReadObjectProperty(OTypeObject * object_type, EMemberVisibil
     if (1 == stage)
     {
       seen_read = true;
-      if (read_name.empty()) read_name = accessor_name;
+      if (read_name.empty())
+      {
+        read_name = accessor_name;
+        read_pos = scf->prevpos;
+      }
     }
     else
     {
       seen_write = true;
-      if (write_name.empty()) write_name = accessor_name;
+      if (write_name.empty())
+      {
+        write_name = accessor_name;
+        write_pos = scf->prevpos;
+      }
     }
   }
 
@@ -2438,7 +2450,7 @@ bool ODqCompParser::ReadObjectProperty(OTypeObject * object_type, EMemberVisibil
     Error(DQERR_PROPERTY_DEFAULT_INDEXED, &property->scpos);
   }
 
-  auto resolve_accessor = [&](const string & accessor_name, bool write,
+  auto resolve_accessor = [&](const string & accessor_name, const OScPosition & position, bool write,
                               OValSym *& raccessor, OCompoundType *& rdecl_type)
   {
     if (accessor_name.empty())
@@ -2449,6 +2461,7 @@ bool ODqCompParser::ReadObjectProperty(OTypeObject * object_type, EMemberVisibil
                                       raccessor, rdecl_type, object_type))
     {
       case PAS_OK:
+        g_module->RecordReference(position, raccessor);
         break;
       case PAS_NOT_FOUND:
       case PAS_NOT_VISIBLE:
@@ -2471,8 +2484,8 @@ bool ODqCompParser::ReadObjectProperty(OTypeObject * object_type, EMemberVisibil
     }
   };
 
-  resolve_accessor(read_name, false, property->read_accessor, property->read_decl_type);
-  resolve_accessor(write_name, true, property->write_accessor, property->write_decl_type);
+  resolve_accessor(read_name, read_pos, false, property->read_accessor, property->read_decl_type);
+  resolve_accessor(write_name, write_pos, true, property->write_accessor, property->write_decl_type);
 
   object_type->AddProperty(property);
   return true;

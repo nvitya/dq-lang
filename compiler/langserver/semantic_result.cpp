@@ -26,6 +26,7 @@
 #include "named_scopes.h"
 #include "otype_compound.h"
 #include "otype_func.h"
+#include "otype_enum.h"
 
 namespace
 {
@@ -267,6 +268,65 @@ void AddCompoundMembers(TJsonNode & json_parent, const OCompoundType & compound)
   }
 }
 
+void AddSemanticTokens(TJsonNode & tokens, const OModule & module)
+{
+  unordered_map<const OScFile *, TJsonNode *> by_file;
+  auto emit = [&](const OScPosition & pos, string_view name, ESemanticTokenKind kind)
+  {
+    const OScFile * file = pos.scfile;
+    if (!file || !file->pstart || !pos.pos || name.empty() || file->length < 0) return;
+    size_t start = pos.pos - file->pstart;
+    string_view source(file->pstart, file->length);
+    if (start > source.size() || !source.substr(start).starts_with(name)) return;
+    auto & data = by_file[file];
+    if (!data)
+    {
+      TJsonNode & entry = tokens.Add().GetAsObject();
+      entry.Add("path", file->fullpath);
+      data = &entry.Add("data").GetAsArray();
+    }
+    data->Add().SetAsNumber(start);
+    data->Add().SetAsNumber(name.size());
+    data->Add().SetAsNumber(int(kind));
+  };
+
+  for (const ODecl * declaration : module.declarations)
+  {
+    if (!declaration || declaration->kind != DK_TYPE) continue;
+    if (const auto * compound = dynamic_cast<const OCompoundType *>(declaration->ptype))
+    {
+      for (const auto * field : compound->member_order)
+      {
+        if (!field->is_anonymous_union) emit(field->scpos, field->name, ESemanticTokenKind::Field);
+      }
+      for (const auto * property : compound->properties)
+      {
+        emit(property->scpos, property->name, ESemanticTokenKind::Field);
+      }
+    }
+    else if (const auto * enumeration = dynamic_cast<const OTypeEnum *>(declaration->ptype))
+    {
+      for (const auto & item : enumeration->items)
+      {
+        emit(item.position, item.name, ESemanticTokenKind::EnumMember);
+      }
+    }
+  }
+  for (const auto & symbol : module.value_references)
+  {
+    ESemanticTokenKind kind;
+    if (symbol.kind == VSK_CONST || symbol.kind == VSK_CONSTEXPR) kind = ESemanticTokenKind::Constant;
+    else if (symbol.is_field || symbol.kind == VSK_PROPERTY) kind = ESemanticTokenKind::Field;
+    else continue;
+    if (kind == ESemanticTokenKind::Constant) emit(symbol.declaration, symbol.name, kind);
+    for (const auto & position : symbol.uses) emit(position, symbol.name, kind);
+  }
+  for (const auto & reference : module.enum_references)
+  {
+    emit(reference.position, reference.owner->items[reference.index].name, ESemanticTokenKind::EnumMember);
+  }
+}
+
 struct SFileStamp
 {
   int64_t filesize = 0;
@@ -326,6 +386,7 @@ bool WriteDqLanguageServerSemanticResult(const string & filename, bool success, 
   TJsonNode & document_symbols = result.Add("documentSymbols").GetAsArray();
   TJsonNode & module_references = result.Add("moduleReferences").GetAsArray();
   TJsonNode & inactive_regions = result.Add("inactiveRegions").GetAsArray();
+  TJsonNode & semantic_tokens = result.Add("semanticTokens").GetAsArray();
   if (g_compiler && g_compiler->scf)
   {
     for (const OScFeederDq::SInactiveRegion & region : g_compiler->scf->inactive_regions)
@@ -338,6 +399,7 @@ bool WriteDqLanguageServerSemanticResult(const string & filename, bool success, 
   }
   if (g_module)
   {
+    AddSemanticTokens(semantic_tokens, *g_module);
     for (const OModule::SModuleReference & reference : g_module->module_references)
     {
       TJsonNode & entry = module_references.Add().GetAsObject();

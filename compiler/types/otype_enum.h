@@ -20,6 +20,7 @@ struct SEnumItem
 {
   std::string name;
   uint64_t value;
+  OScPosition position = {};
 };
 
 class OValueEnum : public OValue
@@ -87,6 +88,7 @@ class OUnresolvedEnumItemExpr : public OExpr
 {
 public:
   std::string item_name;
+  OScPosition position;
 
   explicit OUnresolvedEnumItemExpr(const std::string & aname);
 };

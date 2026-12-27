@@ -7,8 +7,19 @@
 
 #pragma once
 
+#include <cstddef>
 #include <string>
 
 using namespace std;
+
+// Order of the token types in the server's legend.
+enum class ESemanticTokenKind { Constant, Field, EnumMember };
+
+struct SSemanticToken
+{
+  size_t start;
+  size_t length;
+  ESemanticTokenKind kind;
+};
 
 bool WriteDqLanguageServerSemanticResult(const string & filename, bool success, string & rerror);

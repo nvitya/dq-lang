@@ -2957,6 +2957,7 @@ ODqCompParserExpr::EPostfixResult ODqCompParserExpr::ParsePostfixDotMember(
       Error(DQERR_MEMBER_UNKNOWN, membername, result_object_type->name);
       return EPostfixResult::Stop;
     }
+    g_module->RecordReference(scf->prevpos, property);
     auto * property_expr = new OPropertyExpr(result, property);
     result = property_expr;
     if (!property->IsIndexed())
@@ -3031,6 +3032,7 @@ ODqCompParserExpr::EPostfixResult ODqCompParserExpr::ParsePostfixDotMember(
       Error(DQERR_MEMBER_NAME_EXPECTED);
       return EPostfixResult::Stop;
     }
+    const OScPosition member_pos = scf->prevpos;
 
     if ("IndexOf" == membername && (TK_ARRAY == tk || TK_ARRAY_SLICE == tk || TK_DYN_ARRAY == tk))
     {
@@ -3286,6 +3288,7 @@ ODqCompParserExpr::EPostfixResult ODqCompParserExpr::ParsePostfixDotMember(
 
     OCompoundType * decl_type = ctype;
     OValSym * objsym = ctype->FindMemberSymbol(membername, &decl_type);
+    g_module->RecordReference(member_pos, objsym);
     if (auto * property = dynamic_cast<OValSymProperty *>(objsym))
     {
       if (!ObjectMemberAccessAllowed(decl_type, property))
@@ -3916,6 +3919,7 @@ OExpr * ODqCompParserExpr::ParseExprPrimary()
         int midx = decl_type->FindMemberIndex(sid);
         if (midx >= 0)
         {
+          g_module->RecordReference(scpos_sid, member);
           auto * member_expr = new OLValueMember(CreateVarExpr(curvsfunc->receiver_arg), decl_type, midx, member);
           CheckNoReadAccess(member_expr, member, scpos_statement_start);
           return member_expr;
@@ -3931,7 +3935,9 @@ OExpr * ODqCompParserExpr::ParseExprPrimary()
 
     if (IsKnownEnumItem(sid))
     {
-      return new OUnresolvedEnumItemExpr(sid);
+      auto * unresolved = new OUnresolvedEnumItemExpr(sid);
+      unresolved->position = scpos_sid;
+      return unresolved;
     }
 
     if (object_method_scope)  // generate a user-friendly error message when the symbol is present outside the object scope
@@ -3954,6 +3960,7 @@ OExpr * ODqCompParserExpr::ParseExprPrimary()
   }
 
   result = CreateImplicitObjectMemberExpr(sid, vs, found_scope);
+  g_module->RecordReference(scpos_sid, vs);
   if (!result)
   {
     result = CreateVarExpr(vs);
@@ -4017,6 +4024,7 @@ OExpr * ODqCompParserExpr::ParseEnumTypeExpr(OTypeEnum * enum_type)
   }
   if (const SEnumItem * item = enum_type->FindItem(member_name))
   {
+    g_module->RecordReference(scf->prevpos, *enum_type, *item);
     return new OEnumValueExpr(enum_type, item->value);
   }
 
@@ -4152,6 +4160,7 @@ OValSym * ODqCompParserExpr::ResolveNamespaceValSym()
     return nullptr;
   }
 
+  g_module->RecordReference(scf->prevpos, vs);
   return vs;
 }
 
@@ -4261,13 +4270,13 @@ OExpr * ODqCompParserExpr::ParseStructLit()
     }
 
     OStructLitEntry entry;
-    vector<string> member_path;
+    vector<pair<string, OScPosition>> member_path;
     OScPosition entry_start;
     scf->SaveCurPos(entry_start);
     string possible_name;
     if (scf->ReadIdentifier(possible_name))
     {
-      member_path.push_back(possible_name);
+      member_path.emplace_back(possible_name, scf->prevpos);
       scf->SkipWhite();
       while (scf->CheckSymbol("."))
       {
@@ -4277,12 +4286,13 @@ OExpr * ODqCompParserExpr::ParseStructLit()
           member_path.clear();
           break;
         }
-        member_path.push_back(possible_name);
+        member_path.emplace_back(possible_name, scf->prevpos);
         scf->SkipWhite();
       }
       if (!member_path.empty() && scf->CheckSymbol(":"))
       {
-        entry.name = member_path.front();
+        entry.name = member_path.front().first;
+        entry.name_pos = entry_start;
       }
       else
       {
@@ -4301,7 +4311,8 @@ OExpr * ODqCompParserExpr::ParseStructLit()
     for (size_t i = member_path.size(); i > 1; --i)
     {
       OStructLitEntry member;
-      member.name = member_path[i - 1];
+      member.name = std::move(member_path[i - 1].first);
+      member.name_pos = member_path[i - 1].second;
       member.value = entry.value;
       vector<OStructLitEntry> nested_entries;
       nested_entries.push_back(std::move(member));
@@ -4824,6 +4835,7 @@ OExpr * ODqCompParserExpr::ParseNewExpr()
       Error(DQERR_TYPE_ID_EXP);
       return nullptr;
     }
+    const OScPosition typevar_pos = scf->prevpos;
 
     OScope * found_scope = nullptr;
     OValSym * vs = curscope->FindValSym(typevar_name, &found_scope);
@@ -4834,6 +4846,7 @@ OExpr * ODqCompParserExpr::ParseNewExpr()
     }
 
     OExpr * type_expr = CreateImplicitObjectMemberExpr(typevar_name, vs, found_scope);
+    g_module->RecordReference(typevar_pos, vs);
     if (!type_expr)
     {
       type_expr = CreateVarExpr(vs);
@@ -5313,6 +5326,7 @@ OExpr * ODqCompParserExpr::ParseBuiltinFirstConst(const string & intrinsic_name,
     return nullptr;
   }
 
+  g_module->RecordReference(selected_position, selected);
   OExpr::DeleteTree(fallback_result);
   return evaluate_constant(new OLValueVar(selected));
 }
@@ -5341,14 +5355,17 @@ OValSym * ODqCompParserExpr::FindVisibleValSym(const string & name)
 }
 
 bool ODqCompParserExpr::IsSymbolDefined(const string & namespace_name, const string & symbol_name,
-                                       bool & rok, OScPosition * position)
+                                       bool & rok, const OScPosition & name_pos, OScPosition * position)
 {
   rok = true;
   if (namespace_name.empty())
   {
     // Preprocessor definitions remain available even in isolated object scopes.
-    return FindVisibleValSym(symbol_name) || curscope->FindType(symbol_name)
-        || g_defines->FindValSym(symbol_name, nullptr, true);
+    OValSym * value = FindVisibleValSym(symbol_name);
+    if (!value && curscope->FindType(symbol_name)) return true;
+    if (!value) value = g_defines->FindValSym(symbol_name);
+    g_module->RecordReference(name_pos, value);
+    return value != nullptr;
   }
 
   auto namespace_it = g_namespaces.find(namespace_name);
@@ -5360,7 +5377,9 @@ bool ODqCompParserExpr::IsSymbolDefined(const string & namespace_name, const str
   }
 
   OScope * scope = namespace_it->second;
-  return scope->FindValSym(symbol_name, nullptr, true) || scope->FindType(symbol_name);
+  OValSym * value = scope->FindValSym(symbol_name);
+  g_module->RecordReference(name_pos, value);
+  return value || scope->FindType(symbol_name);
 }
 
 OExpr * ODqCompParserExpr::ParseBuiltinDefined()
@@ -5403,6 +5422,7 @@ OExpr * ODqCompParserExpr::ParseBuiltinDefined()
     return nullptr;
   }
 
+  const OScPosition name_pos = scf->prevpos;
   scf->SkipWhite();
   if (!scf->CheckSymbol(")"))
   {
@@ -5411,7 +5431,7 @@ OExpr * ODqCompParserExpr::ParseBuiltinDefined()
   }
 
   bool ok;
-  bool defined = IsSymbolDefined(namespace_name, symbol_name, ok);
+  bool defined = IsSymbolDefined(namespace_name, symbol_name, ok, name_pos);
   return ok ? new OBoolLit(defined) : nullptr;
 }
 
@@ -5627,6 +5647,7 @@ OExpr * ODqCompParserExpr::ParseBuiltinLen()
     return nullptr;
   }
   OValSym * lenvs = curscope->FindValSym(lenarg);
+  g_module->RecordReference(scf->prevpos, lenvs);
   if (!lenvs)
   {
     Error(DQERR_VAR_UNKNOWN, lenarg);
@@ -5924,6 +5945,7 @@ OExpr * ODqCompParserExpr::ParseBuiltinOffsetof()
     Error(DQERR_MEMBER_UNKNOWN, membername, ctype->name);
     return nullptr;
   }
+  g_module->RecordReference(scf->prevpos, ctype->FindMemberSymbol(membername));
 
   scf->SkipWhite();
   if (not scf->CheckSymbol(")"))

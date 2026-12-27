@@ -906,6 +906,7 @@ struct OStructLitEntry
   OExpr *            value = nullptr;
   OValSym *          field = nullptr; // set by contextual type resolution
   vector<unsigned>   ll_path;
+  OScPosition        name_pos = {};
 };
 
 // A brace literal has no type of its own.  Its target type is supplied by the

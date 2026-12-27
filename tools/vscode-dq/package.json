@@ -145,7 +145,8 @@
       {
         "language": "dq",
         "scopeName": "source.dq",
-        "path": "./syntaxes/dq.tmLanguage.json"
+        "path": "./syntaxes/dq.tmLanguage.json",
+        "unbalancedBracketScopes": ["meta.annotation.arguments.dq"]
       }
     ],
     "problemMatchers": [

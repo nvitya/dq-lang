@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <deque>
 #include <string>
 #include <format>
 #include <vector>
@@ -24,6 +25,17 @@
 using namespace std;
 
 class OStmtBlock;
+class OTypeEnum;
+struct SEnumItem;
+
+struct SValueReferences
+{
+  string name;
+  EValSymKind kind;
+  bool is_field;
+  OScPosition declaration;
+  vector<OScPosition> uses;
+};
 
 enum EDeclKind
 {
@@ -83,6 +95,15 @@ public:
 
   vector<ODecl *>  declarations;
   vector<SModuleReference> module_references;
+  // Keep bindings alive even if constant folding or error recovery discards the AST node.
+  deque<SValueReferences> value_references;
+  struct SEnumReference
+  {
+    const OTypeEnum * owner;
+    size_t index;
+    OScPosition position;
+  };
+  vector<SEnumReference> enum_references;
   vector<OModuleIntf *>  loaded_modules;
   vector<OValSymFunc *>  imported_module_init_funcs;
   vector<string>   link_module_artifacts;
@@ -110,6 +131,9 @@ public:
 
   virtual ~OModule();
 
+  void RecordDeclaration(const OScPosition & position, OValSym * symbol);
+  void RecordReference(const OScPosition & position, OValSym * symbol);
+  void RecordReference(const OScPosition & position, const OTypeEnum & owner, const SEnumItem & item);
   void DeclareDefine(bool apublic, OValSymConst * avalue);
   ODecl * DeclareType(bool apublic, OType * atype, OType * abefore = nullptr);
   ODecl * DeclareValSym(bool apublic, OValSym * avalsym);

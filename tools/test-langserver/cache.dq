@@ -326,6 +326,109 @@ private
         m_client.CloseDocument(inc_uri)
     endfunc
 
+    func RequireHighlight(tokens : OJson, line : int, column : int, name : rostr,
+                          kind : int, modifiers : int = 0):
+        use *
+        var current_line : int = 0
+        var current_column : int = 0
+        for index : int = 0 count tokens.length div 5:
+            var start : int = index * 5
+            var line_delta : int = tokens.Child(start).as_int
+            current_line += line_delta
+            if line_delta <> 0:
+                current_column = 0
+            endif
+            current_column += tokens.Child(start + 1).as_int
+            if current_line == line and current_column == column:
+                Require(tokens.Child(start + 2).as_int == name.length
+                        and tokens.Child(start + 3).as_int == kind
+                        and tokens.Child(start + 4).as_int == modifiers,
+                        Format('Wrong semantic token for {} at {}:{}: {}', [name, line, column, tokens.json]))
+                return
+            endif
+        endfor
+        Require(kind < 0, Format('Missing semantic token for {} at {}:{}: {}', [name, line, column, tokens.json]))
+    endfunc
+
+    func CheckSemanticTokens(root : str):
+        use *
+        const SOURCE : rostr = 'use lib\n'
+            + '#define LIMIT = 4\n'
+            + 'const GLOBAL : int = VALUE + LIMIT\n'
+            + 'enum EMode = (low, high)\n'
+            + 'struct SRecord:\n'
+            + '    count : int\n'
+            + 'endstruct\n'
+            + 'object OCounter:\n'
+            + '    total : int = GLOBAL\n'
+            + '    property total_value : int read total\n'
+            + '    func Read() -> int { return total }\n'
+            + 'endobject\n'
+            + 'func ReadFields(counter : OCounter) -> int:\n'
+            + '    const LOCAL : int = GLOBAL\n'
+            + '    var item : SRecord = {count: LOCAL}\n'
+            + '    var mode : EMode = EMode.high\n'
+            + '    return /* 😀 */ item.count + counter.total_value + LOCAL\n'
+            + 'endfunc\n'
+            + 'func ReadVariable() -> int { var LOCAL : int = 0; return LOCAL }\n'
+            + 'const table : [2]int = [1, 2]\n'
+            + 'func Size() -> int { return Len(table) }\n'
+            + 'const choice : int = FirstInt(MISSING, GLOBAL, 0)\n'
+            + 'func DefaultMode() -> EMode { return low }\n'
+            + 'struct SOuter { inner : SRecord }\n'
+            + 'const nested : SOuter = {inner.count: GLOBAL}\n'
+            + '#ifdef LIMIT\n'
+            + 'const present : bool = Defined(GLOBAL)\n'
+            + '#endif\n'
+        var lines : [*]str = StrSplit(SOURCE, '\n')
+        var uri : str = FileUri(root + '/highlighting.dq')
+        m_client.OpenDocument(uri, SOURCE)
+        var response : OJson = m_client.AwaitReply(m_client.DocumentRequest('semanticTokens/full', uri))
+        var diagnostics <- OJson()
+        m_client.Diagnostics(uri, diagnostics)
+        for index : int = 0 count diagnostics.length:
+            var diagnostic : OJson = diagnostics.Child(index)
+            PrintLn('Semantic token sample: {}', [diagnostic.ChildByName('message').as_str])
+        endfor
+        Require(diagnostics.length == 0, 'Unexpected semantic token sample diagnostics')
+        var data : OJson = response.ChildByName('data')
+        Require(data <> nil and data.length mod 5 == 0, 'Invalid semantic token data')
+        RequireHighlight(data, 1, lines[1].IndexOf('LIMIT'), 'LIMIT', 0, 1)
+        RequireHighlight(data, 2, lines[2].IndexOf('GLOBAL'), 'GLOBAL', 0, 1)
+        RequireHighlight(data, 2, lines[2].IndexOf('VALUE'), 'VALUE', 0, 1)
+        RequireHighlight(data, 2, lines[2].IndexOf('LIMIT'), 'LIMIT', 0, 1)
+        RequireHighlight(data, 3, lines[3].IndexOf('high'), 'high', 2)
+        RequireHighlight(data, 5, lines[5].IndexOf('count'), 'count', 1)
+        RequireHighlight(data, 8, lines[8].IndexOf('total'), 'total', 1)
+        RequireHighlight(data, 9, lines[9].IndexOf('total_value'), 'total_value', 1)
+        RequireHighlight(data, 9, lines[9].length - 5, 'total', 1)
+        RequireHighlight(data, 10, lines[10].IndexOf('total'), 'total', 1)
+        RequireHighlight(data, 13, lines[13].IndexOf('LOCAL'), 'LOCAL', 0, 1)
+        RequireHighlight(data, 14, lines[14].IndexOf('count'), 'count', 1)
+        RequireHighlight(data, 15, lines[15].IndexOf('high'), 'high', 2)
+        // The emoji preceding these tokens is four bytes and two UTF-16 code units.
+        RequireHighlight(data, 16, lines[16].IndexOf('count') - 2, 'count', 1)
+        RequireHighlight(data, 16, lines[16].IndexOf('total_value') - 2, 'total_value', 1)
+        RequireHighlight(data, 16, lines[16].IndexOf('LOCAL') - 2, 'LOCAL', 0, 1)
+        RequireHighlight(data, 18, lines[18].IndexOf('LOCAL'), 'LOCAL', -1)
+        RequireHighlight(data, 18, lines[18].length - 7, 'LOCAL', -1)
+        RequireHighlight(data, 20, lines[20].IndexOf('table'), 'table', 0, 1)
+        RequireHighlight(data, 21, lines[21].IndexOf('GLOBAL'), 'GLOBAL', 0, 1)
+        RequireHighlight(data, 21, lines[21].IndexOf('MISSING'), 'MISSING', -1)
+        RequireHighlight(data, 22, lines[22].IndexOf('low'), 'low', 2)
+        RequireHighlight(data, 24, lines[24].IndexOf('inner'), 'inner', 1)
+        RequireHighlight(data, 24, lines[24].IndexOf('count'), 'count', 1)
+        RequireHighlight(data, 25, lines[25].IndexOf('LIMIT'), 'LIMIT', 0, 1)
+        RequireHighlight(data, 26, lines[26].IndexOf('GLOBAL'), 'GLOBAL', 0, 1)
+
+        m_client.ChangeDocument(uri, StrReplace(SOURCE, 'const LOCAL', 'var LOCAL  '), 2)
+        response = m_client.AwaitReply(m_client.DocumentRequest('semanticTokens/full', uri))
+        data = response.ChildByName('data')
+        Require(data <> nil, 'Missing semantic tokens after edit')
+        RequireHighlight(data, 16, lines[16].IndexOf('LOCAL') - 2, 'LOCAL', -1)
+        m_client.CloseDocument(uri)
+    endfunc
+
 public
     func Run(compiler : str, root : str, source_root : str):
         use *
@@ -413,6 +516,7 @@ public
         CheckParameterCompletion(app)
         CheckEmbeddedArrayDiagnostics(app)
         CheckInactiveRegions(app)
+        CheckSemanticTokens(app)
         m_client.AwaitReply(m_client.Shutdown())
         m_client.SendExit()
         m_client.Finish()
@@ -435,5 +539,5 @@ func RunCache(compiler : str, source_root : str):
         DirRemoveTree(root)
     endtry
     Require(failure == '', failure)
-    PrintLn('PASS: persistent interfaces, stable overlays, include invalidation, recovery, no output locks, scoped completion, and embedded array diagnostics')
+    PrintLn('PASS: persistent interfaces, stable overlays, include invalidation, recovery, no output locks, scoped completion, embedded array diagnostics, and semantic tokens')
 endfunc

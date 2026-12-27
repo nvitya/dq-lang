@@ -19,6 +19,7 @@
 #include "errorcodes.h"
 #include "module_path.h"
 #include "otype_func.h"
+#include "otype_enum.h"
 #include "otype_compound.h"
 #include "statements.h"
 
@@ -106,6 +107,34 @@ ODecl * OModule::DeclareType(bool apublic, OType * atype, OType * abefore)
   }
 
   return result;
+}
+
+void OModule::RecordDeclaration(const OScPosition & position, OValSym * symbol)
+{
+  if (!g_opt.langserver_worker || g_opt.ifgen) return;
+  if (!symbol->references)
+  {
+    symbol->references = &value_references.emplace_back(
+        SValueReferences{symbol->name, symbol->kind, symbol->is_field, position, {}});
+  }
+  else
+  {
+    symbol->references->declaration = position;
+  }
+}
+
+void OModule::RecordReference(const OScPosition & position, OValSym * symbol)
+{
+  if (!g_opt.langserver_worker || g_opt.ifgen || !symbol || !position.scfile || !position.pos) return;
+  if (!symbol->references) RecordDeclaration(symbol->scpos, symbol);
+  symbol->references->uses.push_back(position);
+}
+
+void OModule::RecordReference(const OScPosition & position, const OTypeEnum & owner, const SEnumItem & item)
+{
+  if (!g_opt.langserver_worker || g_opt.ifgen) return;
+  // The items vector can grow while parsing subsequent enumerators.
+  enum_references.push_back({&owner, size_t(&item - owner.items.data()), position});
 }
 
 void OModule::DeclareDefine(bool apublic, OValSymConst * avalue)

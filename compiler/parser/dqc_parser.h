@@ -105,7 +105,7 @@ protected:
   bool    ParseMethodHeader(const string & after_token, string & rmethod_name,
                             EObjectSpecFuncKind & rspec_kind);
   bool    FinishCompoundMethod(OValSymFunc *& vsfunc, OCompoundType * compound_type);
-  void    ParseQualifiedObjectFunction(const string & object_name);
+  void    ParseQualifiedObjectFunction(const string & object_name, const OScPosition & name_pos);
   bool    ReadCompoundMethod(OCompoundType * compound_type, EMemberVisibility avisibility);
   bool    ReadObjectProperty(OTypeObject * object_type, EMemberVisibility avisibility);
 };

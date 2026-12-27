@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.104.1"
+#define DQ_COMPILER_VERSION  "0.104.2"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.104.2:
+  - Lots of semantic syntax coloring improvements in VSCode
 v0.104.1:
   - Language server: semantic highlighting of constants and member variables
 v0.104.0:

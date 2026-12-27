@@ -721,7 +721,7 @@ SWorkerResult ODqLanguageServer::RunWorker(const filesystem::path & source,
           auto start = JsonInteger(&data->Child(offset), -1);
           auto length = JsonInteger(&data->Child(offset + 1), -1);
           auto kind = JsonInteger(&data->Child(offset + 2), -1);
-          if (start < 0 || length <= 0 || kind < 0 || kind > int(ESemanticTokenKind::EnumMember)) continue;
+          if (start < 0 || length <= 0 || kind < 0 || kind > int(ESemanticTokenKind::Keyword)) continue;
           file_tokens.push_back({size_t(start), size_t(length), ESemanticTokenKind(kind)});
         }
       }
@@ -972,7 +972,9 @@ TJsonNode ODqLanguageServer::SemanticTokensJson(const SDocument & document) cons
     data.Add().SetAsNumber(Utf16TextWidth(text.substr(base, token.start - base)));
     data.Add().SetAsNumber(Utf16TextWidth(text.substr(token.start, token.length)));
     data.Add().SetAsNumber(int(token.kind));
-    data.Add().SetAsNumber(token.kind == ESemanticTokenKind::Constant ? 1 : 0); // readonly
+    // Modifier bits follow the legend order (readonly, defaultLibrary).
+    data.Add().SetAsNumber(token.kind == ESemanticTokenKind::Constant ? 1 :
+                           token.kind == ESemanticTokenKind::BuiltinFunction ? 2 : 0);
     previous_start = token.start;
     previous_end = token.start + token.length;
     previous_line = line;
@@ -1296,8 +1298,9 @@ void ODqLanguageServer::Handle(const TJsonNode & request)
     semantic_provider.Add("full", true);
     TJsonNode & legend = semantic_provider.Add("legend").GetAsObject();
     TJsonNode & token_types = legend.Add("tokenTypes").GetAsArray();
-    for (const char * name : {"variable", "property", "enumMember"}) token_types.Add().SetAsString(name);
-    legend.Add("tokenModifiers").GetAsArray().Add().SetAsString("readonly");
+    for (const char * name : {"variable", "property", "enumMember", "type", "function", "keyword"}) token_types.Add().SetAsString(name);
+    TJsonNode & modifiers = legend.Add("tokenModifiers").GetAsArray();
+    for (const char * name : {"readonly", "defaultLibrary"}) modifiers.Add().SetAsString(name);
     TJsonNode & completion_provider = capabilities.Add("completionProvider").GetAsObject();
     completion_provider.Add("resolveProvider", false);
     TJsonNode & trigger_characters = completion_provider.Add("triggerCharacters").GetAsArray();

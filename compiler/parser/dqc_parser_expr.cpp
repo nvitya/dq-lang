@@ -817,6 +817,7 @@ OType * ODqCompParserExpr::ParseTypeSpec(bool aemit_errors, bool allow_varargs, 
       }
       return nullptr;
     }
+    g_module->RecordReference(scf->prevpos, ptype);
     ptype = ptype->ResolveAlias();
   }
 
@@ -3593,7 +3594,10 @@ OExpr * ODqCompParserExpr::ParseExprPrimary()
           || (*scf->curp == '_')))
   {
     bool attempted_cast = false;
+    // A value can share a type name. Discard bindings from failed cast lookahead.
+    const size_t saved_types = g_module->type_references.size();
     result = ParseExplicitCastExpr(&attempted_cast);
+    if (!attempted_cast) g_module->type_references.resize(saved_types);
     if (result)
     {
       return result;
@@ -3819,48 +3823,13 @@ OExpr * ODqCompParserExpr::ParseExprPrimary()
     return result;
   }
 
-  // builtin specials
-
-  if ("Len" == sid)
-  {
-    return ParseBuiltinLen();
-  }
-
-  if ("iif" == sid || "Iif" == sid)
-  {
-    return ParseBuiltinIif();
-  }
-
   if ("DQ" == sid) return ParseDqProperty(scpos_sid);
 
-  if ("Defined" == sid)
+  if (ParseBuiltinCall(sid, result))
   {
-    return ParseBuiltinDefined();
+    g_module->RecordIntrinsicCall(scpos_sid, sid);
+    return result;
   }
-
-  if (OType * first_const_type = FirstConstResultType(sid))
-  {
-    return ParseBuiltinFirstConst(sid, first_const_type);
-  }
-
-  if ("SizeOf" == sid)
-  {
-    return ParseBuiltinSizeof();
-  }
-
-  if ("OffsetOf" == sid)
-  {
-    return ParseBuiltinOffsetof();
-  }
-
-  if ("Round" == sid)  return ParseBuiltinFloatRound(RNDMODE_ROUND);
-  if ("Ceil" == sid)  return ParseBuiltinFloatRound(RNDMODE_CEIL);
-  if ("Floor" == sid)  return ParseBuiltinFloatRound(RNDMODE_FLOOR);
-  if ("Trunc" == sid)  return ParseBuiltinFloatRound(RNDMODE_TRUNC);
-
-  if ("TryCast" == sid)  return ParseBuiltinTryCast();
-  if ("TypeName" == sid)  return ParseBuiltinTypeName();
-  if ("Ord" == sid)  return ParseBuiltinOrd();
 
   if ("new" == sid)
   {
@@ -3895,6 +3864,7 @@ OExpr * ODqCompParserExpr::ParseExprPrimary()
       scf->SkipWhite();
       if (scf->CheckSymbol(".", false))
       {
+        g_module->RecordReference(scpos_sid, named_type);
         return ParseEnumTypeExpr(enum_type);
       }
     }
@@ -5071,6 +5041,26 @@ OExpr * ODqCompParserExpr::ParseInheritedExpr()
   return result;
 }
 
+// A recognized intrinsic can still yield a null expression on a syntax error.
+bool ODqCompParserExpr::ParseBuiltinCall(const string & name, OExpr *& result)
+{
+  if ("Len" == name) result = ParseBuiltinLen();
+  else if ("iif" == name || "Iif" == name) result = ParseBuiltinIif();
+  else if ("Defined" == name) result = ParseBuiltinDefined();
+  else if (OType * type = FirstConstResultType(name)) result = ParseBuiltinFirstConst(name, type);
+  else if ("SizeOf" == name) result = ParseBuiltinSizeof();
+  else if ("OffsetOf" == name) result = ParseBuiltinOffsetof();
+  else if ("Round" == name) result = ParseBuiltinFloatRound(RNDMODE_ROUND);
+  else if ("Ceil" == name) result = ParseBuiltinFloatRound(RNDMODE_CEIL);
+  else if ("Floor" == name) result = ParseBuiltinFloatRound(RNDMODE_FLOOR);
+  else if ("Trunc" == name) result = ParseBuiltinFloatRound(RNDMODE_TRUNC);
+  else if ("TryCast" == name) result = ParseBuiltinTryCast();
+  else if ("TypeName" == name) result = ParseBuiltinTypeName();
+  else if ("Ord" == name) result = ParseBuiltinOrd();
+  else return false;
+  return true;
+}
+
 OExpr * ODqCompParserExpr::ParseBuiltinIif()
 {
   auto recover_iif_tail = [this]()
@@ -5362,7 +5352,14 @@ bool ODqCompParserExpr::IsSymbolDefined(const string & namespace_name, const str
   {
     // Preprocessor definitions remain available even in isolated object scopes.
     OValSym * value = FindVisibleValSym(symbol_name);
-    if (!value && curscope->FindType(symbol_name)) return true;
+    if (!value)
+    {
+      if (auto * type = curscope->FindType(symbol_name))
+      {
+        g_module->RecordReference(name_pos, type);
+        return true;
+      }
+    }
     if (!value) value = g_defines->FindValSym(symbol_name);
     g_module->RecordReference(name_pos, value);
     return value != nullptr;
@@ -5379,7 +5376,10 @@ bool ODqCompParserExpr::IsSymbolDefined(const string & namespace_name, const str
   OScope * scope = namespace_it->second;
   OValSym * value = scope->FindValSym(symbol_name);
   g_module->RecordReference(name_pos, value);
-  return value || scope->FindType(symbol_name);
+  if (value) return true;
+  auto * type = scope->FindType(symbol_name);
+  g_module->RecordReference(name_pos, type);
+  return type != nullptr;
 }
 
 OExpr * ODqCompParserExpr::ParseBuiltinDefined()
@@ -5855,11 +5855,13 @@ OExpr * ODqCompParserExpr::ParseBuiltinSizeof()
   unevaluated_operand = true;
   if (!is_type && (type_prefix || named_type))
   {
+    const size_t saved_types = g_module->type_references.size();
     if (ParseTypeSpec(false))
     {
       scf->SkipWhite();
       is_type = scf->CheckSymbol(")", false);
     }
+    g_module->type_references.resize(saved_types);
     scf->SetCurPos(argpos);
   }
 

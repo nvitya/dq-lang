@@ -292,7 +292,8 @@ void AddSemanticTokens(TJsonNode & tokens, const OModule & module)
 
   for (const ODecl * declaration : module.declarations)
   {
-    if (!declaration || declaration->kind != DK_TYPE) continue;
+    if (!declaration || declaration->kind != DK_TYPE || !declaration->ptype) continue;
+    emit(declaration->ptype->scpos, declaration->ptype->name, ESemanticTokenKind::Type);
     if (const auto * compound = dynamic_cast<const OCompoundType *>(declaration->ptype))
     {
       for (const auto * field : compound->member_order)
@@ -311,6 +312,18 @@ void AddSemanticTokens(TJsonNode & tokens, const OModule & module)
         emit(item.position, item.name, ESemanticTokenKind::EnumMember);
       }
     }
+  }
+  for (const auto & keyword : module.contextual_keywords)
+  {
+    emit(keyword.position, keyword.name, ESemanticTokenKind::Keyword);
+  }
+  for (const auto & call : module.intrinsic_calls)
+  {
+    emit(call.position, call.name, ESemanticTokenKind::BuiltinFunction);
+  }
+  for (const auto & reference : module.type_references)
+  {
+    emit(reference.position, reference.type->name, ESemanticTokenKind::Type);
   }
   for (const auto & symbol : module.value_references)
   {

@@ -109,6 +109,16 @@ ODecl * OModule::DeclareType(bool apublic, OType * atype, OType * abefore)
   return result;
 }
 
+void OModule::RecordContextualKeyword(const OScPosition & position, const string & name)
+{
+  if (g_opt.langserver_worker && !g_opt.ifgen) contextual_keywords.push_back({name, position});
+}
+
+void OModule::RecordIntrinsicCall(const OScPosition & position, const string & name)
+{
+  if (g_opt.langserver_worker && !g_opt.ifgen) intrinsic_calls.push_back({name, position});
+}
+
 void OModule::RecordDeclaration(const OScPosition & position, OValSym * symbol)
 {
   if (!g_opt.langserver_worker || g_opt.ifgen) return;
@@ -128,6 +138,11 @@ void OModule::RecordReference(const OScPosition & position, OValSym * symbol)
   if (!g_opt.langserver_worker || g_opt.ifgen || !symbol || !position.scfile || !position.pos) return;
   if (!symbol->references) RecordDeclaration(symbol->scpos, symbol);
   symbol->references->uses.push_back(position);
+}
+
+void OModule::RecordReference(const OScPosition & position, const OType * type)
+{
+  if (g_opt.langserver_worker && !g_opt.ifgen && type) type_references.push_back({type, position});
 }
 
 void OModule::RecordReference(const OScPosition & position, const OTypeEnum & owner, const SEnumItem & item)

@@ -13,7 +13,7 @@
 using namespace std;
 
 // Order of the token types in the server's legend.
-enum class ESemanticTokenKind { Constant, Field, EnumMember };
+enum class ESemanticTokenKind { Constant, Field, EnumMember, Type, BuiltinFunction, Keyword };
 
 struct SSemanticToken
 {

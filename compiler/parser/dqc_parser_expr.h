@@ -69,6 +69,7 @@ public: // expressions
   OExpr * ParseExprIndirectCall(OExpr * callee, OTypeFuncRef * calltype);
   OExpr * ParseNewExpr();
   OExpr * ParseInheritedExpr();
+  bool    ParseBuiltinCall(const string & name, OExpr *& result);
   OExpr * ParseBuiltinIif();
   OExpr * ParseBuiltinDefined();
   OExpr * ParseDqProperty(OScPosition position);

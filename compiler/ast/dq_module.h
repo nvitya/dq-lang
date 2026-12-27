@@ -97,6 +97,19 @@ public:
   vector<SModuleReference> module_references;
   // Keep bindings alive even if constant folding or error recovery discards the AST node.
   deque<SValueReferences> value_references;
+  struct SSourceName
+  {
+    string name;
+    OScPosition position;
+  };
+  vector<SSourceName> intrinsic_calls;
+  vector<SSourceName> contextual_keywords;
+  struct STypeReference
+  {
+    const OType * type;
+    OScPosition position;
+  };
+  vector<STypeReference> type_references;
   struct SEnumReference
   {
     const OTypeEnum * owner;
@@ -131,8 +144,11 @@ public:
 
   virtual ~OModule();
 
+  void RecordContextualKeyword(const OScPosition & position, const string & name);
+  void RecordIntrinsicCall(const OScPosition & position, const string & name);
   void RecordDeclaration(const OScPosition & position, OValSym * symbol);
   void RecordReference(const OScPosition & position, OValSym * symbol);
+  void RecordReference(const OScPosition & position, const OType * type);
   void RecordReference(const OScPosition & position, const OTypeEnum & owner, const SEnumItem & item);
   void DeclareDefine(bool apublic, OValSymConst * avalue);
   ODecl * DeclareType(bool apublic, OType * atype, OType * abefore = nullptr);

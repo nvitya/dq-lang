@@ -1299,6 +1299,7 @@ bool ODqCompParser::BeginCompoundDecl(ETypeKind akind,
     {
       header.compound_type = static_cast<OCompoundType *>(existing);
       header.is_forward_def = true;
+      g_module->RecordReference(name_pos, existing);
     }
     else
     {
@@ -2709,7 +2710,7 @@ void ODqCompParser::ParseObjectDecl()
   header.Finish();
 }
 
-void ODqCompParser::ParseQualifiedObjectFunction(const string & object_name)
+void ODqCompParser::ParseQualifiedObjectFunction(const string & object_name, const OScPosition & name_pos)
 {
   string method_name;
   EObjectSpecFuncKind objspecfunc_kind = OSF_NONE;
@@ -2722,6 +2723,7 @@ void ODqCompParser::ParseQualifiedObjectFunction(const string & object_name)
   ParseFunctionSignature(tfunc, false, method_name, true);
 
   OType * foundtype = cur_mod_scope->FindType(object_name);
+  g_module->RecordReference(name_pos, foundtype);
   if (!foundtype)
   {
     Error(DQERR_TYPE_UNKNOWN, object_name);
@@ -2831,6 +2833,7 @@ void ODqCompParser::ParseFunction()
     return;
   }
 
+  const OScPosition name_pos = scf->prevpos;
   ESpecialFuncKind special_kind = SFK_NONE;
   if (special_decl)
   {
@@ -2858,7 +2861,7 @@ void ODqCompParser::ParseFunction()
       RecoverFailedFunctionDecl();
       return;
     }
-    ParseQualifiedObjectFunction(sid);
+    ParseQualifiedObjectFunction(sid, name_pos);
     return;
   }
 

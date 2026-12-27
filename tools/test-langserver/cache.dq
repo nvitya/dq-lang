@@ -380,6 +380,19 @@ private
             + '#ifdef LIMIT\n'
             + 'const present : bool = Defined(GLOBAL)\n'
             + '#endif\n'
+            + 'type Word = uint32\n'
+            + 'func Convert(n : int) -> Word { return Word(n) }\n'
+            + 'func Shadow(Word : int) -> int { return Word }\n'
+            + 'const HAS_RECORD : bool = Defined(SRecord)\n'
+            + 'func Choose(x : float) -> int { return iif(x > 0, Round(x), Iif(x < 0, Trunc(x), 0)) }\n'
+            + 'const WIDTH : uint = SizeOf(Word)\n'
+            + 'struct SMath { func Round() -> int { return 1 } }\n'
+            + 'func UserCall(m : SMath) -> int { return m.Round() }\n'
+            + 'func Loop(count : int, item : SRecord):\n'
+            + '    for i : int = 0 count count + item.count step 1:\n'
+            + '        var value : int = count + item.count\n'
+            + '    endfor\n'
+            + 'endfunc\n'
         var lines : [*]str = StrSplit(SOURCE, '\n')
         var uri : str = FileUri(root + '/highlighting.dq')
         m_client.OpenDocument(uri, SOURCE)
@@ -397,6 +410,36 @@ private
         RequireHighlight(data, 2, lines[2].IndexOf('GLOBAL'), 'GLOBAL', 0, 1)
         RequireHighlight(data, 2, lines[2].IndexOf('VALUE'), 'VALUE', 0, 1)
         RequireHighlight(data, 2, lines[2].IndexOf('LIMIT'), 'LIMIT', 0, 1)
+        RequireHighlight(data, 2, lines[2].IndexOf('int'), 'int', 3)
+        RequireHighlight(data, 3, lines[3].IndexOf('EMode'), 'EMode', 3)
+        RequireHighlight(data, 4, lines[4].IndexOf('SRecord'), 'SRecord', 3)
+        RequireHighlight(data, 7, lines[7].IndexOf('OCounter'), 'OCounter', 3)
+        RequireHighlight(data, 12, lines[12].IndexOf('OCounter'), 'OCounter', 3)
+        RequireHighlight(data, 14, lines[14].IndexOf('SRecord'), 'SRecord', 3)
+        RequireHighlight(data, 15, lines[15].IndexOf('EMode.'), 'EMode', 3)
+        RequireHighlight(data, 19, lines[19].IndexOf('int'), 'int', 3)
+        RequireHighlight(data, 28, lines[28].IndexOf('Word'), 'Word', 3)
+        RequireHighlight(data, 28, lines[28].IndexOf('uint32'), 'uint32', 3)
+        RequireHighlight(data, 29, lines[29].IndexOf('Word'), 'Word', 3)
+        RequireHighlight(data, 29, lines[29].IndexOf('Word('), 'Word', 3)
+        RequireHighlight(data, 30, lines[30].IndexOf('Word }'), 'Word', -1)
+        RequireHighlight(data, 31, lines[31].IndexOf('SRecord'), 'SRecord', 3)
+        RequireHighlight(data, 20, lines[20].IndexOf('Len'), 'Len', 4, 2)
+        RequireHighlight(data, 21, lines[21].IndexOf('FirstInt'), 'FirstInt', 4, 2)
+        RequireHighlight(data, 31, lines[31].IndexOf('Defined'), 'Defined', 4, 2)
+        RequireHighlight(data, 32, lines[32].IndexOf('iif'), 'iif', 4, 2)
+        RequireHighlight(data, 32, lines[32].IndexOf('Iif'), 'Iif', 4, 2)
+        RequireHighlight(data, 32, lines[32].IndexOf('Round'), 'Round', 4, 2)
+        RequireHighlight(data, 32, lines[32].IndexOf('Trunc'), 'Trunc', 4, 2)
+        RequireHighlight(data, 33, lines[33].IndexOf('SizeOf'), 'SizeOf', 4, 2)
+        RequireHighlight(data, 35, lines[35].IndexOf('Round'), 'Round', -1)
+        RequireHighlight(data, 36, lines[36].IndexOf('count'), 'count', -1)
+        RequireHighlight(data, 37, lines[37].IndexOf('count'), 'count', 5)
+        RequireHighlight(data, 37, lines[37].IndexOf('count +'), 'count', -1)
+        RequireHighlight(data, 37, lines[37].IndexOf('count step'), 'count', 1)
+        RequireHighlight(data, 37, lines[37].IndexOf('step'), 'step', 5)
+        RequireHighlight(data, 38, lines[38].IndexOf('count'), 'count', -1)
+        RequireHighlight(data, 38, lines[38].length - 5, 'count', 1)
         RequireHighlight(data, 3, lines[3].IndexOf('high'), 'high', 2)
         RequireHighlight(data, 5, lines[5].IndexOf('count'), 'count', 1)
         RequireHighlight(data, 8, lines[8].IndexOf('total'), 'total', 1)

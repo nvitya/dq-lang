@@ -1900,6 +1900,7 @@ void ODqCompParserStmt::ParseStmtFor()
     if (scf->ReadIdentifier(sid, false) && ("step" == sid))
     {
       scf->ReadIdentifier(sid);
+      g_module->RecordContextualKeyword(scf->prevpos, sid);
       scf->SkipWhite();
       OExpr * stepexpr = ParseExpression();
       if (!stepexpr)
@@ -2251,6 +2252,7 @@ void ODqCompParserStmt::ParseStmtFor()
     return;
   }
 
+  g_module->RecordContextualKeyword(scf->prevpos, kindstr);
   OExpr * limit_expr = nullptr;
   OExpr * step_expr = nullptr;
 
@@ -2588,11 +2590,13 @@ void ODqCompParserStmt::ParseStmtRaise()
     OScPosition saved;
     scf->SaveCurPos(saved);
 
+    const size_t saved_types = g_module->type_references.size();
     OType * type = ParseTypeSpec(false);
     OTypeObject * object_type = dynamic_cast<OTypeObject *>(type ? type->ResolveAlias() : nullptr);
     scf->SkipWhite();
     if (!object_type || !scf->CheckSymbol("(", false))
     {
+      g_module->type_references.resize(saved_types);
       scf->SetCurPos(saved);
       return nullptr;
     }

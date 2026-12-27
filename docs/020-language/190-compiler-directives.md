@@ -204,7 +204,8 @@ search the current directory. Include paths retain their filename extensions.
 is relative to the configured package containing the current source file, just
 like `use ^/`. Inside an included fragment from another package, this is the
 fragment's package root; returning to the including file restores its context.
-A `^/` path requires the current source file to belong to a configured package.
+Relative and `^/` paths must stay inside the current package. Use a package-qualified
+path such as `project/config.dqi` for a fragment from another package.
 
 Package search paths also configure include discovery: `--pkg_path` and the
 project-file `pkg_path` setting, as well as direct `--pkg` / `pkg` mappings,

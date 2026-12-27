@@ -1,3 +1,4 @@
+//?compargs("--pkg=project:autotest/tests/modules/localrefs")
 use ../child
 func *Main():
     printf("parent value = %d\n", CHILD_VAL)  //?check('parent value', 10)

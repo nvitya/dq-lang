@@ -429,17 +429,6 @@ void ODqCompParser::ParseModule()
       break; // end of module
     }
 
-    OModulePath current_module;
-    string module_error;
-    if (current_module.InitCurrent(CurrentSourcePath(), module_error))
-    {
-      g_module->name = current_module.module_id;
-      if (!g_opt.module_use_stack.empty())
-      {
-        g_opt.module_use_stack.back() = current_module.module_id;
-      }
-    }
-
     scf->SaveCurPos(scpos_statement_start);  // to display the statement start
 
     if (!ParseAttributes(true))
@@ -831,14 +820,8 @@ void ODqCompParser::ParseUseStatement()
       OScPosition errpos;
       errpos.Assign(scpos_statement_start);
       errpos.RecalcLineCol();
-      if (use_path.IsLocalReference())
-      {
-        Error(DQERR_MODULE_ROOT_PACKAGE_REQUIRED, use_path.source_text, &errpos);
-      }
-      else
-      {
-        Error(DQERR_PACKAGE_NOT_FOUND, path_error, &errpos);
-      }
+      Error(use_path.root_dir.empty() ? DQERR_PACKAGE_NOT_FOUND : DQERR_MODULE_ROOT_INVALID,
+            path_error, &errpos);
       return;
     }
 

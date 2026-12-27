@@ -11,10 +11,13 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.103.7"
+#define DQ_COMPILER_VERSION  "0.104.0"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.104.0:
+  - `project` package created automatically based on the main file
+  - packages, and package search paths cannot overlap, not even with `project` source code
 v0.103.7:
   - dq-pkg v0.8: update runs when untracked files are present
 v0.103.6:

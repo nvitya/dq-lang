@@ -1,4 +1,4 @@
-//?compargs('--build-suffix', 'constant-use-a', '--pkg-path', 'autotest/tests/modules/constant_use/packages', '--pkg-path', 'autotest/tests/modules/constant_use/config_a')
+//?compargs('--build-suffix', 'constant-use-a', '--pkg-path', 'autotest/tests/modules/constant_use_deps/packages', '--pkg-path', 'autotest/tests/modules/constant_use_deps/config_a')
 use hwapi/uart
 use libc/stdio
 func *Main():

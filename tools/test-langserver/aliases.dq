@@ -22,7 +22,7 @@ func CheckAliases(compiler : str, root : str, mode : NAliasMode):
 
     const ORIGINAL : rostr = 'use ^/helper\nconst VALUE : int = ROOT_VALUE\nimplementation\n'
     const EDIT_LINE : rostr = 'const UNSAVED : int = ROOT_VALUE + 2'
-    const EDITED : rostr = 'use ^/helper\n' + EDIT_LINE + '\nimplementation\n'
+    const EDITED : rostr = 'use ^/helper, project/empty\n' + EDIT_LINE + '\nimplementation\n'
     const MAIN_USE : rostr = 'use lib/nested/editor, /* 😀 */ {"./empty"} as local --'
     const MAIN_TEXT : rostr = MAIN_USE + '\nvar result : int = UNSAVED\n'
     var editor : str = physical + '/nested/editor.dq'
@@ -70,6 +70,7 @@ func CheckAliases(compiler : str, root : str, mode : NAliasMode):
     var import_prefix : int = client.DocumentRequest('definition', main, 0, MAIN_USE.IndexOf('lib'))
     var import_name : int = client.DocumentRequest('definition', main, 0, MAIN_USE.IndexOf('editor'))
     var root_import : int = client.DocumentRequest('definition', alias, 0, 7)
+    var project_import : int = client.DocumentRequest('definition', alias, 0, 24)
     // The emoji takes four UTF-8 bytes but only two LSP columns.
     var local_import : int = client.DocumentRequest('definition', main, 0, MAIN_USE.IndexOf('empty') - 2)
     var import_modifier : int = client.DocumentRequest('definition', main, 0, MAIN_USE.IndexOf('local') - 2)
@@ -110,6 +111,7 @@ func CheckAliases(compiler : str, root : str, mode : NAliasMode):
     RequireDefinition(client.AwaitReply(import_prefix), alias)
     RequireDefinition(client.AwaitReply(import_name), alias)
     RequireDefinition(client.AwaitReply(root_import), FileUri(helper))
+    RequireDefinition(client.AwaitReply(project_import), FileUri(empty_module))
     RequireDefinition(client.AwaitReply(local_import), FileUri(empty_module))
     var modifier : OJson = client.AwaitReply(import_modifier)
     Require(modifier.length == 0, 'Import alias unexpectedly linked to the module')

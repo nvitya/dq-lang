@@ -32,7 +32,6 @@ private:
   using            super = ODqCompClargs;
 
 public:
-  string ModuleStackNameFromInput() const;
   bool ResolveModuleForMainSource(const string & module_name,
                                   OModulePath & rpath, string & rerror) const;
   void PrintModuleArtifactError(const OModulePath & module_path,

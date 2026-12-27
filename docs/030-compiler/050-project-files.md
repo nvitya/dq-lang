@@ -391,6 +391,11 @@ A missing or inaccessible mapped directory is an error when the declaration is
 processed. A missing module or include inside a mapped package does not fall
 back to search roots. A missing `PackagePath()` package is also a project error.
 
+The compiler determines the implicit [application package](../020-language/170-modules-and-packages.md#the-application-package)
+after project evaluation. To use `PackagePath('project')` in the project file,
+declare the mapping first, for example `pkg = 'project:src'`. Package roots
+must be disjoint after lookup precedence and symlink resolution.
+
 The old project spelling `packagepath` remains an alias for `pkg_path`.
 On the command line, `--pkg_path` and `--pkg` accept either `--option=value` or
 `--option value`; `--pkg-path` remains an alias for `--pkg_path`. CLI directory

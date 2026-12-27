@@ -15,7 +15,6 @@
 
 #include <filesystem>
 #include <string>
-#include <vector>
 
 using namespace std;
 
@@ -50,33 +49,22 @@ public:
   bool InitCurrent(const filesystem::path & asource_path, string & rerror);
   bool ParseUsePath(const string & apath_text, string & rerror);
   bool ResolveFrom(const OModulePath & current, string & rerror);
-
-  bool IsLocalReference() const;
+  bool ResolveCanonical(const string & id);
 
   static bool IsRtlPackageSubmodule(const string & module_id, const filesystem::path & root_dir);
   static bool SuppressesImplicitSys(const string & module_id, const filesystem::path & root_dir);
-  static bool ResolveCanonicalArtifact(const string & module_id, const string & context_module_id,
-                                       const filesystem::path & context_artifact,
-                                       const filesystem::path & source_path,
-                                       filesystem::path & rartifact_path);
-  static bool ResolveCanonicalSource(const string & module_id, const string & context_module_id,
-                                     const filesystem::path & context_artifact,
-                                     const filesystem::path & context_source,
-                                     const filesystem::path & recorded_source, filesystem::path & rsource_path);
   static bool ResolvePackageRoot(const string & package_name, const OPackageOptions & packages,
                                  filesystem::path & rroot_dir);
-  // Discover the selected package containing a source file, including an include fragment.
+  static bool ConfigurePackages(string & error);
   static bool FindPackage(const filesystem::path & source, string & rpackage, filesystem::path & rroot);
   static filesystem::path BuildRootDir();
   static filesystem::path BuildTagDir();
   static filesystem::path PackageBuildRootDir();
   static filesystem::path PackageBuildTagDir();
-  static filesystem::path BuildArtifactPath(const filesystem::path & source_path);
-  static filesystem::path BuildInterfaceArtifactPath(const filesystem::path & source_path);
 
 private:
-  static vector<string> Split(const string & path);
-  static string Join(const vector<string> & items, size_t start = 0);
+  void SetSource(const filesystem::path & source);
+  bool ResolvePackageModule(const string & id, string & error);
   static filesystem::path SourceIdentity(const filesystem::path & path);
   static bool IsDirectory(const filesystem::path & path);
   static filesystem::path SourcePathForLocal(const filesystem::path & root_dir, const string & local_path);
@@ -84,5 +72,5 @@ private:
                                                      const filesystem::path & root_dir, bool interface_only);
   static bool IsPackageRoot(const string & package_name, const filesystem::path & root_dir);
   static string ModuleIdFromPackageLocal(const string & package_name, const string & local_path);
-  static filesystem::path LocalRootForSource(const filesystem::path & source);
+  static bool Contains(const filesystem::path & root, const filesystem::path & path);
 };

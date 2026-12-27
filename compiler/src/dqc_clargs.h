@@ -22,6 +22,8 @@
 
 using namespace std;
 
+class OModulePath;
+
 class ODqCompClargs : public ODqCompCodegen
 {
 private:
@@ -40,6 +42,6 @@ public:
   ODqCompClargs();
   virtual ~ODqCompClargs();
 
-  void PrepareOutputPaths();
+  void PrepareOutputPaths(OModulePath & current_module);
 
 };

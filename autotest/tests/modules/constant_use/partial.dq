@@ -1,4 +1,4 @@
-//?compargs('--build-suffix', 'constant-use-partial', '--no-dynstrings', '--pkg-path', 'autotest/tests/modules/constant_use/packages')
+//?compargs('--build-suffix', 'constant-use-partial', '--no-dynstrings', '--pkg-path', 'autotest/tests/modules/constant_use_deps/packages')
 use libc/stdio
 use ./config/paths as cfg --
 use {@cfg.LOCAL_ROOT}/leaf

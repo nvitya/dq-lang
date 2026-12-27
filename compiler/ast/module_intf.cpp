@@ -849,14 +849,14 @@ bool OModuleIntf::MetadataMatchesSourceSet(const vector<SSourceDependency> & sou
 
   for (const auto & [module_name, stored_source] : mod_sources)
   {
-    filesystem::path resolved_source;
-    if (!OModulePath::ResolveCanonicalSource(module_name, name, interface_filename,
-                                             source_dependencies.front().filename, stored_source, resolved_source))
+    OModulePath dependency;
+    if (!dependency.ResolveCanonical(module_name))
     {
       rreason = format("can not resolve flattened module source: {}", module_name);
       return false;
     }
     error_code ec;
+    const auto & resolved_source = dependency.source_path;
     filesystem::path stored_path = filesystem::absolute(stored_source, ec).lexically_normal();
     if (ec || resolved_source.lexically_normal() != stored_path)
     {
@@ -1128,22 +1128,12 @@ SModuleArtifactEnsureResult OModuleIntf::EnsureFreshInterfaceArtifact(const OMod
     // interfaces as well, so the child compiler cannot reuse that metadata.
     for (const auto & [dependency_name, stored_source] : module_sources)
     {
-      filesystem::path resolved_source;
-      if (!OModulePath::ResolveCanonicalSource(dependency_name, module_path.module_id,
-                                               module_path.interface_artifact_path, module_path.source_path,
-                                               stored_source, resolved_source)
-          || AbsNormPath(stored_source) == resolved_source)
+      OModulePath dependency;
+      if (!dependency.ResolveCanonical(dependency_name) || AbsNormPath(stored_source) == dependency.source_path)
       {
         continue;
       }
-      filesystem::path dependency_artifact;
-      if (!OModulePath::ResolveCanonicalArtifact(dependency_name, module_path.module_id,
-                                                 module_path.interface_artifact_path, stored_source,
-                                                 dependency_artifact))
-      {
-        continue;
-      }
-      filesystem::remove(ArtifactInterfacePathForObject(dependency_artifact), ec);
+      filesystem::remove(dependency.interface_artifact_path, ec);
       if (ec)
       {
         return ModuleArtifactEnsureError(EModuleArtifactEnsureError::REGEN_FAILED,

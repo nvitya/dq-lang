@@ -27,7 +27,7 @@ ODqCompClargs::~ODqCompClargs()
 {
 }
 
-void ODqCompClargs::PrepareOutputPaths()
+void ODqCompClargs::PrepareOutputPaths(OModulePath & current_module)
 {
   in_filename = g_opt.input_filename;
   has_dash_o = g_opt.has_dash_o;
@@ -69,20 +69,14 @@ void ODqCompClargs::PrepareOutputPaths()
     base_name = output_owner;
   }
 
-  OModulePath current_module;
-  string module_error;
-  filesystem::path default_artifact_path;
-  filesystem::path default_interface_path;
-  if (current_module.InitCurrent(in_filename, module_error))
+  string error;
+  if (!OModulePath::ConfigurePackages(error) || !current_module.InitCurrent(in_filename, error))
   {
-    default_artifact_path = current_module.artifact_path;
-    default_interface_path = current_module.interface_artifact_path;
+    Error(DQERR_MODULE_ROOT_INVALID, error, &scpos_statement_start);
+    return;
   }
-  else
-  {
-    default_artifact_path = OModulePath::BuildArtifactPath(in_filename);
-    default_interface_path = OModulePath::BuildInterfaceArtifactPath(in_filename);
-  }
+  const auto & default_artifact_path = current_module.artifact_path;
+  const auto & default_interface_path = current_module.interface_artifact_path;
 
   if (g_opt.ifgen)
   {

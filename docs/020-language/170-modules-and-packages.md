@@ -75,7 +75,7 @@ Runtime strings cannot select modules.
 `DQ.PKGNAME` is a read-only compile-time property containing the configured package
 name of the source file containing the expression, without a trailing slash.
 Inside an included fragment it uses that fragment's package, just like `^/` in
-`use` and `#include`. A source outside configured packages produces an error.
+`use` and `#include`. For an ordinary application source it returns `project`.
 
 Use it to construct a path that retains its meaning when consumed by another
 package:
@@ -167,6 +167,49 @@ Qualification through the namespace remains available. For example,
 public declarations private: they can still be reached as `@helpers.Name`.
 Use `implementation` in the defining module to hide a declaration from callers.
 
+## The application package
+
+Every source file belongs to exactly one package. By default, DQ creates
+`project` at the directory containing the main `.dq` file. This works for
+standalone files and for builds started from a `.dqproj`. Dependencies see
+the same application root, so a library can import application-specific code.
+
+```text
+myapp/
+    app.dqproj
+    src/
+        main.dq
+        trace.dq
+    packages/
+        driver/
+            uart.dq
+```
+
+With this project file, `src/main.dq` can import `driver/uart` and
+`driver/uart.dq` can import `project/trace`.
+
+```text
+main = 'src/main.dq'
+pkg_path = 'packages'
+```
+
+The driver now requires each application to supply the public API of
+`project/trace`. The usual module dependency cycle rules still apply.
+
+An explicit mapping such as `pkg = 'project:src'` fixes the application root
+even if the main file moves deeper into the tree. If the main file already
+belongs to another configured package, it keeps that package's name and DQ
+does not create an implicit alias. The name `project` is reserved for the
+application during module lookup.
+
+Each selected package root must be separate. Two packages cannot share a
+directory or contain one another, including through symlinks. DQ checks the
+effective roots after applying mapping and search precedence, even for unused
+packages. A `pkg_path` directory supplies candidate packages through its
+immediate subdirectories. In this example, `pkg = 'project:.'` would overlap
+`driver`. Move the packages outside `myapp/` to use that mapping and import
+`project/src/trace`.
+
 ## Relative and Root Paths
 
 Use these forms to find files within your project:
@@ -175,11 +218,11 @@ Use these forms to find files within your project:
 | --- | --- |
 | `use ./child` | The importing file's directory. |
 | `use ../sibling` | Its parent directory. |
-| `use ^/root_child` | The containing package root (packages only). |
+| `use ^/root_child` | The containing package root. |
 
-Relative imports may contain any number of `../` components, including paths
-outside the original module or package root. A missing destination produces
-`ModuleNotFound`.
+Relative imports may use `../` within the owning package. To cross a package
+boundary, use a package-qualified path such as `driver/uart`. A path leaving
+the package produces `ModuleRootInvalid`.
 
 For example, consider this project layout:
 
@@ -193,14 +236,9 @@ project/
 
 From `main.dq`, `use ./helpers` imports `helpers.dq`, and `use ./tools/report`
 imports `report.dq`. From `tools/report.dq`, `use ../helpers` reaches the same
-helper module, including when `report.dq` is compiled or edited directly.
-No source-root option is needed for parent traversal.
-
-`^/` imports require membership in a configured package. The compiler and language
-server resolve source and package paths through symlinks and search package roots
-in reverse configuration order. Symlinked package directories are supported; a
-shadowed package copy does not acquire the active package identity. Standalone
-files outside configured packages cannot use `^/`.
+helper module. From either file, `^/helpers` and `project/helpers` identify
+that same module. To compile `tools/report.dq` directly with the same root,
+run `dq-comp --pkg=project:. -c tools/report.dq` from the project directory.
 
 Bare imports such as `use json` search for installed packages. The root module
 conventionally has the package name, for example `json/json.dq`.

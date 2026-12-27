@@ -22,12 +22,13 @@ artifacts under `.dqbuild`.
 Each module has a normal native `.o` object and a standalone `.dqm_if` interface.
 Both are generated artifacts, not source package contents.
 
-Local imports outside the build root are stored under
+Sources in the `project` package outside the build root are stored under
 `.dqbuild/<build-tag>/external/`, using their absolute source path below that
 directory (and a drive identifier on Windows). This keeps parent-relative imports
 inside the build cache and distinguishes sources with identical filenames.
 
-By default the build root is the directory containing the main `.dq` file. The
+By default the build root is the directory containing the `.dqproj` file or,
+for a standalone build, the directory containing the main `.dq` file. The
 default build tag is `<target-arch>-<target-rtl>`, for example
 `x86_64-linux`.
 
@@ -38,7 +39,10 @@ By default, local and package artifacts use the same build root. With
 `--package-build-root <path>`, package and RTL artifacts are instead written to
 `<path>/.dqbuild/<build-tag>/pkg`, while local artifacts remain under the normal
 build root. This allows several projects with the same build context to share
-compiled package modules.
+compiled package modules. The `project` package uses the local build tree.
+When a shared package imports `project/trace`, switching applications changes
+the resolved source and invalidates affected cached interfaces. Use different
+build tags for concurrent configurations sharing a package build root.
 
 DQ compilation uses paired `.o` and `.dqm_if` artifacts.
 

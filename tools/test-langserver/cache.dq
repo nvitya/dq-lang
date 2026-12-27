@@ -119,7 +119,7 @@ private
             {text: '#include "./"', code: 'CDirIncFileLoad'},
             {text: '#include "^/"', code: 'CDirIncFileLoad'},
             // Exercise a directory on the source filesystem as well as the temp filesystem.
-            {text: '#include "compiler_sources/compiler"', code: 'CDirIncFileLoad'},
+            {text: '#include "compiler_sources/src"', code: 'CDirIncFileLoad'},
             {text: '#include "./missing.dqi"', code: 'CDirIncFileLoad'},
             {text: '#include "\\{UNKNOWN}"', code: 'VsUnknown'},
             {text: '#include "\\{7"', code: 'InterpolationClose'},
@@ -333,7 +333,9 @@ public
         var library : str = root + '/lib'
         var include_path : str = library + '/value.dqi'
         var module_path : str = library + '/lib.dq'
-        var main_path : str = root + '/main.dq'
+        var app : str = root + '/src'
+        DirCreate(app)
+        var main_path : str = app + '/main.dq'
         var include_uri : str = FileUri(include_path)
         m_module_uri = FileUri(module_path)
         m_main_uri = FileUri(main_path)
@@ -343,9 +345,9 @@ public
         FileWriteText(include_path, INCLUDE_TEXT)
         FileWriteText(module_path, MODULE_TEXT)
         FileWriteText(main_path, MAIN_TEXT)
-        var quoted_root : str = StrReplace(StrReplace(source_root, '\\', '\\\\'), "'", "\\'")
+        var quoted_root : str = StrReplace(StrReplace(source_root + '/compiler', '\\', '\\\\'), "'", "\\'")
         FileWriteText(root + '/app.dqproj',
-                      "main = 'main.dq'\npkg = 'lib:./lib'\npkg = 'compiler_sources:" + quoted_root
+                      "main = 'src/main.dq'\npkg = 'lib:./lib'\npkg = 'compiler_sources:" + quoted_root
                       + "'\noutput = 'unwritten/project.code-workspace'\nlink = true\n")
 
         // This is the last suite. Its private cache root applies to the child and its workers.
@@ -407,10 +409,10 @@ public
         CheckIncompleteIncludes()
         m_client.CloseDocument(m_module_uri)
         Require(not Analyze(), 'Closing the module overlay did not clear diagnostics')
-        CheckMethodCompletion(root)
-        CheckParameterCompletion(root)
-        CheckEmbeddedArrayDiagnostics(root)
-        CheckInactiveRegions(root)
+        CheckMethodCompletion(app)
+        CheckParameterCompletion(app)
+        CheckEmbeddedArrayDiagnostics(app)
+        CheckInactiveRegions(app)
         m_client.AwaitReply(m_client.Shutdown())
         m_client.SendExit()
         m_client.Finish()

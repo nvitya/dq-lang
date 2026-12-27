@@ -469,24 +469,10 @@ bool OModule::UseCompiledModule(const string & module_path, const string & names
   }
   for (const string & link_dep : intf->link_dependencies)
   {
-    filesystem::path dep_source;
-    auto find_dep_source = [&](const vector<pair<string, string>> & sources) -> bool
+    OModulePath dependency;
+    if (dependency.ResolveCanonical(link_dep))
     {
-      auto source = find_if(sources.begin(), sources.end(),
-                            [&](const auto & item) { return item.first == link_dep; });
-      if (source == sources.end()) return false;
-      dep_source = source->second;
-      return true;
-    };
-    if (!find_dep_source(intf->module_sources))
-    {
-      find_dep_source(intf->impl_module_sources);
-    }
-
-    filesystem::path dep_artifact;
-    if (OModulePath::ResolveCanonicalArtifact(link_dep, module_path, link_artifact_path, dep_source, dep_artifact))
-    {
-      string dep_artifact_name = dep_artifact.string();
+      string dep_artifact_name = dependency.artifact_path.string();
       if (link_module_artifacts.end() == find(link_module_artifacts.begin(), link_module_artifacts.end(), dep_artifact_name))
       {
         link_module_artifacts.push_back(dep_artifact_name);

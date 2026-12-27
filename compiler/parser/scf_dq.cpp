@@ -167,46 +167,34 @@ OScFile * OScFeederDq::LoadFile(const filesystem::path & filename)
 
 bool OScFeederDq::ResolveSourcePath(const string & source_text, filesystem::path & rpath) const
 {
-  filesystem::path raw_path(source_text);
+  string package_name;
+  filesystem::path package_root;
   filesystem::path candidate;
-  if (source_text.starts_with("./") || source_text.starts_with("../"))
+  if (source_text.starts_with("./") || source_text.starts_with("../") || source_text.starts_with("^/"))
   {
-    candidate = filesystem::path(curfile->fullpath).parent_path() / raw_path;
-  }
-  else if (source_text.starts_with("^/"))
-  {
-    string package_name;
-    filesystem::path package_root;
-    if (!OModulePath::FindPackage(curfile->fullpath, package_name, package_root))
-    {
-      return false;
-    }
-    candidate = package_root / source_text.substr(2);
+    if (!OModulePath::FindPackage(curfile->fullpath, package_name, package_root)) return false;
+    candidate = source_text.starts_with("^/") ? package_root / source_text.substr(2)
+                                              : filesystem::path(curfile->fullpath).parent_path() / source_text;
   }
   else
   {
     size_t separator = source_text.find('/');
     if (separator == string::npos || separator == 0) return false;
-    string package_name = source_text.substr(0, separator);
-    OModulePath package_path;
-    string path_error;
-    if (!package_path.ParseUsePath(package_name, path_error)) return false;
+    package_name = source_text.substr(0, separator);
+    if (!OModulePath::ResolvePackageRoot(package_name, g_opt.packages, package_root)) return false;
     filesystem::path relative_path(source_text.substr(separator + 1));
     if (relative_path.empty() || relative_path.is_absolute()) return false;
     for (const auto & component : relative_path)
     {
       if (component == ".." || component == ".") return false;
     }
-    filesystem::path package_root;
-    if (!OModulePath::ResolvePackageRoot(package_name, g_opt.packages, package_root))
-    {
-      return false;
-    }
     candidate = package_root / relative_path;
   }
 
-  rpath = AbsNormPath(candidate);
-  return true;
+  string owner;
+  filesystem::path root;
+  rpath = SourcePathIdentity(candidate);
+  return OModulePath::FindPackage(rpath, owner, root) && owner == package_name;
 }
 
 bool OScFeederDq::AddSourceDependency(const filesystem::path & path)

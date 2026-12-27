@@ -2,7 +2,7 @@
 packagepath = 'packages'
 var TEST_PACKAGE = PackagePath('projectpkg')
 include '\{TEST_PACKAGE}/project/common.dqproj'
-main = 'project_main.dq'
+main = 'src/project_main.dq'
 build_tag = '\{PROJECT_NAME}'
 build_suffix = 'debug'
 link = true

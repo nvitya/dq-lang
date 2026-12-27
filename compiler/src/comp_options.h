@@ -15,6 +15,8 @@
 
 #include <cstdint>
 #include <vector>
+#include <filesystem>
+#include <map>
 #include <string>
 
 using namespace std;
@@ -135,6 +137,7 @@ class OPackageOptions
 public:
   vector<string> paths;
   vector<SPackageMapping> mappings;
+  map<string, filesystem::path> roots;  // Effective package roots for this compilation.
 
   bool AddMapping(const string & value, const string & base_dir, string & rerror);
   bool ReadArgument(int argc, char ** argv, int & index, string & rerror);

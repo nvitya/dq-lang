@@ -44,12 +44,6 @@ ODqCompiler::~ODqCompiler()
 {
 }
 
-string ODqCompiler::ModuleStackNameFromInput() const
-{
-  filesystem::path p(base_name);
-  return p.filename().string();
-}
-
 bool ODqCompiler::ResolveModuleForMainSource(const string & module_name,
                                              OModulePath & rpath, string & rerror) const
 {
@@ -577,7 +571,8 @@ void ODqCompiler::Run()
     print("DQ Compiler - v{}\n", DQ_COMPILER_VERSION);
   }
 
-  PrepareOutputPaths();
+  OModulePath current_module;
+  PrepareOutputPaths(current_module);
   if (errorcnt)
   {
     return;
@@ -626,7 +621,7 @@ void ODqCompiler::Run()
 
   if (g_opt.module_use_stack.empty())
   {
-    g_opt.module_use_stack.push_back(ModuleStackNameFromInput());
+    g_opt.module_use_stack.push_back(current_module.module_id);
   }
   g_module->name = g_opt.module_use_stack.back();
 
@@ -665,9 +660,7 @@ void ODqCompiler::Run()
   ll_init_debug_info();
 
   bool use_sys = !g_opt.no_use_sys;
-  OModulePath current_module;
-  string module_error;
-  if (use_sys && current_module.InitCurrent(in_filename, module_error))
+  if (use_sys)
   {
     use_sys = !OModulePath::SuppressesImplicitSys(current_module.module_id, current_module.root_dir);
   }

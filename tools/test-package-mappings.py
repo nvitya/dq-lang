@@ -87,7 +87,7 @@ def run(compiler):
         compile(first / 'deep/value.dq', '-c', '--pkg=board:boards/adcif')
         compile(root / 'project-packages/board/deep/value.dq', '-c',
                 '--pkg_path=project-packages', '--pkg=board:boards/adcif',
-                error='ModuleRootPackageRequired')
+                error='ModuleNotFound')
         (root / 'alias').symlink_to(first, target_is_directory=True)
         compile(root / 'alias/deep/value.dq', '-c', '--pkg=board:boards/adcif')
         compile(first / 'deep/value.dq', '-c', '--pkg=board:alias')
@@ -150,10 +150,10 @@ def run(compiler):
         check(63, '--pkg=board:' + str(folder), source=main)
         write('includes/one/value.dqi', 'const INCLUDED : int = 70\n')
         write('includes/two/value.dqi', 'const INCLUDED : int = 80\n')
-        write('includes/consumer.dq', '#include "config/value.dqi"\n'
+        write('app/consumer.dq', '#include "config/value.dqi"\n'
               'func IncludedValue() -> int:\n    return INCLUDED\nendfunc\n')
         included_main = write('app/included.dq',
-                              'use ../includes/consumer\n'
+                              'use ./consumer\n'
                               'func printf(fmt : ^char, ...) -> int [[external]] ..\n'
                               'func *Main():\n    printf("%d\\n", IncludedValue())\nendfunc\n')
         check(70, '--pkg=config:includes/one', source=included_main)

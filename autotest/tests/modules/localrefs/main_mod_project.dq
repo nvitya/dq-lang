@@ -1,0 +1,10 @@
+use libc/stdio
+use ^/root_child
+use project/root_child as child --
+
+const NAME : rostr = DQ.PKGNAME
+
+func *Main():
+    printf("package = %s\n", NAME.pchar) //?check('package', 'project')
+    printf("value = %d\n", ROOT_VAL + @child.ROOT_VAL) //?check('value', 200)
+endfunc

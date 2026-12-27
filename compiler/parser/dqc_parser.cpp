@@ -2582,6 +2582,7 @@ void ODqCompParser::ParseObjectDecl()
     }
     if ("property" == membername)
     {
+      g_module->RecordContextualKeyword(mempos, membername);
       ReadObjectProperty(object_type, current_visibility);
       continue;
     }

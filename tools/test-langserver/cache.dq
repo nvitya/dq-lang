@@ -443,6 +443,7 @@ private
         RequireHighlight(data, 3, lines[3].IndexOf('high'), 'high', 2)
         RequireHighlight(data, 5, lines[5].IndexOf('count'), 'count', 1)
         RequireHighlight(data, 8, lines[8].IndexOf('total'), 'total', 1)
+        RequireHighlight(data, 9, lines[9].IndexOf('property'), 'property', 5)
         RequireHighlight(data, 9, lines[9].IndexOf('total_value'), 'total_value', 1)
         RequireHighlight(data, 9, lines[9].length - 5, 'total', 1)
         RequireHighlight(data, 10, lines[10].IndexOf('total'), 'total', 1)

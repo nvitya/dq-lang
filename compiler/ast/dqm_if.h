@@ -171,6 +171,7 @@ enum EDqmIfAttrFlag : uint64_t
   DQMIF_ATTRF_USED              = (1ull << 19),
   DQMIF_ATTRF_ANONYMOUS_UNION   = (1ull << 20),
   DQMIF_ATTRF_EMPTY_BODY        = (1ull << 21),
+  DQMIF_ATTRF_IRQ               = (1ull << 22),
 };
 
 TDqmIfRecId  DQMIF_SIZE_SPEC              = 0x8304;  // int32: size specifier (structs / objects)

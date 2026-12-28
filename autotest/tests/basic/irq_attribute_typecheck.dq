@@ -1,0 +1,14 @@
+//?compargs('--target=arm_m7f-bare', '--no-use-sys')
+
+var bad : int [[irq]]  //?error(AttrInvalidTarget)
+func WithArgs() [[irq(1)]] ..  //?error(AttrNoArgs)
+func WithParam(n : int) [[isr]] ..  //?error(AttrInvalidTarget)
+func WithResult() -> int [[irq]] ..  //?error(AttrInvalidTarget)
+func InlineHandler() [[irq, inline]] ..  //?error(AttrConflict)
+func AlwaysInline() [[interrupt, always_inline]] ..  //?error(AttrConflict)
+func Naked() [[irq, asm]] ..  //?error(AttrConflict)
+
+object OTest:
+    func Handler() [[irq]]:  //?error(AttrInvalidTarget)
+    endfunc
+endobject

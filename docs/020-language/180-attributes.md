@@ -59,6 +59,7 @@ attribute for your task; less common details follow the examples.
 | `overload` | Mark a function, method, or constructor as an overload. |
 | `inline`, `always_inline`, `noinline` | Control inlining of functions. |
 | `virtual`, `override`, `abstract`, `final` | Control object method dispatch and inheritance. |
+| `irq`, `isr`, `interrupt` | Generate an interrupt handler for bare-metal Cortex-M or RV32. |
 | `asm` | Supply a function body in target assembly. |
 | `weak` | Give a module-level function definition replaceable weak linkage. |
 | `volatile`, `noread`, `nowrite` | Control direct low-level global/field access. |
@@ -169,6 +170,30 @@ and do not imply a CPU or compiler memory barrier. Taking an address or binding
 a reference currently discards `noread` and `nowrite`; this is an explicit
 low-level escape. Whole-structure initialization and copying also do not yet
 apply the access restrictions of individual fields.
+
+## Interrupt Handlers
+
+Use `[[irq]]` on a module-level function with no parameters and no return
+value. For example, to replace a weak vector table entry by name, write
+
+```dq
+func SysTick_Handler() [[cexport, irq]]:
+    // Update the system tick counter.
+endfunc
+```
+
+On Cortex-M the compiler requests 8-byte stack alignment for the handler.
+On `rv32imac-bare` it generates a machine-mode handler that returns with
+`mret`. Enter handlers through the hardware interrupt mechanism. Put any
+logic shared with ordinary callers in a separate function.
+
+`[[isr]]` and `[[interrupt]]` are aliases for `[[irq]]`.
+
+`irq` takes no arguments and prevents inlining. It cannot be combined with
+`inline`, `always_inline`, or `asm`. The usual linkage and retention rules
+apply. Use `cexport` for an unmangled symbol or take the handler's address
+when installing it dynamically. Use `used` if the optimizer cannot see
+the reference.
 
 ## Weak Attribute
 

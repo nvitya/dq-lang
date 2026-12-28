@@ -3150,6 +3150,7 @@ bool OModuleIntf::ReadFunctionDecl(ODqmIfReader & reader, OCompoundType * aowner
   fn->special_kind = special_kind;
   ApplyDqmIfAttributes(fn, attrs);
   fn->is_external = (attrs.flags & DQMIF_ATTRF_EXTERNAL);
+  fn->is_irq = (attrs.flags & DQMIF_ATTRF_IRQ);
   fn->is_empty_body = (attrs.flags & DQMIF_ATTRF_EMPTY_BODY);
   fn->const_result = const_result;
   fn->external_linkage_name = attrs.external_linkage_name;

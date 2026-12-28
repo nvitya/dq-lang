@@ -1662,6 +1662,25 @@ bool ODqCompParser::ValidateFunctionDecl(OValSymFunc * vsfunc, bool aallow_exter
   OTypeFunc * tfunc = static_cast<OTypeFunc *>(vsfunc->ptype);
 
   vsfunc->ApplyAttributes(attr, ATGT_FUNCTION);
+  if (vsfunc->is_irq)
+  {
+    string invalid_target;
+    if (vsfunc->owner_compound_type || vsfunc->IsSpecial() || vsfunc->parent_function)
+      invalid_target = "methods, nested or special functions";
+    else if (tfunc->rettype || !tfunc->params.empty() || tfunc->has_varargs)
+      invalid_target = "functions with parameters or a return value";
+    else if (!g_opt.target.IsBare() || !(g_opt.target.IsArmM() || g_opt.target.IsRiscV()))
+      invalid_target = "target " + g_opt.target.arch;
+
+    string conflict = vsfunc->IrqConflict();
+    if (!conflict.empty() || !invalid_target.empty())
+    {
+      if (!conflict.empty()) Error(DQERR_ATTR_CONFLICT, "[[irq]] and [[" + conflict + "]]");
+      else Error(DQERR_ATTR_INVALID_TARGET, "irq", invalid_target);
+      RecoverFailedFunctionDecl();
+      return false;
+    }
+  }
   if (vsfunc->attr_is_weak && vsfunc->is_external)
   {
     OScPosition errpos(scf->curfile, scf->curp);
@@ -1918,6 +1937,14 @@ bool ODqCompParser::ResolveForwardDecl(OValSymFunc * fwdfunc, OValSymFunc *& vsf
 
   if (!fwdfunc->CheckForwardDeclMatch(vsfunc))
   {
+    RecoverFailedFunctionDecl();
+    cleanup_new_func();
+    return true;
+  }
+
+  if (string conflict = fwdfunc->IrqConflict(vsfunc); !conflict.empty())
+  {
+    Error(DQERR_ATTR_CONFLICT, "[[irq]] and [[" + conflict + "]]");
     RecoverFailedFunctionDecl();
     cleanup_new_func();
     return true;

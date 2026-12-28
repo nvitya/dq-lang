@@ -81,6 +81,7 @@ void OValSymFunc::ApplyAttributes(OAttr * attr, EAttrTarget atarget)
   }
   if (ATGT_FUNCTION == atarget)
   {
+    is_irq = attr->IsSet(ATTF_IRQ);
     is_asm = attr->IsSet(ATTF_ASM);
     attr_is_weak = attr->IsSet(ATTF_WEAK);
   }
@@ -115,7 +116,7 @@ void OValSymFunc::UpdateTrivialBodyFlags()
   const_result = nullptr;
 
   OTypeFunc * tfunc = GetTypeFunc();
-  if (!has_body || is_external || is_asm || attr_is_weak || attr_is_noinline
+  if (!has_body || is_external || is_asm || is_irq || attr_is_weak || attr_is_noinline
       || attr_is_abstract || (SFK_NONE != special_kind) || (OSF_NONE != object_specfunc_kind)
       || !tfunc || !body)
   {
@@ -213,6 +214,7 @@ bool OValSymFunc::WriteDqmIfFunction(ODqmIfWriter & writer, bool amethod)
 
   uint64_t flags = 0;
   if (is_external) flags |= DQMIF_ATTRF_EXTERNAL;
+  if (is_irq) flags |= DQMIF_ATTRF_IRQ;
   if (is_empty_body) flags |= DQMIF_ATTRF_EMPTY_BODY;
   if (!WriteDqmIfAttributes(writer, flags)) return false;
   if (!external_linkage_name.empty()
@@ -796,8 +798,31 @@ LlDiType * OTypeFunc::CreateDiType()
   return di_builder->createSubroutineType(di_builder->getOrCreateTypeArray(di_param_types));
 }
 
-void OValSymFunc::ApplyTargetImportAttributes()
+string OValSymFunc::IrqConflict(const OValSymFunc * other) const
 {
+  if (!is_irq && !(other && other->is_irq)) return "";
+  if (is_asm || (other && other->is_asm)) return "asm";
+  if (attr_is_inline || (other && other->attr_is_inline)) return "inline";
+  if (attr_is_always_inline || (other && other->attr_is_always_inline)) return "always_inline";
+  return "";
+}
+
+void OValSymFunc::ApplyTargetAttributes()
+{
+  if (is_irq)
+  {
+    ll_func->addFnAttr(llvm::Attribute::NoInline);
+    if (g_opt.target.IsArmM())
+    {
+      ll_func->addFnAttr("interrupt", "IRQ");
+      // Exception entry may leave the stack only word-aligned.
+      ll_func->addFnAttr(llvm::Attribute::getWithStackAlignment(ll_ctx, llvm::Align(8)));
+    }
+    else if (g_opt.target.IsRiscV())
+    {
+      ll_func->addFnAttr("interrupt", "machine");
+    }
+  }
   if (ll_func && is_external && g_opt.target.IsWasm() && !external_module_name.empty())
   {
     ll_func->addFnAttr("wasm-import-module", external_module_name);
@@ -921,14 +946,14 @@ void OValSymFunc::GenGlobalDecl(bool apublic, OValue * ainitval)
         {
           PreserveUsedDefinition(ll_func);
         }
-        ApplyTargetImportAttributes();
+        ApplyTargetAttributes();
         return;
       }
     }
   }
 
   ll_func = LlFunction::Create(ll_functype, linktype, ll_name, ll_module);
-  ApplyTargetImportAttributes();
+  ApplyTargetAttributes();
   if (!attr_section_name.empty())
   {
     ll_func->setSection(attr_section_name);
@@ -1025,6 +1050,11 @@ void OValSymFunc::MergeForwardDeclFrom(OValSymFunc * other, bool copy_param_name
   is_external = other->is_external;
   external_linkage_name = other->external_linkage_name;
   external_module_name = other->external_module_name;
+  if (!attr_has_linkage_name && other->attr_has_linkage_name)
+  {
+    attr_has_linkage_name = true;
+    attr_linkage_name = other->attr_linkage_name;
+  }
   if (other->attr_align)
   {
     attr_align = other->attr_align;
@@ -1040,6 +1070,7 @@ void OValSymFunc::MergeForwardDeclFrom(OValSymFunc * other, bool copy_param_name
   attr_is_always_inline = attr_is_always_inline || other->attr_is_always_inline;
   attr_is_noinline = attr_is_noinline || other->attr_is_noinline;
   attr_is_used = attr_is_used || other->attr_is_used;
+  is_irq = is_irq || other->is_irq;
   is_asm = is_asm || other->is_asm;
   attr_is_weak = attr_is_weak || other->attr_is_weak;
   special_kind = other->special_kind;

@@ -1,0 +1,47 @@
+//?exitcode(0)
+
+use dqautotest
+use file
+
+var run <- OTestRun()
+
+func CheckHandler(target : strslice, expected : strslice):
+    var source : str = TempPath('.dq')
+    var output : str = TempPath('.o')
+    var option : str = '--target=' + target
+    FileWriteText(source, '''
+        func Work() [[external]] ..
+        func Tick() [[irq]] ..
+        func Tick() [[cexport]]:
+            Work()
+        endfunc
+
+        func LocalHandler() [[isr, used]]:
+        endfunc
+
+        func OtherHandler() [[interrupt, used]]:
+        endfunc
+        ''')
+    run.RunCompiler([option, '--no-use-sys', '-O2', '-ir', '-c', '-o', output, source])
+    run.ExpectExitCode(0)
+    run.ExpectOutputContains('define void @Tick()')
+    run.ExpectOutputContains('::LocalHandler')
+    run.ExpectOutputContains('::OtherHandler')
+    run.ExpectOutputContains(expected)
+    if target == 'rv32imac-bare':
+        run.RunTool(['llvm-objdump', '-d', output])
+        run.ExpectExitCode(0)
+        run.ExpectOutputContains('mret')
+    else:
+        run.ExpectOutputContains('alignstack=8')
+    endif
+    RemoveTemp(output)
+    RemoveTemp(source)
+endfunc
+
+func *Main():
+    CheckHandler('arm_m0-bare', '"interrupt"="IRQ"')
+    CheckHandler('arm_m7f-bare', '"interrupt"="IRQ"')
+    CheckHandler('rv32imac-bare', '"interrupt"="machine"')
+    exit_code = TestResult()
+endfunc

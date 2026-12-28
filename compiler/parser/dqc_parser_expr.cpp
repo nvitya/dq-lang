@@ -446,14 +446,14 @@ bool ODqCompParserExpr::ParseSingleAttribute(const string & attrname)
     return true;
   }
 
-  if ("asm" == attrname)
+  if ("asm" == attrname || "irq" == attrname || "isr" == attrname || "interrupt" == attrname)
   {
     if (scf->CheckSymbol("(", false))
     {
       Error(DQERR_ATTR_PAREN_NOT_ALLOWED, attrname);
       return false;
     }
-    attr->SetFlag(ATTF_ASM);
+    attr->SetFlag("asm" == attrname ? ATTF_ASM : ATTF_IRQ);
     return true;
   }
 

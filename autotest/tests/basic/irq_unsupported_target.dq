@@ -1,0 +1,3 @@
+//?compargs('--target=wasm32-bare', '--no-use-sys')
+
+func Handler() [[irq]] ..  //?error(AttrInvalidTarget)

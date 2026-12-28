@@ -60,6 +60,10 @@ void OAttr::CheckInvalidAttributes(EAttrTarget atarget)
   {
     g_compiler->Error(DQERR_ATTR_INVALID_TARGET, AttrName(ATTF_WEAK), AttrTargetName(atarget), &scpos);
   }
+  if (IsSet(ATTF_IRQ) && (ATGT_FUNCTION != atarget))
+  {
+    g_compiler->Error(DQERR_ATTR_INVALID_TARGET, AttrName(ATTF_IRQ), AttrTargetName(atarget), &scpos);
+  }
   if (IsSet(ATTF_ASM) && (ATGT_FUNCTION != atarget))
   {
     g_compiler->Error(DQERR_ATTR_INVALID_TARGET, AttrName(ATTF_ASM), AttrTargetName(atarget), &scpos);
@@ -97,6 +101,7 @@ string AttrName(EAttrFlag aflag)
     case ATTF_INLINE:        return "inline";
     case ATTF_ALWAYS_INLINE: return "always_inline";
     case ATTF_NOINLINE:      return "noinline";
+    case ATTF_IRQ:           return "irq";
     case ATTF_ASM:           return "asm";
     case ATTF_WEAK:          return "weak";
     case ATTF_NOREAD:        return "noread";

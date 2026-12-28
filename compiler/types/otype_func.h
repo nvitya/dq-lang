@@ -199,6 +199,7 @@ public:
   bool               is_empty_body = false;
   OValue *           const_result = nullptr;
   bool               is_external = false;
+  bool               is_irq = false;
   bool               is_asm = false;
   bool               attr_is_weak = false;
   EObjectSpecFuncKind object_specfunc_kind = OSF_NONE;
@@ -261,7 +262,8 @@ public:
   string StateText() const;
 
   void ApplyAttributes(OAttr * attr, EAttrTarget atarget) override;
-  void ApplyTargetImportAttributes();
+  string IrqConflict(const OValSymFunc * other = nullptr) const;
+  void ApplyTargetAttributes();
   void GenGlobalDecl(bool apublic, OValue * ainitval = nullptr) override;
 
   bool CheckForwardDeclMatch(OValSymFunc * other) const;

@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.104.5"
+#define DQ_COMPILER_VERSION  "0.105.0"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.105.0:
+  - [[isr/irq/interrupt]] attribute for interrupt handler functions
 v0.104.5:
   - Color settings packaged with the VSCode extensions as "dq-syntax-dark"
 v0.104.4:

@@ -300,7 +300,7 @@
       "patterns": [
         {
           "name": "meta.function.dq",
-          "begin": "\\b(func|subfn)\\s+((?:[A-Za-z_][A-Za-z0-9_]*\\.)*)(\\*?[A-Za-z_][A-Za-z0-9_]*)\\s*(\\()",
+          "begin": "\\b(func|subfn)\\s+((?:[A-Za-z_][A-Za-z0-9_]*\\.)*)(\\*)?([A-Za-z_][A-Za-z0-9_]*)\\s*(\\()",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.dq"
@@ -309,9 +309,12 @@
               "name": "entity.name.type.dq"
             },
             "3": {
-              "name": "entity.name.function.dq"
+              "name": "keyword.operator.dq"
             },
             "4": {
+              "name": "entity.name.function.dq"
+            },
+            "5": {
               "name": "punctuation.section.parameters.begin.dq"
             }
           },
@@ -337,8 +340,7 @@
               "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\b(?=\\s*:)"
             },
             {
-              "name": "keyword.operator.dq",
-              "match": "->|\\^|:"
+              "include": "#operators"
             }
           ]
         }
@@ -454,12 +456,16 @@
     "operators": {
       "patterns": [
         {
+          "name": "punctuation.section.brackets.dq",
+          "match": "\\[|\\]"
+        },
+        {
           "name": "punctuation.section.block.dq",
           "match": "[{}]"
         },
         {
           "name": "keyword.operator.dq",
-          "match": "\\[\\[|\\]\\]|=xor=|=div=|=rem=|=mod=|<<=|>>=|&=|\\|=|->|<>|<=|>=|<<|>>|\\+=|-=|\\*=|/=|:=|\\^|[-+*/%=&|~<>@.:]"
+          "match": "=xor=|=div=|=rem=|=mod=|<<=|>>=|&=|\\|=|->|<>|<=|>=|<<|>>|\\+=|-=|\\*=|/=|:=|\\^|[-+*/%=&|~<>@.:?]"
         }
       ]
     },

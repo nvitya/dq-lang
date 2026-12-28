@@ -418,6 +418,9 @@ private
             + '    for i : int = 0 count count + item.count step 1:\n'
             + '        var value : int = count + item.count\n'
             + '    endfor\n'
+            + '    for entry :? in table:\n'
+            + '        var in : int = entry\n'
+            + '    endfor\n'
             + 'endfunc\n'
         var lines : [*]str = StrSplit(SOURCE, '\n')
         var uri : str = FileUri(root + '/highlighting.dq')
@@ -466,6 +469,8 @@ private
         RequireHighlight(data, 37, lines[37].IndexOf('step'), 'step', 5)
         RequireHighlight(data, 38, lines[38].IndexOf('count'), 'count', -1)
         RequireHighlight(data, 38, lines[38].length - 5, 'count', 1)
+        RequireHighlight(data, 40, lines[40].IndexOf('in table'), 'in', 5)
+        RequireHighlight(data, 41, lines[41].IndexOf('in :'), 'in', -1)
         RequireHighlight(data, 3, lines[3].IndexOf('high'), 'high', 2)
         RequireHighlight(data, 5, lines[5].IndexOf('count'), 'count', 1)
         RequireHighlight(data, 8, lines[8].IndexOf('total'), 'total', 1)

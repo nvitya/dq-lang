@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.104.3"
+#define DQ_COMPILER_VERSION  "0.104.4"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.104.4:
+  - Language server and syntax highlighting fixes
 v0.104.3:
   - Language server fix for false module use cycle detection
 v0.104.2:

@@ -1983,6 +1983,7 @@ void ODqCompParserStmt::ParseStmtFor()
   if (scf->ReadIdentifier(for_keyword, false) && ("in" == for_keyword))
   {
     scf->ReadIdentifier(for_keyword);
+    g_module->RecordContextualKeyword(scf->prevpos, for_keyword);
     scf->SkipWhite();
     OExpr * arrayexpr = ParseExpression();
     auto * arraylval = dynamic_cast<OLValueExpr *>(arrayexpr);

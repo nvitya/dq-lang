@@ -2,6 +2,13 @@
 
 This folder contains a VSCode extension for `.dq`, `.dqh`, and `.dqi` files. It starts `dq-comp --langserver` for DQ files; there is no custom debug adapter.
 
+## Color theme
+
+Run **Preferences: Color Theme** and select **dq-syntax-dark**. The theme
+combines the Dark Modern interface with a black editor, a gray gutter,
+and Eclipse-inspired syntax colors. The DQ language server supplies semantic
+colors for types, members, constants, and built-in functions.
+
 ## What it covers
 
 - DQ keywords such as `func`, `var`, `const`, `constexpr`, `if`, `while`, `endfunc`

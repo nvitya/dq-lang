@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.104.4"
+#define DQ_COMPILER_VERSION  "0.104.5"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.104.5:
+  - Color settings packaged with the VSCode extensions as "dq-syntax-dark"
 v0.104.4:
   - Language server and syntax highlighting fixes
 v0.104.3:

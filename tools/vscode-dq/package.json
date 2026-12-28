@@ -33,10 +33,12 @@
     "LICENSE.txt",
     "examples/**",
     "snippets/**",
-    "syntaxes/**"
+    "syntaxes/**",
+    "themes/**"
   ],
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Themes"
   ],
   "keywords": [
     "dq",
@@ -44,6 +46,13 @@
     "highlighting"
   ],
   "contributes": {
+    "themes": [
+      {
+        "label": "dq-syntax-dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/dq-syntax-dark.json"
+      }
+    ],
     "commands": [
       {
         "command": "dq.runCurrentFile",

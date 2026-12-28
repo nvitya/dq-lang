@@ -833,7 +833,9 @@ void ODqCompParser::ParseUseStatement()
 
     OModuleIntf artifact_intf(g_builtins, module_path);
     bool in_module_stack = artifact_intf.IsInModuleUseStack(module_path);
-    if (in_module_stack && section_public)
+    // Only interface generation follows exclusively public imports. During
+    // object compilation an ancestor can supply its already built interface.
+    if (in_module_stack && section_public && (g_opt.ifgen || module_path == g_module->name))
     {
       Error(DQERR_USE_CYCLE, artifact_intf.FormatModuleCycle(module_path), &scpos_statement_start);
       return;

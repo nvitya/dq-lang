@@ -1282,6 +1282,10 @@ static vector<string> ModuleChildArgs(const filesystem::path & source_path,
 
   g_opt.packages.AppendArguments(args);
 
+  // A full compile may have reached this dependency through implementation
+  // imports. Start a fresh public dependency chain at the first --ifgen.
+  if (interface_only && !g_opt.ifgen) return args;
+
   string stack_text;
   for (const string & item : g_opt.module_use_stack)
   {

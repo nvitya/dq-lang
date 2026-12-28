@@ -138,6 +138,32 @@ private
         endfor
     endfunc
 
+    func CheckImplementationImport(root : str):
+        use *
+        const PROVIDER : rostr = 'const BASE : int = 1\nimplementation\nuse ./manager\nconst CHECK : int = TOTAL\n'
+        const MANAGER : rostr = 'use ./provider\nconst TOTAL : int = BASE + 1\n'
+        var provider : str = FileUri(root + '/provider.dq')
+        var manager : str = FileUri(root + '/manager.dq')
+        FileWriteText(root + '/manager.dq', MANAGER)
+
+        // Start on the private side, before either interface has been cached.
+        m_client.OpenDocument(provider, PROVIDER)
+        Analyze()
+        Require(not m_client.HasDiagnostics(provider), 'Implementation import reported a cycle')
+        m_client.OpenDocument(manager, MANAGER)
+        m_client.ChangeDocument(provider, StrReplace(PROVIDER, 'implementation\n', ''), 2)
+        Analyze()
+        var errors <- OJson()
+        m_client.Diagnostics(provider, errors)
+        Require(HasField(errors, 'code', 'UseCycle'), 'Public import cycle was accepted')
+        m_client.ChangeDocument(provider, PROVIDER, 3)
+        Analyze()
+        Require(not m_client.HasDiagnostics(provider) and not m_client.HasDiagnostics(manager),
+                'Cycle diagnostics persisted after restoring implementation')
+        m_client.CloseDocument(provider)
+        m_client.CloseDocument(manager)
+    endfunc
+
     func CheckMethodCompletion(root : str):
         use *
         const RETURN_EXPRESSION : rostr = 'return 32 / win'
@@ -556,6 +582,7 @@ public
         CheckIncompleteIncludes()
         m_client.CloseDocument(m_module_uri)
         Require(not Analyze(), 'Closing the module overlay did not clear diagnostics')
+        CheckImplementationImport(app)
         CheckMethodCompletion(app)
         CheckParameterCompletion(app)
         CheckEmbeddedArrayDiagnostics(app)

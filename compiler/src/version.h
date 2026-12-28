@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.104.2"
+#define DQ_COMPILER_VERSION  "0.104.3"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.104.3:
+  - Language server fix for false module use cycle detection
 v0.104.2:
   - Lots of semantic syntax coloring improvements in VSCode
 v0.104.1:

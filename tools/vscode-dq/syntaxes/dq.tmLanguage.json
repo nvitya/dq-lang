@@ -406,11 +406,11 @@
       "patterns": [
         {
           "name": "keyword.control.result.dq",
-          "match": "\\bresult\\b"
+          "match": "\\b(?:result|return)\\b"
         },
         {
           "name": "keyword.control.dq",
-          "match": "\\b(?:func|subfn|endsubfn|if|elif|else|endif|while|endwhile|for|endfor|try|except|finally|endtry|return|break|continue|endfunc|new|delete|raise)\\b"
+          "match": "\\b(?:func|subfn|endsubfn|if|elif|else|endif|while|endwhile|for|endfor|try|except|finally|endtry|break|continue|endfunc|new|delete|raise)\\b"
         },
         {
           "name": "keyword.control.dq",

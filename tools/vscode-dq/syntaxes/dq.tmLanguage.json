@@ -94,6 +94,9 @@
               "include": "#numbers"
             },
             {
+              "include": "#namespaces"
+            },
+            {
               "include": "#keywords"
             },
             {
@@ -130,6 +133,9 @@
             },
             {
               "include": "#numbers"
+            },
+            {
+              "include": "#namespaces"
             },
             {
               "include": "#keywords"
@@ -429,7 +435,7 @@
       "patterns": [
         {
           "name": "variable.language.namespace.dq",
-          "match": "@(?:\\.|sys\\.)"
+          "match": "@(?:[A-Za-z_][A-Za-z0-9_]*|\\.)?\\."
         },
         {
           "name": "entity.name.function.global.dq",

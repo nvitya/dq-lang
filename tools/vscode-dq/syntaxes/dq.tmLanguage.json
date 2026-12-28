@@ -306,7 +306,12 @@
               "name": "keyword.control.dq"
             },
             "2": {
-              "name": "entity.name.type.dq"
+              "name": "entity.name.type.dq",
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
             },
             "3": {
               "name": "keyword.operator.dq"

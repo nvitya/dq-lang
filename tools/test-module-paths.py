@@ -69,7 +69,7 @@ def run(compiler):
 
         # External modules with identical basenames need distinct artifacts.
         # A transitive import also exercises cached source and link resolution.
-        write('left/value.dq', 'func Value() -> int:\n    return 11\nendfunc\n')
+        write('left/value/value.dq', 'func Value() -> int:\n    return 11\nendfunc\n')
         write('app/deep/shared.dq', 'func Shared() -> int:\n    return 0\nendfunc\n')
         write('left/deep/api.dq',
               'use ../value\nuse project/shared\n'
@@ -88,9 +88,17 @@ def run(compiler):
         compile(main, '-o', executable, '--pkg=left:left', '--pkg=right:right')
         assert all(p.stat().st_mtime_ns == stamp for p, stamp in dependencies.items()), dependencies
         assert subprocess.check_output([str(executable)], text=True).strip() == '34'
-        write('left/value.dq', 'func Value() -> int:\n    return 12\nendfunc\n')
+        # Adding a direct file shadows the directory even in a cached transitive import.
+        direct = write('left/value.dq', 'func Value() -> int:\n    return 12\nendfunc\n')
         compile(main, '-o', executable, '--pkg=left:left', '--pkg=right:right')
         assert subprocess.check_output([str(executable)], text=True).strip() == '35'
+
+        write('left/value.dq', 'func Value() -> int:\n    return 13\nendfunc\n')
+        compile(main, '-o', executable, '--pkg=left:left', '--pkg=right:right')
+        assert subprocess.check_output([str(executable)], text=True).strip() == '36'
+        direct.unlink()
+        compile(main, '-o', executable, '--pkg=left:left', '--pkg=right:right')
+        assert subprocess.check_output([str(executable)], text=True).strip() == '34'
 
         # Duplicate and nested physical roots conflict even without imports.
         plain = write('plain/main.dq', 'const NAME : rostr = DQ.PKGNAME\n')

@@ -244,6 +244,15 @@ Bare imports such as `use json` search for installed packages. The root module
 conventionally has the package name, for example `json/json.dq`.
 `use nanonet/nano_http` selects another module inside a package.
 
+For imports within a package, DQ tries the direct file first. For example,
+`use ^/modules/spiflash` looks for `modules/spiflash.dq` and then
+`modules/spiflash/spiflash.dq`. This also works with `./`, `../` and
+package-qualified paths such as `drivers/modules/spiflash`.
+
+If both files exist, use `^/modules/spiflash/spiflash` to select the nested
+file explicitly. When both spellings resolve to the same file, they refer to
+the same module.
+
 ## Package Search
 
 A package is a source directory containing a module tree. Build metadata is

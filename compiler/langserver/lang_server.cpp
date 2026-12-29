@@ -1141,6 +1141,11 @@ bool ODqLanguageServer::IsWorkerCacheFresh(const SWorkerResult & cached) const
     if (dep.staged_revision != 0) return false;
     error_code ec;
     filesystem::path disk_path(dep.path);
+    if (dep.filesize == -1)
+    {
+      if (filesystem::exists(disk_path, ec) || ec) return false;
+      continue;
+    }
     uintmax_t size = filesystem::file_size(disk_path, ec);
     if (ec || int64_t(size) != dep.filesize) return false;
     auto filetime = filesystem::last_write_time(disk_path, ec);

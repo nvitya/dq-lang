@@ -26,7 +26,8 @@ func CheckAliases(compiler : str, root : str, mode : NAliasMode):
     const MAIN_USE : rostr = 'use lib/nested/editor, /* 😀 */ {"./empty"} as local --'
     const MAIN_TEXT : rostr = MAIN_USE + '\nvar result : int = UNSAVED\n'
     var editor : str = physical + '/nested/editor.dq'
-    var helper : str = physical + '/helper.dq'
+    DirCreate(physical + '/helper')
+    var helper : str = physical + '/helper/helper.dq'
     var empty_module : str = workspace + '/empty.dq'
     FileWriteText(helper, 'const ROOT_VALUE : int = 7\n')
     FileWriteText(editor, ORIGINAL)

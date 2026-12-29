@@ -782,47 +782,37 @@ void ODqCompParser::ParseUseStatement()
       Error(DQERR_INTRINSIC_NAME_RESERVED, namespace_name, &scpos_statement_start);
       return;
     }
-    bool repeated_use = false;
+
+    OModulePath current_module;
+    string path_error;
+    bool valid_current = current_module.InitCurrent(CurrentSourcePath(), path_error);
+    if (!valid_current || !use_path.ResolveFrom(current_module, path_error))
+    {
+      OScPosition errpos;
+      errpos.Assign(scpos_statement_start);
+      errpos.RecalcLineCol();
+      Error(valid_current && use_path.root_dir.empty() ? DQERR_PACKAGE_NOT_FOUND : DQERR_MODULE_ROOT_INVALID,
+            path_error, &errpos);
+      return;
+    }
+    if (reference) reference->target = use_path.source_path;
+    if (!use_path.missing_direct_source.empty())
+    {
+      scf->source_dependencies.push_back({use_path.missing_direct_source.string(), -1});
+    }
+
     if (g_namespaces.end() != g_namespaces.find(namespace_name))
     {
       const OModuleUse * existing = g_module->FindModuleUseByNamespace(namespace_name);
-      repeated_use = existing && existing->module && (existing->module->name == use_path.source_text)
-                 && (MUM_ALL == merge_mode) && symbol_names.empty() && !reexport;
+      bool repeated_use = existing && existing->module && (existing->module->name == use_path.module_id)
+                       && (MUM_ALL == merge_mode) && symbol_names.empty() && !reexport;
       if (!repeated_use)
       {
         Error(DQERR_USE_NAMESPACE_CONFLICT, namespace_name, &scpos_statement_start);
         return;
       }
-    }
-
-    OModulePath current_module;
-    string path_error;
-    bool valid_current = (!repeated_use || reference) && current_module.InitCurrent(CurrentSourcePath(), path_error);
-    bool resolved = valid_current && use_path.ResolveFrom(current_module, path_error);
-    if (reference && resolved) reference->target = use_path.source_path;
-    if (repeated_use)
-    {
       if (more_use_blocks) continue;
       break;
-    }
-
-    if (!valid_current)
-    {
-      OScPosition errpos;
-      errpos.Assign(scpos_statement_start);
-      errpos.RecalcLineCol();
-      Error(DQERR_MODULE_ROOT_INVALID, path_error, &errpos);
-      return;
-    }
-
-    if (!resolved)
-    {
-      OScPosition errpos;
-      errpos.Assign(scpos_statement_start);
-      errpos.RecalcLineCol();
-      Error(use_path.root_dir.empty() ? DQERR_PACKAGE_NOT_FOUND : DQERR_MODULE_ROOT_INVALID,
-            path_error, &errpos);
-      return;
     }
 
     // process the use block

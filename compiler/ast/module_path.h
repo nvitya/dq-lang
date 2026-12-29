@@ -40,6 +40,7 @@ public:
   string            local_path;
   string            module_id;
   filesystem::path  source_path;
+  filesystem::path  missing_direct_source;
   filesystem::path  artifact_path;
   filesystem::path  interface_artifact_path;
 

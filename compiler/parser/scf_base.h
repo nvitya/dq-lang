@@ -26,7 +26,7 @@ using namespace std;
 struct SSourceDependency
 {
   string   filename;
-  int64_t  filesize = 0;
+  int64_t  filesize = 0;  // -1 when a directory import depends on this file being absent
   int64_t  filetime = 0;
 };
 

@@ -1,0 +1,9 @@
+use ^/modules/spiflash
+use ./modules/spiflash/spiflash
+use project/modules/spiflash as flash --
+
+func printf(fmt : ^char, ...) -> int [[external]] ..
+
+func *Main():
+    printf("directory module = %d\n", VALUE + @flash.VALUE)  //?check('directory module', 34)
+endfunc

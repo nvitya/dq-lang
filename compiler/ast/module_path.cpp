@@ -20,6 +20,7 @@
 #include "comp_options.h"
 #include "dq_utils.h"
 #include "strparse.h"
+#include "source_overlay.h"
 
 using namespace std;
 
@@ -34,6 +35,7 @@ void OModulePath::Clear()
   local_path.clear();
   module_id.clear();
   source_path.clear();
+  missing_direct_source.clear();
   artifact_path.clear();
   interface_artifact_path.clear();
 }
@@ -412,6 +414,17 @@ bool OModulePath::ResolveFrom(const OModulePath & current, string & rerror)
                                                : current.source_path.parent_path() / source_text;
     target += ".dq";
     SetSource(target);
+  }
+
+  // Bare package names already select the package's root module.
+  if (source_text.contains('/') && !g_source_overlay.Exists(source_path))
+  {
+    auto nested = source_path.parent_path() / source_path.stem() / source_path.filename();
+    if (g_source_overlay.Exists(nested))
+    {
+      missing_direct_source = source_path;
+      SetSource(nested);
+    }
   }
 
   if (Contains(root_dir, source_path)) return true;

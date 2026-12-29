@@ -825,6 +825,12 @@ bool OModuleIntf::MetadataMatchesSourceSet(const vector<SSourceDependency> & sou
   for (const SSourceDependency & dep : sources)
   {
     filesystem::path source_path(dep.filename);
+    if (dep.filesize == -1)
+    {
+      if (!g_source_overlay.Exists(source_path)) continue;
+      rreason = format("direct module source appeared: {}", dep.filename);
+      return false;
+    }
     int64_t cur_source_filesize = 0;
     int64_t cur_source_filetime_ticks = 0;
     if (!g_source_overlay.GetMetadata(source_path, cur_source_filesize, cur_source_filetime_ticks))

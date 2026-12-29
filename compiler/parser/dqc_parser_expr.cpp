@@ -1854,6 +1854,21 @@ OExpr * ODqCompParserExpr::ParseExplicitCastExpr(bool * rattempted)
   return srcexpr;
 }
 
+void ODqCompParserExpr::CheckInitializingMethod(OLValueExpr * receiver, const vector<TRawCallArg> & args)
+{
+  if (unevaluated_operand) return;
+  for (const auto & arg : args) EmitStoredLeftExprDiags(arg.diags);
+
+  // Only a direct variable has guaranteed empty managed storage. A refout
+  // parameter may still contain the caller's data when resized.
+  auto * var = dynamic_cast<OLValueVar *>(receiver);
+  if (!var || VSK_VARIABLE != var->pvalsym->kind || var->pvalsym->initialized) return;
+  erase_if(suppressed_left_expr_diags, [var](const auto & diag) {
+    return diag.kind == SLEDK_VAR_INIT && diag.lvalue == var;
+  });
+  curscope->SetVarInitialized(var->pvalsym);
+}
+
 OExpr * ODqCompParserExpr::ParseDynArrayMethod(OExpr * receiver_expr, OLValueExpr * receiver, const string & membername)
 {
   if (!scf->CheckSymbol("("))
@@ -2077,6 +2092,10 @@ OExpr * ODqCompParserExpr::ParseDynArrayMethod(OExpr * receiver_expr, OLValueExp
       return nullptr;
     }
     callexpr->args.push_back(argexpr);
+  }
+  if (DYNM_CLEAR == dynmethod || DYNM_SET_LENGTH == dynmethod)
+  {
+    CheckInitializingMethod(receiver, rawargs);
   }
   return callexpr;
 }
@@ -2633,6 +2652,10 @@ OExpr * ODqCompParserExpr::ParseStringMethod(OExpr * receiver_expr, OLValueExpr 
       return nullptr;
     }
     callexpr->args.push_back(argexpr);
+  }
+  if (STRM_CLEAR == method || STRM_SET_LENGTH == method)
+  {
+    CheckInitializingMethod(receiver, rawargs);
   }
   return callexpr;
 }

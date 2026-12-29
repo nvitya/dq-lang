@@ -1040,7 +1040,6 @@ func OFile.ReadText() -> str:
     if flen <= 0:
         return ''
     endif
-    result = ''  // to avoid uninitialized variable access
     result.SetLength(flen, char(0))
     var r : int64 = Read(%result[0], flen)
     if r <> flen:
@@ -1056,7 +1055,6 @@ func OFile.ReadBytes() -> [*]byte:
     if flen <= 0:
         return []
     endif
-    result = []  // to avoid uninitialized variable access
     result.SetLength(flen)
     var r : int64 = Read(%result[0], flen)
     if r <> flen:

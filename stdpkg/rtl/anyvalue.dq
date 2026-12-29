@@ -406,7 +406,7 @@ func AnyValIsStr(v : ref SDqAnyValue) -> bool:
 endfunc
 
 func AnyValAsStr(v : ref SDqAnyValue, defval : refin SDqRoStrInfo) -> str:
-    result = ''
+    result.Clear()
     if v.kind == DQTK_DYNSTR:
         DynStrAssignOther(^ODynStrMgr(%result)^, AnyValDynStrRef(v)^)
     else:

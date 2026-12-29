@@ -293,7 +293,7 @@ endfunc
 
 #ifdef DYNSTRINGS
 func StrUpper(astr : strslice) -> str:
-    result = ''
+    result.Clear()
     result.Reserve(astr.length)
     for i : int = 0 count astr.length:
         var ch : char = astr[i]
@@ -305,7 +305,7 @@ func StrUpper(astr : strslice) -> str:
 endfunc
 
 func StrLower(astr : strslice) -> str:
-    result = ''
+    result.Clear()
     result.Reserve(astr.length)
     for i : int = 0 count astr.length:
         var ch : char = astr[i]
@@ -317,7 +317,7 @@ func StrLower(astr : strslice) -> str:
 endfunc
 
 func StrSplit(astr : strslice, asplitter : strslice) -> [*]str:
-    result = []
+    result.Clear()
     if asplitter.length == 0:
         StrfRuntimeError('StrSplit: separator cannot be empty')
         return
@@ -336,7 +336,7 @@ func StrSplit(astr : strslice, asplitter : strslice) -> [*]str:
 endfunc
 
 func StrJoin(astr : []str, ajoiner : strslice) -> str:
-    result = ''
+    result.Clear()
     for i : int = 0 count astr.length:
         if i > 0:
             result.Append(ajoiner)
@@ -346,7 +346,7 @@ func StrJoin(astr : []str, ajoiner : strslice) -> str:
 endfunc
 
 func StrReplace(value : strslice, old_text : strslice, new_text : strslice) -> str:
-    result = ''
+    result.Clear()
     if old_text.length == 0:
         StrfRuntimeError('StrReplace: old_text cannot be empty')
         return
@@ -724,7 +724,7 @@ func StrfClampIndex(index : int, length : int) -> int:
 endfunc
 
 func StrfWCharSlice(text : strslice, startpos : int, endposex : int) -> [*]wchar:
-    result = []
+    result.Clear()
     var wclen : int = StrfWcLen(text)
     var b : int = StrfClampIndex(startpos, wclen)
     var e : int = StrfClampIndex(endposex, wclen)
@@ -751,7 +751,7 @@ endfunc
 #endif
 
 func StrfToWchars(text : strslice) -> [*]wchar:
-    result = []
+    result.Clear()
     var pos : int = 0
     var wc : wchar = wchar(0)
     while StrfDecodeUtf8(text, pos, wc):
@@ -761,7 +761,7 @@ endfunc
 
 #ifdef DYNSTRINGS
 func StrFromWchars(chars : []wchar) -> str:
-    result = ''
+    result.Clear()
     var i : int = 0
     while i < chars.length:
         StrfAppendUtf8(result, chars[i])
@@ -771,7 +771,7 @@ endfunc
 #endif
 
 func StrfToUtf16(text : strslice) -> [*]char16:
-    result = []
+    result.Clear()
     var pos : int = 0
     var wc : wchar = wchar(0)
     while StrfDecodeUtf8(text, pos, wc):
@@ -836,7 +836,7 @@ endfunc
 
 #ifdef DYNSTRINGS
 func StrFromUtf16PtrImpl(chars : ^char16, count : int, fallback_wchar : wchar, has_fallback : bool) -> str:
-    result = ''
+    result.Clear()
     if chars == nil or count <= 0:
         return ''
     endif

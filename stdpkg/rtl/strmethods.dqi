@@ -188,7 +188,7 @@ func StrLPad(text : strslice, target_len : int, fill : strslice) -> str:
         result = text
         return
     endif
-    result = ''
+    result.Clear()
     result.Reserve(target_len)
     var pad_len : int = target_len - text.length
     var full_repeats : int = pad_len div fill.length

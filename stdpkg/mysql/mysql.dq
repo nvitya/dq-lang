@@ -498,7 +498,6 @@ func OMySqlCursor.GetBlob(aidx : int) -> [*]byte  [[override, overload]]:
     if pvalue == nil:
         return []
     endif
-    result = []  // required for the DQ variable initialization checker
     var length : uint64 = m_lengths[aidx]^
     result.SetLength(length)
     if length > 0:

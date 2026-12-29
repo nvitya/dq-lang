@@ -47,6 +47,20 @@ Every reachable normal exit must leave the result assigned. A function without
 a result cannot `return value`. A returned view, pointer, object reference, or
 bound method must not refer to storage whose lifetime ends with the function.
 
+For a dynamic string or dynamic array, calling `result.Clear()` or
+`result.SetLength(...)` counts as assigning the result. The compiler checks
+the arguments first, so they cannot read an uninitialized result.
+
+```dq
+func Spaces(count : uint) -> str:
+    result.SetLength(count, ' ')
+endfunc
+```
+
+Calling either method on only one branch still leaves the other branch
+responsible for assigning the result. A `refout` parameter must be assigned
+before calling these methods because its storage can contain caller data.
+
 ## Parameter Modes
 
 Plain parameters receive values. Copying an object reference copies its address,

@@ -95,6 +95,7 @@ public: // utility from parser that are needed early
                        bool & rok, const OScPosition & name_pos, OScPosition * position = nullptr);
 
 protected:
+  void CheckInitializingMethod(OLValueExpr * receiver, const vector<TRawCallArg> & args);
   struct BinOpEntry { const char * sym; EBinOp op; };
   OExpr * ParseBinOpLevel(OExpr * (ODqCompParserExpr::*parse_next)(),
                           const BinOpEntry ops[], int nops);

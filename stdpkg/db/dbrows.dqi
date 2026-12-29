@@ -286,7 +286,6 @@ func ODbRows.GetBlob(aname : rostr) -> [*]byte:
     endif
 
     var blobstr : str = m_data[didx].AsStr("")
-    result = []  // required for the DQ variable initialization checker
     result.SetLength(blobstr.length)
     if blobstr.length > 0:
         @.MemCopy(%result[0], %blobstr[0], blobstr.length)

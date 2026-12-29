@@ -384,7 +384,6 @@ func OSqlite3Cursor.GetBlob(aidx : int) -> [*]byte  [[override, overload]]:
         return []
     endif
     var source : pointer = @.sqlite3_column_blob(m_handle, aidx)
-    result = []  // required for the DQ variable initialization checker
     result.SetLength(length)
     @.MemCopy(%result[0], source, length)
 endfunc

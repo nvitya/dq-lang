@@ -1,0 +1,28 @@
+use print
+
+func Text(empty : bool) -> str:
+    if empty:
+        result.Clear()
+    else:
+        result.SetLength(3, 'a')
+    endif
+    result.Append('b')
+endfunc
+
+func Bytes(empty : bool) -> [*]byte:
+    if empty:
+        result.Clear(true)
+    else:
+        result.SetLength(2)
+    endif
+    result.Append(42)
+endfunc
+
+func *Main():
+    PrintLn("text = {}", [Text(false)]) //?check("text", "aaab")
+    PrintLn("empty = {}", [Text(true)]) //?check("empty", "b")
+    var data : [*]byte = Bytes(false)
+    PrintLn("length = {}", [data.length]) //?check("length", 3)
+    data = Bytes(true)
+    PrintLn("first = {}", [data[0]]) //?check("first", 42)
+endfunc

@@ -149,3 +149,35 @@ func dq_while_may_skip(run : bool) -> int:
     endwhile
     result = i  //?error(VarNotInit)
 endfunc
+
+func conditional_length(flag : bool) -> [*]byte:
+    if flag:
+        result.SetLength(1)
+    endif
+endfunc  //?error(FuncResultNotSet)
+
+func conditional_clear(flag : bool) -> str:
+    if flag:
+        result.Clear()
+    endif
+endfunc  //?error(FuncResultNotSet)
+
+func read_before_resize() -> str:
+    result.SetLength(result.length, 'x')  //?error(VarNotInit)
+    return ''
+endfunc
+
+func read_before_clear() -> [*]byte:
+    var release : bool
+    result.Clear(release)  //?error(VarNotInit)
+    return []
+endfunc
+
+func reserve_only() -> str:
+    result.Reserve(10)  //?error(VarNotInit)
+    return ''
+endfunc
+
+func resize_output(data : refout str):
+    data.SetLength(5, 'x')  //?error(RefOutRead)
+endfunc

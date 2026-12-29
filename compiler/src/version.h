@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.107.0"
+#define DQ_COMPILER_VERSION  "0.107.1"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.107.1:
+  - Compiler fix handling mixed -O0 and higher optimizations
 v0.107.0:
   - [[optimize('n')]] attribute added to functions
 v0.106.1:

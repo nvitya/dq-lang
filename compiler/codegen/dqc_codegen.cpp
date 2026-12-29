@@ -547,7 +547,7 @@ void ODqCompCodegen::OptimizeIr()
     if (func.isDeclaration()) continue;
     auto local = function_optlevels.find(&func);
     auto level = local == function_optlevels.end() ? aoptlevel : local->second;
-    if (OPTLEVEL_O0 == level && local != function_optlevels.end())
+    if (OPTLEVEL_O0 == level && !func.hasFnAttribute(llvm::Attribute::AlwaysInline))
     {
       func.addFnAttr(llvm::Attribute::OptimizeNone);
       func.addFnAttr(llvm::Attribute::NoInline);
@@ -597,6 +597,9 @@ void ODqCompCodegen::OptimizeIr()
   for (auto [func, level] : function_optlevels)
   {
     if (level == aoptlevel || level == OPTLEVEL_O0) continue;
+    // A module-wide O0 backend skips machine optimizations even for minsize.
+    // The optnone attributes above keep ordinary functions at O0.
+    if (aoptlevel == OPTLEVEL_O0) ll_machine->setOptLevel(llvm::CodeGenOptLevel::Default);
     auto passes = PB.buildFunctionSimplificationPipeline(llvm_level(level), phase);
     passes.run(*func, FAM);
   }

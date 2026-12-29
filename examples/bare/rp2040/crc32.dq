@@ -1,0 +1,15 @@
+// RP2040 boot ROM CRC-32, MSB first, with no final XOR.
+// Pass the previous result as the seed to continue across buffers.
+func crc32_small(data : ^byte, length : uint, seed : uint32) -> uint32 [[cexport, section(".text.crc")]]:
+    result = seed
+    for i : uint = 0 count length:
+        result =xor= uint32(data[i]^) << 24
+        for bit : int = 0 count 8:
+            if (result & 0x80000000) <> 0:
+                result = (result << 1) xor 0x04C11DB7
+            else:
+                result <<= 1
+            endif
+        endfor
+    endfor
+endfunc

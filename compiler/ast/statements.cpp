@@ -297,8 +297,9 @@ void OStmtVarDecl::Generate(OScope * scope)
     }
   }
 
-  // Compound/static-array zero-initialization.
-  if ((variable->ptype->IsCompound() || TK_ARRAY == variable->ptype->kind) and not initvalue and variable->initialized)
+  // Only static arrays default to zero here. Later field assignments can
+  // mark a struct initialized without requesting any store at declaration.
+  if (!initvalue && TK_ARRAY == variable->ptype->ResolveAlias()->kind)
   {
     LlConst * ll_zero = llvm::ConstantAggregateZero::get(ll_type);
     ll_builder.CreateStore(ll_zero, variable->ll_value);

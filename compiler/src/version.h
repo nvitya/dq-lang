@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.106.0"
+#define DQ_COMPILER_VERSION  "0.106.1"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.106.1:
+  - Removed implicit zero-initializing of the on-stack structures
 v0.106.0:
   - "Directory default module" rule imlemented for package subdirectories
 v0.105.0:

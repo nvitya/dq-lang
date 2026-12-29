@@ -44,6 +44,12 @@ func VerStrCmp(va : strslice, vb : strslice) -> int ..
 func StrfEncodeUtf8(wc : wchar, dst : refout [4]char) -> int ..
 func StrToInt(sv : strslice) -> int [[overload]] ..
 func StrToInt(sv : strslice, defvalue : int) -> int [[overload]] ..
+func StrToUint(sv : strslice) -> uint [[overload]] ..
+func StrToUint(sv : strslice, defvalue : uint) -> uint [[overload]] ..
+func StrToInt64(sv : strslice) -> int64 [[overload]] ..
+func StrToInt64(sv : strslice, defvalue : int64) -> int64 [[overload]] ..
+func StrToUint64(sv : strslice) -> uint64 [[overload]] ..
+func StrToUint64(sv : strslice, defvalue : uint64) -> uint64 [[overload]] ..
 // Parse hexadecimal digits with an optional 0x or 0X prefix.
 func HexToInt(sv : strslice) -> uint [[overload]] ..
 func HexToInt(sv : strslice, defvalue : uint) -> uint [[overload]] ..
@@ -112,13 +118,25 @@ func Format(afmt : strslice, aargs : varargs) -> str:
 endfunc
 #endif
 
-// Parsers leave the output unchanged on failure, preserving caller-supplied defaults.
-func StrfParseInt(sv : strslice, value : refout int) -> bool:
+const STRF_UINT_MAX : uint = -1
+const STRF_UINT64_MAX : uint64 = -1
+
+// Accumulate the unsigned magnitude so even the minimum signed value fits.
+// Leave value unchanged on failure to preserve caller-supplied defaults.
+func StrfParseInt(sv : strslice, limit : uint64, signed : bool, value : refout uint64) -> bool:
     if sv.length == 0:
         return false
     endif
     var i : int = 0
     var negative : bool = sv[0] == '-'
+    if signed:
+        limit = limit >> 1
+        if negative:
+            ++limit
+        endif
+    elif negative:
+        return false
+    endif
     if negative or sv[0] == '+':
         ++i
     endif
@@ -126,49 +144,71 @@ func StrfParseInt(sv : strslice, value : refout int) -> bool:
         return false
     endif
 
-    // Accumulate negatively so the minimum signed value is representable.
-    var maxvalue : uint = -1
-    maxvalue = maxvalue >> 1
-    var limit : int = -int(maxvalue)
-    if negative:
-        --limit
-    endif
-    var threshold : int = limit div 10
-    var magnitude : int = 0
+    var threshold : uint64 = limit div 10
+    var last_digit : uint64 = limit mod 10
+    var magnitude : uint64 = 0
     while i < sv.length:
         var c : char = sv[i]
         if not ('0' <= c <= '9'):
             return false
         endif
-        var digit : int = Ord(c) - Ord('0')
-        if magnitude < threshold:
+        var digit : uint64 = Ord(c) - Ord('0')
+        if magnitude > threshold or (magnitude == threshold and digit > last_digit):
             return false
         endif
-        magnitude *= 10
-        if magnitude < limit + digit:
-            return false
-        endif
-        magnitude -= digit
+        magnitude = magnitude * 10 + digit
         ++i
     endwhile
     if negative:
-        value = magnitude
-    else:
         value = -magnitude
+    else:
+        value = magnitude
     endif
     return true
 endfunc
 
-func StrToInt(sv : strslice) -> int [[overload]]:
-    if not StrfParseInt(sv, result):
+func StrfRequireInt(sv : strslice, limit : uint64, signed : bool) -> uint64:
+    if not StrfParseInt(sv, limit, signed, result):
         StrfRuntimeError('Invalid integer conversion')
         return 0
     endif
 endfunc
 
-func StrToInt(sv : strslice, defvalue : int) -> int [[overload]]:
+func StrfIntOrDefault(sv : strslice, limit : uint64, signed : bool, defvalue : uint64) -> uint64:
     result = defvalue
-    StrfParseInt(sv, result)
+    StrfParseInt(sv, limit, signed, result)
+endfunc
+
+func StrToInt(sv : strslice) -> int [[overload]]:
+    return StrfRequireInt(sv, STRF_UINT_MAX, true)
+endfunc
+
+func StrToInt(sv : strslice, defvalue : int) -> int [[overload]]:
+    return StrfIntOrDefault(sv, STRF_UINT_MAX, true, defvalue)
+endfunc
+
+func StrToUint(sv : strslice) -> uint [[overload]]:
+    return StrfRequireInt(sv, STRF_UINT_MAX, false)
+endfunc
+
+func StrToUint(sv : strslice, defvalue : uint) -> uint [[overload]]:
+    return StrfIntOrDefault(sv, STRF_UINT_MAX, false, defvalue)
+endfunc
+
+func StrToInt64(sv : strslice) -> int64 [[overload]]:
+    return StrfRequireInt(sv, STRF_UINT64_MAX, true)
+endfunc
+
+func StrToInt64(sv : strslice, defvalue : int64) -> int64 [[overload]]:
+    return StrfIntOrDefault(sv, STRF_UINT64_MAX, true, defvalue)
+endfunc
+
+func StrToUint64(sv : strslice) -> uint64 [[overload]]:
+    return StrfRequireInt(sv, STRF_UINT64_MAX, false)
+endfunc
+
+func StrToUint64(sv : strslice, defvalue : uint64) -> uint64 [[overload]]:
+    return StrfIntOrDefault(sv, STRF_UINT64_MAX, false, defvalue)
 endfunc
 
 func StrfParseHex(sv : strslice, value : refout uint) -> bool:

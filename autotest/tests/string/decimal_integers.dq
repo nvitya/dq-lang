@@ -1,0 +1,61 @@
+// Decimal conversions must check the return type's range before narrowing.
+use libc/stdio
+use rtl/exception
+
+func *Main():
+    const uint_max : uint = -1
+    const uint64_max : uint64 = -1
+    const int64_max : int64 = 9223372036854775807
+    const int64_min : int64 = -9223372036854775807 - 1
+    var maxtext : rostr = "18446744073709551615"
+    var overflow : rostr = "18446744073709551616"
+    if SizeOf(uint) == 4:
+        maxtext = "4294967295"
+        overflow = "4294967296"
+    endif
+
+    var word : uint32 = StrToUint("4294967295", 0)
+    printf("uint32 = %d %d\n",
+        word == 0xffffffff,
+        StrToUint("+2147483648") == 0x80000000)
+        //?check("uint32", "1 1")
+    printf("uint = %d %d %d\n",
+        StrToUint(maxtext) == uint_max,
+        StrToUint(overflow, 7) == 7,
+        StrToUint("-1", 8) == 8)
+        //?check("uint", "1 1 1")
+    printf("int64 = %d %d\n",
+        StrToInt64("+9223372036854775807") == int64_max,
+        StrToInt64("-9223372036854775808", 0) == int64_min)
+        //?check("int64", "1 1")
+    printf("int64_range = %d %d\n",
+        StrToInt64("9223372036854775808", -7) == -7,
+        StrToInt64("-9223372036854775809", 8) == 8)
+        //?check("int64_range", "1 1")
+    printf("uint64 = %d %d %d %d\n",
+        StrToUint64("+18446744073709551615") == uint64_max,
+        StrToUint64("18446744073709551616", 9) == 9,
+        StrToUint64("-0", 10) == 10,
+        StrToUint64("18446744073709551615", 0) == uint64_max)
+        //?check("uint64", "1 1 1 1")
+
+    var caught : int = 0
+    try:
+        var u : uint = StrToUint(overflow)
+    except EStrError:
+        ++caught
+    endtry
+    try:
+        var i : int64 = StrToInt64("-9223372036854775809")
+    except EStrError:
+        ++caught
+    endtry
+    try:
+        var u : uint64 = StrToUint64("-1")
+    except EStrError:
+        ++caught
+    endtry
+    printf("raises = %d\n",
+        caught == 3)
+        //?check("raises", 1)
+endfunc

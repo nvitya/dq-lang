@@ -49,6 +49,12 @@ No `use` declaration is needed.
 func Format(afmt : strslice, aargs : []anyvalue) -> str
 func StrToInt(sv : strslice) -> int
 func StrToInt(sv : strslice, defvalue : int) -> int
+func StrToUint(sv : strslice) -> uint
+func StrToUint(sv : strslice, defvalue : uint) -> uint
+func StrToInt64(sv : strslice) -> int64
+func StrToInt64(sv : strslice, defvalue : int64) -> int64
+func StrToUint64(sv : strslice) -> uint64
+func StrToUint64(sv : strslice, defvalue : uint64) -> uint64
 func StrToFloat(sv : strslice) -> float
 func StrToFloat(sv : strslice, defvalue : float) -> float
 func StrUpper(astr : strslice) -> str
@@ -56,8 +62,13 @@ func StrLower(astr : strslice) -> str
 ```
 
 `Format` returns a new string using the [text formatting](textfmt.md) syntax.
-`StrToInt` parses decimal digits with an optional leading sign and rejects
-values outside the range of `int`. `StrToFloat` accepts an optional leading
+`StrToInt` and `StrToInt64` parse decimal digits with an optional leading
+`+` or `-`. `StrToUint` and `StrToUint64` accept an optional `+` and reject
+`-`. Each function rejects values outside its return type's range. The
+`int` and `uint` widths depend on the target, while `int64` and `uint64`
+always span 64 bits.
+
+`StrToFloat` accepts an optional leading
 sign, a dot or comma decimal separator, and an optional `e`/`E` exponent with
 an optional sign and required digits. The entire input must match; whitespace
 is not skipped.
@@ -68,7 +79,7 @@ the no-fallback overload reports a runtime error (returning zero if the handler
 returns), while the fallback overload still returns `defvalue`.
 
 `StrUpper` and `StrLower` convert ASCII letters and copy other bytes unchanged.
-They and `Format` require dynamic strings; the two parsing functions also work
+They and `Format` require dynamic strings; the parsing functions also work
 when dynamic strings are disabled.
 
 The empty `strutils` module remains available for compatibility with existing

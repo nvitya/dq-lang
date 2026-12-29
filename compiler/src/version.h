@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.107.3"
+#define DQ_COMPILER_VERSION  "0.107.4"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.107.4:
+  - New conversion functions: StrToUint(), StrToInt64(), StrToUint64()
 v0.107.3:
   - .SetLength() and .Clear() marks the dynamic strings/arrays initialized
 v0.107.2:

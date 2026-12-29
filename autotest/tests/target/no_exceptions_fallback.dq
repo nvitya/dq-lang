@@ -65,4 +65,17 @@ func *Main():
         return
     endif
 #endif
+
+    var before : int = error_count
+    var bad_uint : uint = StrToUint("-1")
+    var bad_int64 : int64 = StrToInt64("9223372036854775808")
+    var bad_uint64 : uint64 = StrToUint64("18446744073709551616")
+    if bad_uint <> 0 or bad_int64 <> 0 or bad_uint64 <> 0 or error_count <> before + 3:
+        exit_code = 8
+        return
+    endif
+    if StrToUint("", 7) <> 7 or StrToInt64("-", -8) <> -8 or StrToUint64("12x", 9) <> 9 or error_count <> before + 3:
+        exit_code = 9
+        return
+    endif
 endfunc

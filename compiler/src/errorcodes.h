@@ -221,6 +221,7 @@ DEF_DQ_ERR(DQERR_OVERLOAD_NO_MATCH,                "OverloadNoMatch",        "No
 DEF_DQ_ERR(DQERR_OVERLOAD_AMBIGUOUS,               "OverloadAmbiguous",      "Overloaded function \"$1\" is ambiguous");
 DEF_DQ_ERR(DQERR_GLOBALVAR_INITVALUE,              "GlobVarInitvalue",       "Invalid initialization value for the global variable \"$1\"");
 DEF_DQ_ERR(DQERR_VAR_NOT_INITIALIZED,              "VarNotInit",             "Accessing uninitialized variable \"$1\"");
+DEF_DQ_ERR(DQERR_MARK_INIT_TARGET,                 "MarkInitTarget",         "MarkInit() requires a single writable variable name");
 DEF_DQ_ERR(DQERR_REF_LOCAL_INIT_REQUIRED,          "RefLocalInit",           "Local ref \"$1\" requires an initializer");
 DEF_DQ_ERR(DQERR_REF_LOCAL_BIND_TARGET,            "RefLocalBind",           "Local ref \"$1\" must bind to an addressable writable variable");
 DEF_DQ_ERR(DQERR_REF_LOCAL_TYPE_INFER,             "RefLocalTypeInfer",      "Local ref \"$1\" type cannot be inferred");

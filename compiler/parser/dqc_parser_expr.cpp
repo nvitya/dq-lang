@@ -5621,7 +5621,7 @@ OType * ODqCompParserExpr::FirstConstResultType(const string & intrinsic_name) c
 
 bool ODqCompParserExpr::IsReservedIntrinsicName(const string & name) const
 {
-  return ("Defined" == name) || ("DQ" == name) || FirstConstResultType(name);
+  return ("Defined" == name) || ("DQ" == name) || ("MarkInit" == name) || FirstConstResultType(name);
 }
 
 OExpr * ODqCompParserExpr::ParseBuiltinFloatRound(ERoundMode amode)

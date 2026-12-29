@@ -430,7 +430,7 @@
       "patterns": [
         {
           "name": "support.function.builtin.dq",
-          "match": "\\b(?:Len|SizeOf|Round|Ceil|Floor|Trunc)\\b(?=\\s*\\()"
+          "match": "\\b(?:Len|SizeOf|MarkInit|Round|Ceil|Floor|Trunc)\\b(?=\\s*\\()"
         }
       ]
     },

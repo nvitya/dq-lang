@@ -25,6 +25,7 @@ public: // statement blocks
   void ParseStmtContinue();
   void ParseAssignOrCallStmt();
   void ParseStmtIncDec(EBinOp op);
+  void ParseStmtMarkInit();
   void ParseStmtReturn();
   void ParseStmtWhile();
   void ParseStmtFor();

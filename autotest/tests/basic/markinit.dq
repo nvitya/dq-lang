@@ -1,0 +1,36 @@
+struct SHeader:
+    signature : uint32
+endstruct
+
+func Read(dest : ^byte, size : uint):
+    if size == SizeOf(SHeader):
+        ^SHeader(dest)^.signature = 42
+    endif
+endfunc
+
+func ReadHeader() -> SHeader:
+    MarkInit(result)
+    Read(^byte(%result), SizeOf(result))
+endfunc
+
+func ReadOutput(header : refout SHeader):
+    MarkInit(header)
+    Read(^byte(%header), SizeOf(header))
+endfunc
+
+func printf(fmt : ^char, ...) -> int [[external]] ..
+
+func *Main():
+    var header : SHeader
+    MarkInit(header)
+    Read(^byte(%header), SizeOf(header))
+    MarkInit(header)
+    printf("local = %u\n", header.signature) //?check("local", 42)
+
+    var returned : SHeader = ReadHeader()
+    printf("result = %u\n", returned.signature) //?check("result", 42)
+
+    var output : SHeader
+    ReadOutput(output)
+    printf("refout = %u\n", output.signature) //?check("refout", 42)
+endfunc

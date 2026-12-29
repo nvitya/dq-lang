@@ -16,6 +16,26 @@ func dq_localvar_noinit(a : int) -> int:
     result = a * i  //?error(VarNotInit)
 endfunc
 
+func mark_one_branch(flag : bool) -> int:
+    var i : int
+    if flag:
+        MarkInit(i)
+        MarkInit(result)
+    endif
+    var copy : int = i  //?error(VarNotInit)
+endfunc  //?error(FuncResultNotSet)
+
+func mark_invalid(input : refin int):
+    const LIMIT : int = 1
+    var item : SVarInit
+    MarkInit(LIMIT)       //?error(MarkInitTarget)
+    MarkInit(input)       //?error(MarkInitTarget)
+    MarkInit(unknown)     //?error(VsUnknown)
+    MarkInit(42)          //?error(MarkInitTarget)
+    MarkInit(item.value)  //?error(MarkInitTarget)
+    MarkInit(item, item)  //?error(MarkInitTarget)
+    var copy : SVarInit = item  //?error(VarNotInit)
+endfunc
 
 func dq_localvar_initok(a : int) -> int:
     var i : int

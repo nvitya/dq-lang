@@ -14,7 +14,7 @@ colors for types, members, constants, and built-in functions.
 - DQ keywords such as `func`, `var`, `const`, `constexpr`, `if`, `while`, `endfunc`
 - Preprocessor directives such as `#if`, `#ifdef`, `#define`, `#include`, `#srcdep`, `#error`, `#warning`, and `#{endif}`
 - Attributes such as `[[external]]`
-- Builtins such as `len`, `sizeof`, `round`, `ceil`, `floor`
+- Builtins such as `Len`, `SizeOf`, `MarkInit`, `Round`, `Ceil`, `Floor`
 - Core types seen in this repository such as `int`, `cchar`, `embstr`, `float32`, `float64`
 - Strings with constant interpolation such as `"value = \{VALUE:04X}"`, numbers, operators, pointers like `^int` and `p^`, namespace access like `@def.MAXVAL`
 - Test directives such as `//?check(...)` and `//?error(...)`

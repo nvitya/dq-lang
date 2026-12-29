@@ -1272,6 +1272,17 @@ bool ODqCompParserStmt::ParseStatement(const string & block_closer)
       ParseStmtConstExpr(false);
       return true;
     }
+    else if ("MarkInit" == sid)
+    {
+      scf->SkipWhite(true);
+      if (scf->CheckSymbol("("))
+      {
+        g_module->RecordIntrinsicCall(scpos_statement_start, sid);
+        ParseStmtMarkInit();
+        return true;
+      }
+      scf->SetCurPos(scpos_statement_start);
+    }
     else if ("return" == sid)
     {
       ParseStmtReturn();
@@ -1373,6 +1384,43 @@ bool ODqCompParserStmt::ParseStatement(const string & block_closer)
 
   ParseAssignOrCallStmt();
   return true;
+}
+
+void ODqCompParserStmt::ParseStmtMarkInit()
+{
+  // Resolve a whole variable without reading its value or emitting a statement.
+  scf->SkipWhite();
+  string name;
+  bool has_name = scf->ReadIdentifier(name);
+  OScPosition position = scf->prevpos;
+  scf->SkipWhite(true);
+  if (!has_name || !scf->CheckSymbol(")"))
+  {
+    StatementError(DQERR_MARK_INIT_TARGET, &position);
+    return;
+  }
+  if (!CheckStatementClose()) return;
+
+  OValSym * target = FindVisibleValSym(name);
+  g_module->RecordReference(position, target);
+  if (!target)
+  {
+    Error(DQERR_VS_UNKNOWN, name, &position);
+    return;
+  }
+  auto * object = dynamic_cast<OVsObject *>(target);
+  if ((VSK_VARIABLE != target->kind && VSK_PARAMETER != target->kind) || target->is_field
+      || target->attr_no_write || !target->IsRefWriteable() || (object && object->IsFixedObjectStorage()))
+  {
+    Error(DQERR_MARK_INIT_TARGET, &position);
+    return;
+  }
+  // A later or conditional mark must not affect earlier uses or other paths.
+  if (curvsfunc && target == curvsfunc->vsresult && curblock == curvsfunc->body && curblock->stlist.empty())
+  {
+    curvsfunc->result_marked_at_entry = true;
+  }
+  curscope->SetVarInitialized(target);
 }
 
 void ODqCompParserStmt::ParseStmtIncDec(EBinOp op)

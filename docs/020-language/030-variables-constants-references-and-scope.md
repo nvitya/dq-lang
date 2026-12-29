@@ -46,6 +46,30 @@ supported aggregate such as a structure or fixed array.
 Object fixed storage uses `<-` rather than `=`; see
 [Objects and Properties](120-objects-and-properties.md#creating-and-destroying-objects).
 
+### Marking a variable as initialized
+
+Use `MarkInit(name)` when a routine fills a variable through a pointer and DQ
+cannot see the write. Place it immediately before taking the address. For
+example, if `FlashRead` always fills the requested buffer, it can write directly
+into the implicit function result.
+
+```dq
+func ReadHeader(address : uint) -> SAppHeader:
+    MarkInit(result)
+    FlashRead(SSI, address, ^byte(%result), SizeOf(result))
+endfunc
+```
+
+`MarkInit` is a compile-time statement. It accepts one writable variable name,
+including a local, a `refout` parameter, or `result`. It follows the same branch
+rules as an assignment and emits no instructions. It leaves the stored bytes
+unchanged. If the operation can fail or write only part of the buffer, check
+that it completed before reading or returning the value.
+
+Placing `MarkInit(result)` first in the function also skips the initial zero
+fill for a plain result. A later or conditional mark leaves that fill in place.
+Managed values retain their normal initialization.
+
 ## Restricted Type Inference
 
 Write `?` in place of a declared type when an initializer independently supplies

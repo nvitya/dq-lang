@@ -1401,7 +1401,10 @@ void OValSymFunc::GenerateFuncBody()
     auto * result_alloca = CreateEntryBlockAlloca(ll_rettype, nullptr, "result");
     result_alloca->setAlignment(llvm::Align(EffectiveStorageAlign(tfunc->GetLlRetType())));
     vsresult->ll_value = result_alloca;
-    ll_builder.CreateStore(llvm::Constant::getNullValue(ll_rettype), vsresult->ll_value);
+    if (!result_marked_at_entry || vsresult->ptype->ContainsManagedStorage() || vsresult->ptype->RequiresCleanup())
+    {
+      ll_builder.CreateStore(llvm::Constant::getNullValue(ll_rettype), vsresult->ll_value);
+    }
     if (vsresult->ptype && TK_ANYVALUE == vsresult->ptype->ResolveAlias()->kind)
     {
       GenerateAnyValueCreate(body->scope, vsresult->ll_value);

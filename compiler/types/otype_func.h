@@ -185,6 +185,7 @@ public:
 
   vector<OValSym *>  args;  // will be filled in GenerateFuncBody()
   OValSym *          vsresult = nullptr;
+  bool               result_marked_at_entry = false;
   OCompoundType *    owner_compound_type = nullptr;
   OValSym *          receiver_arg = nullptr;
   OScPosition        scpos_body_start;

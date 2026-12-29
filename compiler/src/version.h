@@ -11,10 +11,13 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.107.1"
+#define DQ_COMPILER_VERSION  "0.107.2"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.107.2:
+  - MarkInit() intrinsic function introduced to manually set a variable as initialized
+    (to avoid variable / result is not initialized errors)
 v0.107.1:
   - Compiler fix handling mixed -O0 and higher optimizations
 v0.107.0:

@@ -422,6 +422,7 @@ private
             + '        var in : int = entry\n'
             + '    endfor\n'
             + 'endfunc\n'
+            + 'func ReadOutput() -> int { MarkInit(result) }\n'
         var lines : [*]str = StrSplit(SOURCE, '\n')
         var uri : str = FileUri(root + '/highlighting.dq')
         m_client.OpenDocument(uri, SOURCE)
@@ -471,6 +472,7 @@ private
         RequireHighlight(data, 38, lines[38].length - 5, 'count', 1)
         RequireHighlight(data, 40, lines[40].IndexOf('in table'), 'in', 5)
         RequireHighlight(data, 41, lines[41].IndexOf('in :'), 'in', -1)
+        RequireHighlight(data, 44, lines[44].IndexOf('MarkInit'), 'MarkInit', 4, 2)
         RequireHighlight(data, 3, lines[3].IndexOf('high'), 'high', 2)
         RequireHighlight(data, 5, lines[5].IndexOf('count'), 'count', 1)
         RequireHighlight(data, 8, lines[8].IndexOf('total'), 'total', 1)

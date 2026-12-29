@@ -175,7 +175,7 @@ var a : [3]int = [10, 20, 30]
 PrintLn("first={}, count={}", [a[0], a.length]) // = "first=10, count=3"
 ```
 
-For a stored [`anyvalue`](150-anyvalue.md), pass a value read with an accessor
+For a stored [`anyvalue`](150-anyvalue.md#anyvalue), pass a value read with an accessor
 such as `AsInt` or `AsText`.
 
 ### Forwarding Arguments

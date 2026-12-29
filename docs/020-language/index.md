@@ -32,7 +32,7 @@ and run it with `dq-run filename.dq`. Assembly examples identify their target.
 - [Objects and Properties](120-objects-and-properties.md)
 - [Memory Management and Autofree](130-memory-management-and-ownership.md)
 - [Exceptions and Error Handling](140-exceptions-and-error-handling.md)
-- [anyvalue](150-anyvalue.md)
+- [`varargs` and `anyvalue`](150-anyvalue.md)
 - [Modules and Packages](170-modules-and-packages.md)
 - [Attributes](180-attributes.md)
 - [Compiler Directives](190-compiler-directives.md)

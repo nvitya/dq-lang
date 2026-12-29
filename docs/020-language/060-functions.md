@@ -192,8 +192,8 @@ endfunc
 This prints `answer: 42`. The caller groups several values in brackets. A
 single value can be supplied directly, and `[]` supplies an empty list. `Log`
 forwards the list to `PrintLn`. The values remain available throughout the
-call, including calls made by `Log`. Use `OVarArgReader(values)` to inspect
-elements in a consumer. See [Text Formatting](077-text-formatting.md) for
+call, including calls made by `Log`. See [Reading Arguments Manually](150-anyvalue.md#reading-arguments-manually)
+for an example using `OVarArgReader`. See [Text Formatting](077-text-formatting.md) for
 supported values.
 
 ## Function References

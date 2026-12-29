@@ -6,7 +6,7 @@ common terms to their detailed descriptions and also works in the PDF book.
 | Term | Meaning and reference |
 | --- | --- |
 | Addressable value | Storage whose address can be taken with `%`; see [Pointers](../020-language/110-pointers.md). |
-| `anyvalue` | A tagged value for supported scalars and text; see [`anyvalue`](../020-language/150-anyvalue.md). |
+| `anyvalue` | A tagged value for supported scalars and text; see [`anyvalue`](../020-language/150-anyvalue.md#anyvalue). |
 | Attribute | Declaration metadata written `[[...]]`; see [Attributes](../020-language/180-attributes.md). |
 | `autofree` | An owner that releases its object or pointer; see [Memory Management and Autofree](../020-language/130-memory-management-and-ownership.md). |
 | Borrowed view | A reference to storage whose lifetime is managed elsewhere; see [Arrays and Slices](../020-language/080-arrays-and-slices.md) and [Character and String Types](../020-language/070-strings-and-characters.md). |
@@ -36,4 +36,5 @@ common terms to their detailed descriptions and also works in the PDF book.
 | Structure / union | Direct aggregate storage; see [Structures and Unions](../020-language/100-structures-and-unions.md). |
 | Sysroot | Target headers and native libraries for a cross build; see [Targets and Cross-Compilation](../030-compiler/070-targets-and-cross-compilation.md). |
 | Target | Machine, ABI, runtime, and feature defaults; see [Targets and Cross-Compilation](../030-compiler/070-targets-and-cross-compilation.md). |
+| `varargs` | A borrowed argument list valid for one call. See [`varargs`](../020-language/150-anyvalue.md#varargs). |
 | Virtual dispatch | Method selection using an object's runtime type; see [Objects and Properties](../020-language/120-objects-and-properties.md). |

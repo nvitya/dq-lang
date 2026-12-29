@@ -49,7 +49,8 @@ endfunc
 | `^T` | An address pointing to a `T`. | [Pointers](110-pointers.md) |
 | `object`, `Object` | Object reference types; `Object` is the common object base type. | [Objects](120-objects-and-properties.md) |
 | `func(...)` | A function reference with a particular signature. | [Functions](060-functions.md#function-references) |
-| `anyvalue` | A boxed scalar/text value for heterogeneous APIs. | [anyvalue](150-anyvalue.md) |
+| `varargs` | A parameter that borrows a list of typed arguments. | [varargs](150-anyvalue.md#varargs) |
+| `anyvalue` | One stored value with its kind. | [anyvalue](150-anyvalue.md#anyvalue) |
 
 `autofree T` qualifies object-reference and pointer types with automatic cleanup;
 it does not change the underlying pointer representation. See

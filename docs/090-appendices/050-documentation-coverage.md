@@ -39,8 +39,8 @@ directives, and C interoperability are separate topics.
 | `language/objects.md` | [Objects and Properties](../020-language/120-objects-and-properties.md) |
 | `reference/objects-and-properties.md` | [Objects and Properties](../020-language/120-objects-and-properties.md) |
 | `reference/autofree.md` | [Memory Management and Autofree](../020-language/130-memory-management-and-ownership.md) |
-| `reference/anyvalue.md` | [anyvalue](../020-language/150-anyvalue.md) |
-| `rtl/anyvalue.md` | [anyvalue](../020-language/150-anyvalue.md) |
+| `reference/anyvalue.md` | [anyvalue](../020-language/150-anyvalue.md#anyvalue) |
+| `rtl/anyvalue.md` | [anyvalue](../020-language/150-anyvalue.md#anyvalue) |
 | `language/modules.md` | [Modules and Packages](../020-language/170-modules-and-packages.md) |
 | `reference/modules-and-packages.md` | [Modules and Packages](../020-language/170-modules-and-packages.md) |
 | `language/attributes-and-directives.md` | [Attributes](../020-language/180-attributes.md) |
@@ -115,7 +115,7 @@ The archived copies are historical and do not override the listed destinations.
 | Enum specification | Migrated to [Enumerations](../020-language/090-enumerations.md). |
 | Array specification | Migrated to [Arrays and Slices](../020-language/080-arrays-and-slices.md), including the array methods. |
 | String specification and String Handling v2 | Reconciled in [Strings and Characters](../020-language/070-strings-and-characters.md) and [String Methods](../020-language/075-string-functions.md). Conflicting earlier character models are historical. |
-| `anyvalue` specification | Public behavior and runtime methods moved to [`anyvalue`](../020-language/150-anyvalue.md). Private layout remains compiler/runtime-owned. |
+| `anyvalue` specification | Public behavior and runtime methods moved to [`anyvalue`](../020-language/150-anyvalue.md#anyvalue). Private layout remains compiler/runtime-owned. |
 | Object allocation/lifetime specification | Migrated to [Objects and Properties](../020-language/120-objects-and-properties.md). |
 | Property specification | Migrated to [Objects and Properties](../020-language/120-objects-and-properties.md). |
 | Object type-information notes | User-visible tests/casts moved to [Objects and Properties](../020-language/120-objects-and-properties.md); implementation detail belongs to compiler code. |

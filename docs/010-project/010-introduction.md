@@ -1,10 +1,10 @@
 # DQ-lang Project Introduction
 
-DQ is a **general-purpose** and **human-friendly** programming language.
-
-**General-purpose**, because it is intended to cover many use cases, including scripts and tools, server applications, embedded applications, GUI applications, and games.
+DQ is a **human-friendly**, **general-purpose**, staticaly typed programming language that compiles directly to native machine code.
 
 **Human-friendly**, because DQ syntax and library interfaces are designed to make program source code easy to read and write for people.
+
+**General-purpose**, because it is intended to cover many use cases, including scripts and tools, server applications, embedded firmwares for microcontrollers, GUI applications, and games.
 
 The DQ-lang Project is being developed to offer a serious alternative to Python and C++. The DQ language mostly uses established concepts from other programming languages. Its syntax combines elements of Pascal, Python, and C/C++. The name reflects these influences: D is the letter after C, and Q is the letter after P.
 
@@ -22,14 +22,14 @@ func *Main():
         PrintLn('DQ is human friendly.')
     endif
 
-    var sarr : [5]int = [2, 3, 5, 7, 11]
+    var sarr : [5] int = [2, 3, 5, 7, 11]
     Print('Static array:')
     for i : int = 0 count sarr.length:
         Print(' {}', [sarr[i]])
     endfor
     PrintLn()
 
-    var darr : [*]float = [2, 3.14, 7 / 3]
+    var darr : [*] float = [2, 3.14, 7 / 3]
     darr.Append(13 / 2)
     darr.PopFirst()
     Print('Dynamic array:')

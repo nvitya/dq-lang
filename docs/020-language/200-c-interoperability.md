@@ -118,8 +118,8 @@ endfunc
 
 This prints `value = 42`. Here `%d` expects a C `int`, so the argument is
 `int32`. DQ cannot verify the types expected by a C format string. Extra
-arguments follow the target's C argument-promotion rules. DQ's own formatting
-instead uses a checked list of [`anyvalue`](150-anyvalue.md) values.
+arguments follow the target's C argument-promotion rules. DQ formatters take a
+[`varargs`](150-anyvalue.md#varargs) parameter that carries the type of each value.
 
 ## Callbacks
 

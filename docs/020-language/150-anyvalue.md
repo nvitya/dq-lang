@@ -1,103 +1,371 @@
-# anyvalue
+# `varargs` and `anyvalue`
 
-`anyvalue` holds one value that can be a number, text, a boolean, or another
-supported basic type. It remembers which kind of value it holds. Use it when a
-variable or collection needs to store values of different kinds.
+Sometimes it is useful to write a function that can accept a variable number
+of arguments of different types. Text formatting functions are a common
+example. In DQ, you can pass these values together in a `varargs` list.
+
+If you need to store the values for later use, you can use an array of
+`anyvalue`. For example, each element can hold a different field of a
+database row.
+
+## `varargs`
+
+The text formatting version of `PrintLn` takes two parameters.
+
+```text
+PrintLn(fmt : strslice, args : varargs)
+```
+
+The first parameter is the format string. The second is the list of values
+to insert into the string. Let's print a row number, a customer's name and
+their account balance.
 
 ```dq
 use print
 
 func *Main():
-    var value : anyvalue = 42
-    PrintLn("{}", [value.AsInt(0)])
-
-    value = "hello"
-    PrintLn("{}", [value.AsStr("")])
+    var rownum   : int = 1
+    var name     : str = "Amy"
+    var balance  : float = 3.14
+    PrintLn('{}. name: "{}", balance: {}', [rownum, name, balance])
 endfunc
 ```
 
-This prints `42` and then `hello`. The same variable first holds an integer,
-then text. The accessor methods, such as `AsInt`, let you read a value in the
-form you need. Unlike an ordinary `int` or `str`, an `anyvalue` does not have
-one fixed kind of content throughout its lifetime. Use a specific type when the
-kind is known in advance; use `anyvalue` at interfaces that need mixed values.
+This prints `1. name: "Amy", balance: 3.14`. The brackets group `rownum`, `name` and `balance`
+together so you can pass all three values as the second argument to `PrintLn`.
 
-## Checked Access
+### `varargs` argument rules
 
-Use an `Is...` method to check the kind of value. Use an `As...` method to read
-it, supplying a default for values that cannot be converted:
-
-```dq
-var value : anyvalue = "hello"
-var number : int = value.AsInt(-1) // -1: text is not converted to a number
-var text : str = value.AsStr("")  // "hello"
-```
-
-The default is also a possible real value. If you need to distinguish a stored
-`-1` from a failed conversion, check the kind first:
-
-```dq
-if value.IsInt():
-    var number : int = value.AsInt(0)
-    // use the stored integer
-endif
-```
-
-Some accessors accept more than one related kind; for example, `AsFloat` can
-read an integer as a floating-point value. They do not perform arbitrary
-conversions such as parsing text into numbers.
-
-## Array Parameters
-
-A `[]anyvalue` parameter accepts a list containing different kinds of values.
-Read each element with an accessor before passing it to a formatter, which accepts `varargs`.
+- For one value, the brackets are optional.
+- For several values, put them all in one pair of brackets.
+- Use `[]` for an empty list. With `PrintLn` you can also write `PrintLn("Done")`.
+- You can use expressions in the list
 
 ```dq
 use print
 
-func LogItems(values : []anyvalue):
-    PrintLn("{}: {} items, ready={}", [values[0].AsText(""), values[1].AsInt(0), values[2].AsBool(false)])
+func *Main():
+    var rownum   : int = 1
+    var name     : str = "Amy"
+    var balance  : float = 3.14
+
+    PrintLn("Name: {}", name)                        // Name: Amy
+    PrintLn("Balance: {}", [balance])                // Balance: 3.14
+    PrintLn("{}: {}", [rownum, name])                // 1: Amy
+    PrintLn("Next row: {}", rownum + 1)              // Next row: 2
+    PrintLn("Balance: {:.2f}", balance + 1)          // Balance: 4.14
+    PrintLn("Done", [])                              // Done
+endfunc
+```
+
+See [Text Formatting](077-text-formatting.md) for more examples, including
+how to set the width and precision of a number.
+
+### How the Compiler Prepares a `varargs` List
+
+Imagine printing a thousand rows in a loop. The row number, name and balance
+change with each row, but the list `[rownum, name, balance]` always contains
+three values in the same order.
+
+The compiler prepares a fixed-size array for this call. At compile time it
+determines how much space the values need and records their count and types.
+
+| | First value | Second value | Third value |
+| --- | --- | --- | --- |
+| Known at compile time | Integer | Text | Floating-point number |
+| First row | `1` | `"Amy"` | `3.14` |
+| Second row | `2` | `"Ben"` | `12.50` |
+
+This leaves little work for the caller. On each pass through the loop it
+places the current values in the space reserved on the stack. For `name`,
+it passes the address and length of the text, so even a long name requires
+no copy of the characters. If all the arguments are constants, the compiler
+can store the entire list with the program's constant data.
+
+**Preparing the list requires no heap allocation.** An expression that
+creates a new string can still allocate memory, as can a function such as
+`Format` that returns a string.
+
+Once you have passed
+the list to a function, that function can read it or forward it. It cannot
+append values to it or save the list for later.
+
+
+### Forwarding Arguments
+
+A function that adds a prefix to a message can leave all formatting to
+`PrintLn`. Pass the parameter directly as `args`. Writing `[args]` would try
+to put a list inside another list.
+
+```dq
+use print
+
+func Log(level : rostr, fmt : strslice, args : varargs):
+    Print("[{}] ", level)
+    PrintLn(fmt, args)
 endfunc
 
 func *Main():
-    LogItems(["Shopping", 3, true])
+    Log("info", "Connected", [])
+    Log("info", "User: {}", "Amy")
+    Log("warning", "Only {} of {} rows loaded", [8, 10])
 endfunc
 ```
 
-This prints `Shopping: 3 items, ready=true`. The caller passes a temporary array whose elements are converted to `anyvalue`. Its slice is valid for the duration of the call.
-
-## Null
-
-`anyvalue` can also represent **null**, meaning a missing value. Use `SetNull`
-to set it and `IsNull` to test it:
-
-```dq
-var reading : anyvalue = 21.5
-reading.SetNull()
-var missing : bool = reading.IsNull() // true
+```text
+[info] Connected
+[info] User: Amy
+[warning] Only 8 of 10 rows loaded
 ```
 
-Null is different from zero, `false`, an empty string, and a nil pointer.
+`Log` passes the original list on to `PrintLn` without copying the values.
+In C, forwarding arguments to a formatter requires a `va_list` and a
+function such as `vprintf`.
 
-## Supported Values
+### Reading Arguments Manually
 
-An `anyvalue` can hold these basic values:
+Use `OVarArgReader` to read the arguments one at a time. In this example,
+each name is followed by a value. The function prints the name, the type
+of the value and the value itself.
 
-| Values | Notes |
-| --- | --- |
-| Signed and unsigned integers | Integer width and signedness are recorded. |
-| Floating-point numbers | `float32`, `float64`, and `float`. |
-| Booleans | `true` or `false`. |
-| Characters | `char` and `wchar`; `char16` is stored as `wchar`. |
-| Text | `str`, `rostr`, `strslice`, and `embstr`. |
-| Pointers | Typed pointers and generic `pointer` values. |
-| Null | A missing value, set with `SetNull()`. |
+```dq
+use print
 
-Objects, structures, function references, and arbitrary arrays cannot be stored
-as general values inside it. The temporary array in a `[]anyvalue` call works
-because each supported element is converted separately.
+func PrintPairs(args : varargs):
+    var reader <- OVarArgReader(args)
+    var name : strslice
+    var number : int
+    var flag : bool
 
-## Methods
+    while reader.TryText(name) and reader.Next():
+        if reader.TrySint(number):
+            PrintLn("{}: int({})", [name, number])
+        elif reader.TryBool(flag):
+            PrintLn("{}: bool({})", [name, flag])
+        else:
+            PrintLn("{}: <unsupported>", name)
+        endif
+        reader.Next()
+    endwhile
+endfunc
+
+func *Main():
+    var count : int = 3
+    PrintPairs(["count", count, "active", false])
+endfunc
+```
+
+```text
+count: int(3)
+active: bool(false)
+```
+
+The reader starts on the first name. `TryText(name)` reads it and the first
+`Next()` moves to its value. The `Try...` methods leave the reader in place,
+so if `TrySint` fails, `TryBool` can test the same value. The second `Next()`
+moves to the next name.
+
+The loop stops if it cannot read a name or if the last name has no value.
+Use `TryUint` to handle unsigned integers as well.
+
+**In this example, preparing, reading and formatting the arguments requires no heap allocation.**
+
+### Comparison with C's `printf`
+
+These two calls print the same line.
+
+```c
+printf("%d. name: \"%s\", balance: %.2f\n", 1, "Amy", 3.14);
+```
+
+```dq
+PrintLn('{}. name: "{}", balance: {:.2f}', [1, "Amy", 3.14])
+```
+
+C's `printf` uses `%d`, `%s` and `%.2f` to decide how to read the three
+arguments. The caller must supply the matching types in the correct order.
+
+DQ's `PrintLn` already knows the types from the `varargs` list. You can use
+`{}` for all three values, as in the first example. Use `{:.2f}` when you
+want to show exactly two digits after the decimal point. `PrintLn` also
+adds the newline for you.
+
+What happens if you accidentally swap the first two values and leave the
+format string unchanged?
+
+```c
+printf("%d. name: \"%s\", balance: %.2f\n", "Amy", 1, 3.14); // Incorrect!
+```
+
+In C, the argument types no longer match `%d` and `%s`. This causes undefined
+behavior. The program can crash because `printf` may try to read a string
+from address `1`.
+
+```dq
+PrintLn('{}. name: "{}", balance: {:.2f}', ["Amy", 1, 3.14])
+```
+
+In DQ, both `{}` placeholders use the type of the value they receive.
+Swapping the values simply swaps their positions in the output.
+
+```text
+Amy. name: "1", balance: 3.14
+```
+
+## `anyvalue`
+
+An `anyvalue` holds one value and remembers its type. You can assign a name
+to it, then use the same variable to hold a balance.
+
+### Reading Database Fields
+
+When you know a field's type, you can read it directly with a method such as
+`rows.GetInt("id", -1)`. A database viewer, however, may have to display any
+column the user selects. `ODbRows.GetValue` returns an `anyvalue` so the same
+function can handle several kinds of fields.
+
+This example builds a row in memory using the `db` package. It needs no
+database connection.
+
+```dq
+use db
+use print
+
+func ShowField(rows : ODbRows, field : rostr):
+    var value : anyvalue = rows.GetValue(field)
+    if value.IsNull():
+        PrintLn("{}: <missing>", field)
+    elif value.IsInt():
+        PrintLn("{}: {}", [field, value.AsInt(0)])
+    elif value.IsText():
+        PrintLn("{}: {}", [field, value.AsText("")])
+    elif value.IsBool():
+        PrintLn("{}: {}", [field, value.AsBool(false)])
+    else:
+        PrintLn("{}: <unsupported>", field)
+    endif
+endfunc
+
+func *Main():
+    var rows <- ODbRows()
+    rows.AddField("id", ftInt)
+    rows.AddField("name", ftText)
+    rows.AddField("active", ftBool)
+    rows.AddRow()
+
+    rows.SetValue("id", 42)
+    rows.SetValue("name", "Amy")
+    rows.SetValue("active", false)
+    ShowField(rows, "id")
+    ShowField(rows, "name")
+    ShowField(rows, "active")
+
+    rows.SetNull("active")
+    ShowField(rows, "active")
+endfunc
+```
+
+```text
+id: 42
+name: Amy
+active: false
+active: <missing>
+```
+
+`SetValue` takes an `anyvalue` parameter. DQ converts the second argument to an
+`anyvalue` automatically. The field still has a declared type. For example,
+`rows.SetValue("id", "42")` raises `EDbFieldType` because `"42"` is text.
+Use `rows.SetNull("active")` to clear the field.
+
+### Checking and Reading a Value
+
+An `Is...` method tests the stored kind. An `As...` method reads the value
+and takes a default to return if the conversion is unavailable. Pass the
+result of the accessor to a formatter. A `varargs` list cannot contain an
+`anyvalue` directly.
+
+In the example, `value.AsBool(false)` alone would give the same result for a
+stored `false` and a missing value. Checking `IsNull()` first preserves the
+distinction. Null also differs from zero, empty text, and a nil pointer.
+
+```dq
+var value : anyvalue = 42
+var number : float = value.AsFloat(0) // 42
+value = "42"
+var id : int = value.AsInt(-1)        // -1
+value.SetNull()
+var missing : bool = value.IsNull()   // true
+```
+
+Some accessors accept related kinds. For example, `AsFloat` accepts integers,
+but `AsInt` does not parse text. Calling `SetNull()` on the local copy returned
+by `GetValue` changes only that copy. To update the row, call a method on
+`rows`.
+
+### Comparing `varargs` with `[]anyvalue` and `[*]anyvalue`
+
+If you know which values to print when you write the call, use `varargs`.
+What if the user can choose which columns appear in a report?
+
+You can build a dynamic array of `anyvalue` one field at a time. Here the
+first report contains just the name. The second includes the balance too.
+
+```dq
+use print
+
+func PrintRow(fields : []anyvalue):
+    if fields.length == 0:
+        return
+    endif
+    Print("Name: {}", fields[0].AsText(""))
+    if fields.length > 1:
+        Print(", balance: {}", fields[1].AsFloat(0))
+    endif
+    PrintLn()
+endfunc
+
+func *Main():
+    var fields : [*]anyvalue = []
+    fields.Append("Amy")
+    PrintRow(fields)
+    fields.Append(3.14)
+    PrintRow(fields)
+endfunc
+```
+
+```text
+Name: Amy
+Name: Amy, balance: 3.14
+```
+
+`Main` owns the dynamic array `[*]anyvalue` and can extend it with `Append`.
+Each call to `PrintRow` gets a slice (`[]anyvalue`) of the current array.
+The slice lets `PrintRow` read the fields without copying the array. To add
+a field, append it to the dynamic array and pass a fresh slice.
+
+| Type | When to use it | Work at runtime |
+| --- | --- | --- |
+| `varargs` | Pass a list written at the call site. | Supply the values. The compiler has already prepared the type information. |
+| `[*]anyvalue` | Collect or change values while the program runs. | Allocate storage on the heap, grow it as needed and manage each element. |
+| `[]anyvalue` | Pass all or part of an existing array to a function. | Pass the address and length. The slice itself needs no heap allocation. |
+
+Building an array of `anyvalue` takes more instructions than preparing a
+`varargs` list. Each element stores its own type information, and DQ must
+keep track of any managed strings and release them when they are no longer
+needed. If you already have the array, passing a slice is inexpensive.
+
+You cannot pass the array or slice directly to `PrintLn` as its `varargs`
+argument. Read each field with an accessor, as `PrintRow` does above.
+See [Arrays and Slices](080-arrays-and-slices.md) for more on growing arrays.
+
+### Supported Values
+
+An `anyvalue` can hold integers, floating-point numbers, booleans, characters,
+text, pointers and null. To store several values, use an array of `anyvalue`.
+Objects, structures, function references and arrays cannot themselves be
+stored in an `anyvalue`.
+
+### Methods
 
 Use this table to choose a check or accessor. `def` means the default value
 to return when the requested conversion is unavailable.
@@ -119,48 +387,7 @@ to return when the requested conversion is unavailable.
 | `AsStr(def)` | return a dynamic string |
 | `AsText(def)` | return a text view-style value |
 
-A helper can use these methods to produce a label for different kinds of data:
-
-```dq
-use print
-
-func ToLabel(value : anyvalue) -> str:
-    if value.IsNull():
-        return "<missing>"
-    elif value.IsText():
-        return value.AsStr("")
-    elif value.IsNumber():
-        return Format("{}", [value])
-    else:
-        return "<value>"
-    endif
-endfunc
-```
-
-Add this entry point after `ToLabel` to try each branch:
-
-```dq
-func *Main():
-    var value : anyvalue = 42
-    PrintLn("{}", [ToLabel(value)])
-    value = "hello"
-    PrintLn("{}", [ToLabel(value)])
-    value.SetNull()
-    PrintLn("{}", [ToLabel(value)])
-    value = true
-    PrintLn("{}", [ToLabel(value)])
-endfunc
-```
-
-This prints `42`, `hello`, `<missing>`, and `<value>`, each on its own line.
-`ToLabel` checks the stored kind before choosing how to represent it. The final
-branch is this function's policy for values such as booleans, rather than a
-limitation of DQ's formatting functions.
-
-`Format` is available through the implicit `sys` runtime interface. See
-[String Functions](075-string-functions.md#format).
-
-## Setters and Text Views
+### Setters and Text Views
 
 In addition to assignment, explicit setters choose what kind of value to store:
 
@@ -174,13 +401,13 @@ In addition to assignment, explicit setters choose what kind of value to store:
 | `SetStr(value)` | Managed dynamic string. |
 | `SetNull()` | Missing value (null). |
 
-`AsStrSlice(default)` is the text-view alias of `AsText(default)`. A borrowed
-text view returned by an accessor still depends on the stored/source value's
-lifetime. `SetStr`, `AsStr`, and `IsStr` require dynamic-string support.
-Method names are case-sensitive; in particular the unsigned setter is
-`SetUInt`, while its predicate and accessor are `IsUint` and `AsUint`.
+`AsStrSlice(default)` is another name for `AsText(default)`.
 
-## Lifetime
+### Lifetime
+
+`ODbRows.SetValue` copies text into a managed `str` so the row can outlive
+the caller’s buffer. When storing text yourself, choose the storage according
+to how long the source will remain valid.
 
 Storing a managed `str` keeps its text alive. Storing borrowed text or a pointer
 does not keep the source alive. For example, a slice into a local buffer must
@@ -198,29 +425,4 @@ buffer = "changed"
 ```
 
 A view returned by `AsText` or `AsStrSlice` is also borrowed. Keep its source
-valid for as long as you use the view. Copying and destroying an `anyvalue`
-automatically performs the appropriate storage handling for its current kind.
-
-## Character Details
-
-Characters have their own kind: `IsNumber` and `IsInt` return `false` for them.
-`AsWChar` can widen a stored `char`; `AsChar` returns its default for a stored
-`wchar`.
-
-Formatting with `{}`, `{:?}`, or `{:s}` writes a `char` byte directly and
-encodes a `wchar` as UTF-8. The formats `{:d}`, `{:u}`, `{:x}`, and `{:X}`
-instead write the character code:
-
-```dq
-PrintLn('wchar="{}"', [wchar(0x20AC)]) // wchar="€"
-```
-
-An invalid Unicode scalar, including an isolated `char16` surrogate, produces
-`�` and sets `DQFMT_ARG_ERROR`.
-
-## Runtime Type Information
-
-Internally, each value records a broad kind, a more specific representation,
-and its data. Use the public predicates and accessors rather than depending on
-the private memory layout. The methods are backed by the runtime's `AnyVal...`
-functions.
+valid for as long as you use the view.

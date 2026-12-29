@@ -1,0 +1,31 @@
+func printf(fmt : ^char, ...) -> int [[external]] ..
+
+func Keep(x : int) -> int [[optimize('0')]]:
+    return x + 1
+endfunc
+
+func SomeWork(x : int) -> int [[optimize('1')]]:
+    return Keep(x) + 1
+endfunc
+
+[[optimize('2')]] func Twice(x : int) -> int:
+    return x * 2
+endfunc
+
+func Fast(x : int) -> int [[optimize('3')]]:
+    return Twice(x) + 2
+endfunc
+
+func Small(x : int) -> int [[optimize('s')]] ..
+
+func Small(x : int) -> int:
+    return Fast(x)
+endfunc
+
+func Tiny(x : int) -> int [[optimize('z'), noinline]]:
+    return Small(SomeWork(x))
+endfunc
+
+func *Main():
+    printf("optimized = %d\n", Tiny(18))  //?check("optimized", 42)
+endfunc

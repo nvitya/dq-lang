@@ -413,6 +413,26 @@ bool ODqCompParserExpr::ParseSingleAttribute(const string & attrname)
     return true;
   }
 
+  if ("optimize" == attrname)
+  {
+    string value;
+    if (!ParseAttrStringArg(attrname, value)) return false;
+    auto level = OCompOptions::ParseOptimizationLevel(value);
+    if (!level)
+    {
+      Error(DQERR_ATTR_OPTIMIZE);
+      return false;
+    }
+    if (attr->optlevel && attr->optlevel != level)
+    {
+      Error(DQERR_ATTR_CONFLICT, "different optimization levels");
+      return false;
+    }
+    attr->SetFlag(ATTF_OPTIMIZE);
+    attr->optlevel = level;
+    return true;
+  }
+
   if ("inline" == attrname)
   {
     if (scf->CheckSymbol("(", false))

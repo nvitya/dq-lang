@@ -132,6 +132,7 @@ DEF_DQ_ERR(DQERR_ATTR_PAREN_NOT_ALLOWED,           "AttrNoArgs",             "At
 DEF_DQ_ERR(DQERR_ATTR_ARG_INT,                     "AttrArgInt",             "Attribute \"$1\" expects an integer literal argument");
 DEF_DQ_ERR(DQERR_ATTR_ARG_POSITIVE_INT,            "AttrArgPosInt",          "Attribute \"$1\" expects a positive integer argument");
 DEF_DQ_ERR(DQERR_ATTR_ARG_STRING,                  "AttrArgString",          "Attribute \"$1\" expects a string literal argument");
+DEF_DQ_ERR(DQERR_ATTR_OPTIMIZE,                    "AttrOptimize",           "Expected optimization level '0', '1', '2', '3', 's' or 'z'");
 DEF_DQ_ERR(DQERR_ATTR_CONFLICT,                    "AttrConflict",           "Conflicting attributes: $1");
 DEF_DQ_ERR(DQERR_ATTR_INVALID_TARGET,              "AttrInvalidTarget",      "Attribute \"$1\" is not valid for $2");
 DEF_DQ_ERR(DQERR_ACCESS_NO_READ,                    "AccessNoRead",           "Access to \"$1\" is forbidden by [[noread]]");

@@ -15,6 +15,7 @@
 
 #include "stdint.h"
 #include "scf_base.h"
+#include "comp_options.h"
 
 enum EAttrFlag
 {
@@ -27,6 +28,7 @@ enum EAttrFlag
   ATTF_EXPORT         = 0x00000200,
   ATTF_CEXPORT        = 0x00000400,
 
+  ATTF_OPTIMIZE       = 0x00000800,
   ATTF_SECTION        = 0x00001000,  // special linker section
 
   ATTF_VIRTUAL        = 0x00010000,
@@ -64,6 +66,7 @@ public:
 
   uint64_t       flags = 0;
 
+  optional<EOptimizationLevel> optlevel;
   int64_t        align_value = 0;
   string         external_linkage_name = "";
   string         external_module_name = "";

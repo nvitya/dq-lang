@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.106.1"
+#define DQ_COMPILER_VERSION  "0.107.0"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.107.0:
+  - [[optimize('n')]] attribute added to functions
 v0.106.1:
   - Removed implicit zero-initializing of the on-stack structures
 v0.106.0:

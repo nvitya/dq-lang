@@ -1,0 +1,9 @@
+func Invalid() [[optimize('4')]] ..  //?error(AttrOptimize)
+func Empty() [[optimize('')]] ..  //?error(AttrOptimize)
+func Unquoted() [[optimize(1)]] ..  //?error(AttrArgString)
+func Different() [[optimize('1'), optimize('s')]] ..  //?error(AttrConflict)
+func Forced() [[optimize('0'), always_inline]] ..  //?error(AttrConflict)
+
+func Forward() [[optimize('1')]] ..
+func Forward() [[optimize('z')]]:  //?error(AttrConflict)
+endfunc

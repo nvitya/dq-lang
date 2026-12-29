@@ -18,6 +18,7 @@
 void OAttr::Reset()
 {
   flags = 0;
+  optlevel.reset();
   align_value = 0;
   external_linkage_name = "";
   external_module_name = "";
@@ -53,6 +54,7 @@ void OAttr::CheckInvalidAttributes(EAttrTarget atarget)
   CheckAttrAllowed(ATTF_NOREAD,   atarget, ATGT_GLOBAL_VAR | ATGT_STRUCT_MEMBER);
   CheckAttrAllowed(ATTF_NOWRITE,  atarget, ATGT_GLOBAL_VAR | ATGT_STRUCT_MEMBER);
   CheckAttrAllowed(ATTF_NOWARN,   atarget, ATGT_FUNCTION | ATGT_GLOBAL_VAR | ATGT_GLOBAL_CONST | ATGT_STRUCT_MEMBER | ATGT_COMPOUND_TYPE | ATGT_STATEMENT);
+  CheckAttrAllowed(ATTF_OPTIMIZE, atarget, ATGT_FUNCTION);
   CheckAttrAllowed(ATTF_INLINE,   atarget, ATGT_FUNCTION);
   CheckAttrAllowed(ATTF_ALWAYS_INLINE, atarget, ATGT_FUNCTION);
   CheckAttrAllowed(ATTF_NOINLINE, atarget, ATGT_FUNCTION);
@@ -100,6 +102,7 @@ string AttrName(EAttrFlag aflag)
     case ATTF_NOWARN:        return "nowarn";
     case ATTF_INLINE:        return "inline";
     case ATTF_ALWAYS_INLINE: return "always_inline";
+    case ATTF_OPTIMIZE:      return "optimize";
     case ATTF_NOINLINE:      return "noinline";
     case ATTF_IRQ:           return "irq";
     case ATTF_ASM:           return "asm";

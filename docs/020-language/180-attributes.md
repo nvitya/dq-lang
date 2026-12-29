@@ -58,6 +58,7 @@ attribute for your task; less common details follow the examples.
 | `packed` | Pack a structure/compound layout. |
 | `overload` | Mark a function, method, or constructor as an overload. |
 | `inline`, `always_inline`, `noinline` | Control inlining of functions. |
+| `optimize('level')` | Select a function's local optimization level. |
 | `virtual`, `override`, `abstract`, `final` | Control object method dispatch and inheritance. |
 | `irq`, `isr`, `interrupt` | Generate an interrupt handler for bare-metal Cortex-M or RV32. |
 | `asm` | Supply a function body in target assembly. |
@@ -82,6 +83,36 @@ At `-O1`, only functions marked `inline` or `always_inline` are eligible for
 inlining. Unmarked definitions receive LLVM's `noinline` attribute, including
 in full LTO builds. An explicit `noinline` still prevents inlining of a function
 marked `inline`. Higher optimization levels can also inline unmarked functions.
+
+## Function Optimization
+
+Use `optimize` to tune a single function while keeping the project defaults
+for surrounding code. The argument is a quoted string.
+
+```dq
+func SomeWork(value : int) -> int [[optimize('1')]]:
+    return value * 2
+endfunc
+
+func BootStep(value : uint) -> uint [[optimize('z'), noinline]]:
+    return value & 0xFF
+endfunc
+```
+
+| Level | Effect |
+|---|---|
+| `'0'` | Disable most LLVM optimizations and prevent inlining. Conflicts with `always_inline`. |
+| `'1'` | Use basic function optimizations and opt-in inlining. |
+| `'2'`, `'3'` | Use LLVM's O2 or O3 function simplification passes. |
+| `'s'`, `'z'` | Optimize for size. Use `'z'` for the strongest size preference. |
+
+You can specify the level on a forward declaration or its definition. If
+both specify a level, they must agree.
+
+The project level still controls module-wide passes, link-time optimization
+and target code generation. LLVM retains the size and inlining attributes
+through full LTO. For code in a dedicated linker section, combine
+`optimize('z')` with `noinline` to keep the function out of its callers.
 
 ## Linkage and Placement
 

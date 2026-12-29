@@ -580,16 +580,9 @@ bool ODqProjectFile::ParseProperty(const string & name)
     {
       string value;
       if (!ReadExpandedString(value)) return false;
-      if      (value == "0") g_opt.optlevel = OPTLEVEL_O0;
-      else if (value == "1") g_opt.optlevel = OPTLEVEL_O1;
-      else if (value == "2") g_opt.optlevel = OPTLEVEL_O2;
-      else if (value == "3") g_opt.optlevel = OPTLEVEL_O3;
-      else if (value == "s") g_opt.optlevel = OPTLEVEL_OS;
-      else if (value == "z") g_opt.optlevel = OPTLEVEL_OZ;
-      else
-      {
-        return Fail("ProjectValue", "optlevel must be 0 through 3, 's', or 'z'", sp.prevptr);
-      }
+      auto level = OCompOptions::ParseOptimizationLevel(value);
+      if (!level) return Fail("ProjectValue", "optlevel must be 0 through 3, 's', or 'z'", sp.prevptr);
+      g_opt.optlevel = *level;
     }
     else
     {

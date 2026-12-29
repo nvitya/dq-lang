@@ -751,12 +751,12 @@ string OCompOptions::ProcessCommandLineOpts(int argc, char ** argv)
       }
       cmdline_defines.push_back(def);
     }
-    else if ("-O0" == v)  optlevel = OPTLEVEL_O0;
-    else if ("-O1" == v)  optlevel = OPTLEVEL_O1;
-    else if ("-O2" == v)  optlevel = OPTLEVEL_O2;
-    else if ("-O3" == v)  optlevel = OPTLEVEL_O3;
-    else if ("-Os" == v)  optlevel = OPTLEVEL_OS;
-    else if ("-Oz" == v)  optlevel = OPTLEVEL_OZ;
+    else if (v.starts_with("-O"))
+    {
+      auto level = ParseOptimizationLevel(v.substr(2));
+      if (!level) return "Unknown command line switch: " + v;
+      optlevel = *level;
+    }
     else if ("-o" == v)
     {
       if (!require_value(i)) return "Missing filename after -o";
@@ -823,18 +823,20 @@ void OCompOptions::PrintUsage()
   print("  -ir       : print LLVM IR code\n");
 }
 
+static constexpr const char * optimization_level_names[] = { "0", "1", "2", "3", "s", "z" };
+
+optional<EOptimizationLevel> OCompOptions::ParseOptimizationLevel(const string & value)
+{
+  for (size_t i = 0; i < size(optimization_level_names); ++i)
+  {
+    if (value == optimization_level_names[i]) return static_cast<EOptimizationLevel>(i);
+  }
+  return nullopt;
+}
+
 const char * OCompOptions::OptimizationLevelName() const
 {
-  switch (optlevel)
-  {
-    case OPTLEVEL_O0: return "0";
-    case OPTLEVEL_O1: return "1";
-    case OPTLEVEL_O2: return "2";
-    case OPTLEVEL_O3: return "3";
-    case OPTLEVEL_OS: return "s";
-    case OPTLEVEL_OZ: return "z";
-  }
-  return "1";
+  return optimization_level_names[optlevel];
 }
 
 void OCompOptions::InitializeCompilerExecutable(const string &argv0)

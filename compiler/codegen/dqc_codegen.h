@@ -35,6 +35,7 @@ private:
   using                super = ODqCompParser;
 
 public:
+  map<LlFunction *, EOptimizationLevel> function_optlevels;
   LlMachine *          ll_machine = nullptr;
 
   ODqCompCodegen()

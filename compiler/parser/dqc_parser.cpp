@@ -1688,7 +1688,8 @@ bool ODqCompParser::ValidateFunctionDecl(OValSymFunc * vsfunc, bool aallow_exter
   if (vsfunc->attr_is_always_inline && vsfunc->attr_is_noinline)
   {
     OScPosition errpos(scf->curfile, scf->curp);
-    Error(DQERR_ATTR_CONFLICT, "[[always_inline]] and [[noinline]]", &errpos);
+    Error(DQERR_ATTR_CONFLICT, vsfunc->attr_optlevel == OPTLEVEL_O0
+        ? "[[always_inline]] and [[optimize('0')]]" : "[[always_inline]] and [[noinline]]", &errpos);
     RecoverFailedFunctionDecl();
     return false;
   }
@@ -1938,6 +1939,11 @@ bool ODqCompParser::ResolveForwardDecl(OValSymFunc * fwdfunc, OValSymFunc *& vsf
     RecoverFailedFunctionDecl();
     cleanup_new_func();
     return true;
+  }
+
+  if (fwdfunc->attr_optlevel && vsfunc->attr_optlevel && fwdfunc->attr_optlevel != vsfunc->attr_optlevel)
+  {
+    Error(DQERR_ATTR_CONFLICT, "different optimization levels on declaration and definition");
   }
 
   if ((fwdfunc->attr_is_always_inline || vsfunc->attr_is_always_inline)

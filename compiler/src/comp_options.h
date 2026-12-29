@@ -17,6 +17,7 @@
 #include <vector>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 
 using namespace std;
@@ -236,6 +237,7 @@ public:
   string EffectiveCompilerRuntime() const;
   string EffectiveCRuntime() const;
   bool ResolveGccMultilibDir(string & rpath, string & rerror) const;
+  static optional<EOptimizationLevel> ParseOptimizationLevel(const string & value);
   const char * OptimizationLevelName() const;
   bool OptimizesForSize() const
   {

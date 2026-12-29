@@ -538,33 +538,29 @@ void ODqCompCodegen::PrepareTarget()
 
 void ODqCompCodegen::OptimizeIr()
 {
-  EOptimizationLevel aoptlevel = g_opt.optlevel;
-  if (OPTLEVEL_O0 == aoptlevel)
-  {
-    return;
-  }
+  const auto aoptlevel = g_opt.optlevel;
+  if (OPTLEVEL_O0 == aoptlevel && function_optlevels.empty()) return;
 
-  if (OPTLEVEL_O1 == aoptlevel)
+  // These policies travel with each definition through full LTO.
+  for (LlFunction & func : ll_module->functions())
   {
-    // Keep O1 inlining opt-in, including generated functions and full LTO:
-    // the attribute travels with each definition in its bitcode sidecar.
-    for (LlFunction & func : ll_module->functions())
+    if (func.isDeclaration()) continue;
+    auto local = function_optlevels.find(&func);
+    auto level = local == function_optlevels.end() ? aoptlevel : local->second;
+    if (OPTLEVEL_O0 == level && local != function_optlevels.end())
     {
-      if (!func.isDeclaration() && !func.hasFnAttribute(llvm::Attribute::InlineHint)
-          && !func.hasFnAttribute(llvm::Attribute::AlwaysInline))
-      {
-        func.addFnAttr(llvm::Attribute::NoInline);
-      }
+      func.addFnAttr(llvm::Attribute::OptimizeNone);
+      func.addFnAttr(llvm::Attribute::NoInline);
     }
-  }
-
-  if (g_opt.OptimizesForSize())
-  {
-    for (LlFunction & func : ll_module->functions())
+    if (OPTLEVEL_O1 == level && !func.hasFnAttribute(llvm::Attribute::InlineHint)
+        && !func.hasFnAttribute(llvm::Attribute::AlwaysInline))
     {
-      if (func.isDeclaration()) continue;
+      func.addFnAttr(llvm::Attribute::NoInline);
+    }
+    if (OPTLEVEL_OS == level || OPTLEVEL_OZ == level)
+    {
       func.addFnAttr(llvm::Attribute::OptimizeForSize);
-      if (OPTLEVEL_OZ == aoptlevel) func.addFnAttr(llvm::Attribute::MinSize);
+      if (OPTLEVEL_OZ == level) func.addFnAttr(llvm::Attribute::MinSize);
     }
   }
 
@@ -583,17 +579,30 @@ void ODqCompCodegen::OptimizeIr()
   PB.registerLoopAnalyses(LAM);
   PB.crossRegisterProxies(LAM, FAM, CGAM, MAM);
 
-  llvm::OptimizationLevel ll_optlevel;
-
-  switch (aoptlevel)
+  auto llvm_level = [](EOptimizationLevel level)
   {
-    case OPTLEVEL_O2: ll_optlevel = llvm::OptimizationLevel::O2; break;
-    case OPTLEVEL_O3: ll_optlevel = llvm::OptimizationLevel::O3; break;
-    case OPTLEVEL_OS: ll_optlevel = llvm::OptimizationLevel::Os; break;
-    case OPTLEVEL_OZ: ll_optlevel = llvm::OptimizationLevel::Oz; break;
-    default:          ll_optlevel = llvm::OptimizationLevel::O1; break;
-  }
+    switch (level)
+    {
+      case OPTLEVEL_O2: return llvm::OptimizationLevel::O2;
+      case OPTLEVEL_O3: return llvm::OptimizationLevel::O3;
+      case OPTLEVEL_OS: return llvm::OptimizationLevel::Os;
+      case OPTLEVEL_OZ: return llvm::OptimizationLevel::Oz;
+      default:          return llvm::OptimizationLevel::O1;
+    }
+  };
 
+  // Run local simplification before the shared module and link-time passes.
+  const auto phase = LTOMODE_FULL == g_opt.lto_mode
+      ? llvm::ThinOrFullLTOPhase::FullLTOPreLink : llvm::ThinOrFullLTOPhase::None;
+  for (auto [func, level] : function_optlevels)
+  {
+    if (level == aoptlevel || level == OPTLEVEL_O0) continue;
+    auto passes = PB.buildFunctionSimplificationPipeline(llvm_level(level), phase);
+    passes.run(*func, FAM);
+  }
+  if (OPTLEVEL_O0 == aoptlevel) return;
+
+  auto ll_optlevel = llvm_level(aoptlevel);
   llvm::ModulePassManager MPM = (LTOMODE_FULL == g_opt.lto_mode)
       ? PB.buildLTOPreLinkDefaultPipeline(ll_optlevel)
       : PB.buildPerModuleDefaultPipeline(ll_optlevel);

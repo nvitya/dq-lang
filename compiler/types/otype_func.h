@@ -208,6 +208,7 @@ public:
   string             external_module_name = "";
   string             generated_linkage_name = "";
 
+  optional<EOptimizationLevel> attr_optlevel;
   LlFunction *       ll_func = nullptr;
   LlDiSubPrg *       di_func = nullptr;
   map<const OVsObject *, LlValue *> ll_embedded_array_liveness;

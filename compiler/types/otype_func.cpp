@@ -81,6 +81,8 @@ void OValSymFunc::ApplyAttributes(OAttr * attr, EAttrTarget atarget)
   }
   if (ATGT_FUNCTION == atarget)
   {
+    attr_optlevel = attr->optlevel;
+    if (attr_optlevel == OPTLEVEL_O0) attr_is_noinline = true;
     is_irq = attr->IsSet(ATTF_IRQ);
     is_asm = attr->IsSet(ATTF_ASM);
     attr_is_weak = attr->IsSet(ATTF_WEAK);
@@ -1068,6 +1070,7 @@ void OValSymFunc::MergeForwardDeclFrom(OValSymFunc * other, bool copy_param_name
   attr_is_final    = attr_is_final || other->attr_is_final;
   attr_is_inline   = attr_is_inline || other->attr_is_inline;
   attr_is_always_inline = attr_is_always_inline || other->attr_is_always_inline;
+  if (other->attr_optlevel) attr_optlevel = other->attr_optlevel;
   attr_is_noinline = attr_is_noinline || other->attr_is_noinline;
   attr_is_used = attr_is_used || other->attr_is_used;
   is_irq = is_irq || other->is_irq;
@@ -1347,6 +1350,7 @@ void OValSymFunc::GenerateFuncBody()
     throw logic_error("GenerateFuncBody: ll_func declaration is missing");
   }
 
+  if (attr_optlevel) g_compiler->function_optlevels[ll_func] = *attr_optlevel;
   g_compiler->ll_exn_storage = nullptr;
   g_compiler->ll_current_exc_storage = nullptr;
   llvm::SaveAndRestore<OScope *> current_scope(g_compiler->ll_codegen_scope, body->scope);

@@ -299,7 +299,8 @@ void OScope::AddMethodUseRootScopes(OScope * root_scope)
 {
   for (OScope * scope = root_scope; scope; scope = scope->parent_scope)
   {
-    AddMethodUseScope(scope);
+    // Method lookup already checks @def after inherited members.
+    if (scope != g_defines) AddMethodUseScope(scope);
     if (!scope->vs_lookup_parent)
     {
       break;

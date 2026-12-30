@@ -110,7 +110,7 @@ protected:
   bool    ParseAttrStringArg(const string & attrname, string & rvalue, string * roptional_value = nullptr);
 
   OValSym * ResolveNamespaceValSym();
-  OValSym * FindVisibleValSym(const string & name);
+  OValSym * FindVisibleValSym(const string & name, OScope ** rscope = nullptr);
   OExpr *   ParseEnumTypeExpr(OTypeEnum * enum_type);
   bool      ParsePropertyIndices(OPropertyExpr * property_expr);
   void      CheckPropertyReadable(OPropertyExpr * property_expr);

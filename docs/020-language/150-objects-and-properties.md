@@ -1035,10 +1035,9 @@ object, accesses its fields, or calls its methods.
 
 ### Accessing Variables and Functions Outside of the Object
 
-Inside an object method, bare names always refer to the object's own members
-(its fields, methods, and properties). Variables, constants, and functions
-outside of the object scope are **not** directly available by their bare names.
-This restriction applies to:
+Inside an object method, you can use short names for local variables,
+parameters, and the object's fields, methods, and properties. By default,
+the following names require a prefix.
 
 - Global variables and constants declared in the same module.
 - Functions declared in the same module.
@@ -1049,10 +1048,12 @@ This scope separation prevents accidental naming conflicts—an object's field
 (such as `count`, `status`, or `length`) can never be confused with an outside
 variable or library function with the same name.
 
-The exception to this rule is **compiler internal built-ins**, such as
-`SizeOf()`, `OffsetOf()`, and `TypeName()`, as well as language types (such as
-`int`, `float`, `str`, `rostr`, or `SPoint`). These are built into the language
-itself and are always available everywhere without any prefix.
+Built-in functions such as `SizeOf()` and visible types such as `int` or
+`SPoint` need no prefix. You can also use
+[compiler definitions](200-compiler-directives.md#reading-a-setting-inside-an-object-method)
+directly. For example, `#if FirstBool(LOGGING, false)` works inside a
+method without `use *`. If a field is also named `LOGGING`, the short name
+refers to the field and `@def.LOGGING` selects the compiler definition.
 
 To access outside variables, constants, or functions from inside a method, you
 normally prefix them with `@`:

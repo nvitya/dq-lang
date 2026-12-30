@@ -215,10 +215,11 @@ are private unless they implement an earlier public declaration. Imported
 symbols participate in unqualified lookup according to the `use` modifiers.
 
 `@.Name` explicitly selects the current module's global scope.
-`@module.Name` selects an imported module namespace. Object methods prioritize
-members and require qualification for outside value symbols unless an allowed
-method-local `use` makes them available. Type names remain available for type
-annotations and casts.
+`@module.Name` selects an imported module namespace. Object methods can
+use type names and [compiler definitions](200-compiler-directives.md#reading-a-setting-inside-an-object-method)
+directly. For module variables, constants, and functions, use a prefix or
+a method-local `use`. If a member and a compiler definition share a name,
+the member takes precedence. Use `@def.Name` to read the definition.
 
 Object members have `public`, `protected`, and `private` visibility; their rules
 are in [Objects and Properties](150-objects-and-properties.md#member-visibility).

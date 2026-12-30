@@ -343,11 +343,11 @@ provide those public functions.
 
 ## Method-Local Use
 
-Inside an object method, outside variables, constants, and functions (including
-those from the runtime `sys` module and imported modules) are not directly
-accessible by their bare names. Placing a method-local `use` statement at the
-start of a method body allows direct, unqualified access to outside symbols—such
-as `use socket, sys`, `use .`, or `use *`.
+Inside an object method, use a prefix to access module variables, constants,
+and functions. To use their short names, start the method with a statement
+such as `use socket, sys`, `use .`, or `use *`.
+[Compiler definitions](200-compiler-directives.md#reading-a-setting-inside-an-object-method)
+are already available by their short names and have the lowest priority.
 
 Because this feature specifically controls name resolution inside object
 methods, its full description, rules, and practical examples are documented in

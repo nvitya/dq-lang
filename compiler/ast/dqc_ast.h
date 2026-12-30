@@ -162,7 +162,7 @@ public: // Moved from ODqCompParser
   bool    SpecialFunctionSignatureIsValid(OValSymFunc * vsfunc);
   void    InjectObjectReceiver(OValSymFunc * vsfunc, OCompoundType * ctype);
   bool    ObjectMemberAccessAllowed(OCompoundType * decl_type, OValSym * member) const;
-  OExpr * CreateImplicitObjectMemberExpr(const string & sid, OValSym * vs, OScope * found_scope);
+  OLValueExpr * CreateScopedVarExpr(OValSym * vs, OScope * found_scope);
   OValSymFunc * AddGeneratedObjectConstructor(OTypeObject * object_type, OValSymFunc * inherited_ctor,
                                               OScPosition & scpos, size_t overload_count);
   OValSymFunc * AddGeneratedObjectDestructor(OTypeObject * object_type, OValSymFunc * inherited_dtor,

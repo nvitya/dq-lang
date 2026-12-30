@@ -125,8 +125,8 @@ the repository. It is not another specification: follow the
 - Conditions must be `bool`; integers are not truthy.
 - Use `Ord` and checked helpers for character or enum ordinals.
 - Cast pointers explicitly and document lifetime/ABI assumptions.
-- In object methods, qualify outside value symbols or use an allowed local
-  `use`; do not assume unrestricted module lookup.
+- In object methods, qualify module variables, constants, and functions or
+  use a method-local `use`. Compiler definitions are available directly.
 
 ### Before Submitting
 

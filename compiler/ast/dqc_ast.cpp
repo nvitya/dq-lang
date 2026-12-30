@@ -1353,68 +1353,32 @@ ODqCompAst::TRawCallArg::FindDiag(ESuppressedLeftExprDiagKind kind) const
   return nullptr;
 }
 
-OExpr * ODqCompAst::CreateImplicitObjectMemberExpr(const string & sid, OValSym * vs, OScope * found_scope)
+OLValueExpr * ODqCompAst::CreateScopedVarExpr(OValSym * vs, OScope * found_scope)
 {
-  if (!curvsfunc || !curvsfunc->owner_compound_type || !curvsfunc->receiver_arg || !vs || !found_scope)
+  // An unqualified field or property needs the current method's receiver.
+  if (curvsfunc && curvsfunc->receiver_arg && VSK_FUNCTION != vs->kind)
   {
-    return nullptr;
-  }
-
-  if (VSK_FUNCTION == vs->kind)
-  {
-    return nullptr;
-  }
-
-  OCompoundType * decl_type = nullptr;
-  if (auto * object_type = dynamic_cast<OTypeObject *>(curvsfunc->owner_compound_type))
-  {
-    for (OTypeObject * cur = object_type; cur; cur = cur->GetBaseObject())
+    for (OCompoundType * type = curvsfunc->owner_compound_type; type; type = type->base_type)
     {
-      if (found_scope == cur->Members())
+      if (found_scope != type->Members()) continue;
+      if (!ObjectMemberAccessAllowed(type, vs))
       {
-        decl_type = cur;
+        Error(DQERR_MEMBER_UNKNOWN, vs->name, curvsfunc->owner_compound_type->name);
         break;
       }
-    }
-  }
-  else
-  {
-    for (OCompoundType * cur = curvsfunc->owner_compound_type; cur; cur = cur->base_type)
-    {
-      if (found_scope == cur->Members())
+      if (auto * property = dynamic_cast<OValSymProperty *>(vs))
       {
-        decl_type = cur;
-        break;
+        return new OPropertyExpr(CreateVarExpr(curvsfunc->receiver_arg), property);
       }
+      int index = type->FindMemberIndex(vs->name);
+      if (index >= 0)
+      {
+        return new OLValueMember(CreateVarExpr(curvsfunc->receiver_arg), type, index, vs);
+      }
+      break;
     }
   }
-  if (!decl_type)
-  {
-    return nullptr;
-  }
-
-  if (auto * property = dynamic_cast<OValSymProperty *>(vs))
-  {
-    if (!ObjectMemberAccessAllowed(decl_type, property))
-    {
-      Error(DQERR_MEMBER_UNKNOWN, sid, curvsfunc->owner_compound_type->name);
-      return nullptr;
-    }
-    return new OPropertyExpr(CreateVarExpr(curvsfunc->receiver_arg), property);
-  }
-
-  int midx = decl_type->FindMemberIndex(sid);
-  if (midx < 0)
-  {
-    return nullptr;
-  }
-  if (!ObjectMemberAccessAllowed(decl_type, vs))
-  {
-    Error(DQERR_MEMBER_UNKNOWN, sid, curvsfunc->owner_compound_type->name);
-    return nullptr;
-  }
-
-  return new OLValueMember(CreateVarExpr(curvsfunc->receiver_arg), decl_type, midx, vs);
+  return CreateVarExpr(vs);
 }
 
 bool ODqCompAst::ObjectMemberAccessAllowed(OCompoundType * decl_type, OValSym * member) const

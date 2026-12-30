@@ -3886,18 +3886,8 @@ OExpr * ODqCompParserExpr::ParseExprPrimary()
 
   // Value-Symbol lookup
 
-  OScope *             found_scope = nullptr;
-  SScopeLookupOptions  lookup_options;
-  bool                 object_method_scope = (curvsfunc && curvsfunc->owner_compound_type && curvsfunc->receiver_arg);
-
-  if (object_method_scope)
-  {
-    OScope * stop_scope = curvsfunc->parent_function ? curvsfunc->parent_function->body->scope : curvsfunc->body->scope;
-    lookup_options.fallback_stop_scope = stop_scope;
-    lookup_options.use_method_fallback_scopes = true;
-  }
-
-  OValSym * vs = curscope->FindValSymEx(sid, &found_scope, true, lookup_options);
+  OScope * found_scope = nullptr;
+  OValSym * vs = FindVisibleValSym(sid, &found_scope);
   if (!vs)
   {
     OType * named_type = cur_mod_scope->FindType(sid);
@@ -3909,34 +3899,6 @@ OExpr * ODqCompParserExpr::ParseExprPrimary()
       {
         g_module->RecordReference(scpos_sid, named_type);
         return ParseEnumTypeExpr(enum_type);
-      }
-    }
-
-    if (object_method_scope)  // searching for inherited members
-    {
-      OCompoundType * decl_type = nullptr;
-      OCompoundType * owner_type = curvsfunc->owner_compound_type;
-      OValSym * member = owner_type->FindMemberSymbol(sid, &decl_type);
-      if (member)
-      {
-        if (!ObjectMemberAccessAllowed(decl_type, member))
-        {
-          Error(DQERR_MEMBER_UNKNOWN, sid, owner_type->name);
-          return result;
-        }
-        if (VSK_FUNCTION == member->kind)
-        {
-          return CreateVarExpr(member);
-        }
-
-        int midx = decl_type->FindMemberIndex(sid);
-        if (midx >= 0)
-        {
-          g_module->RecordReference(scpos_sid, member);
-          auto * member_expr = new OLValueMember(CreateVarExpr(curvsfunc->receiver_arg), decl_type, midx, member);
-          CheckNoReadAccess(member_expr, member, scpos_statement_start);
-          return member_expr;
-        }
       }
     }
 
@@ -3953,18 +3915,21 @@ OExpr * ODqCompParserExpr::ParseExprPrimary()
       return unresolved;
     }
 
-    if (object_method_scope)  // generate a user-friendly error message when the symbol is present outside the object scope
+    if (curvsfunc && curvsfunc->owner_compound_type && curvsfunc->receiver_arg)
     {
+      // A member that lookup could not expose is private to a base type.
+      if (curvsfunc->owner_compound_type->FindMemberSymbol(sid))
+      {
+        Error(DQERR_MEMBER_UNKNOWN, sid, curvsfunc->owner_compound_type->name);
+        return result;
+      }
+
       auto nsit = g_namespaces.find(".");
       OScope * root_scope = (g_namespaces.end() != nsit ? nsit->second : nullptr);
       OScope * root_found_scope = nullptr;
       if (root_scope && root_scope->FindValSym(sid, &root_found_scope, true))
       {
         Error(DQERR_OBJ_VS_IN_MODULE_NS, sid, FormatModuleRootValSymAccess(sid, root_found_scope));
-
-        //ErrorTxt(DQERR_VS_UNKNOWN,
-        //         format("Unknown symbol \"{}\" in object method scope; module-root symbol exists, use \"@.{}\" to access it",
-        //                sid, sid));
         return result;
       }
     }
@@ -3972,12 +3937,8 @@ OExpr * ODqCompParserExpr::ParseExprPrimary()
     return result;
   }
 
-  result = CreateImplicitObjectMemberExpr(sid, vs, found_scope);
+  result = CreateScopedVarExpr(vs, found_scope);
   g_module->RecordReference(scpos_sid, vs);
-  if (!result)
-  {
-    result = CreateVarExpr(vs);
-  }
   if (auto * lvalue = dynamic_cast<OLValueExpr *>(result))
   {
     CheckNoReadAccess(lvalue, vs, scpos_statement_start);
@@ -4851,19 +4812,15 @@ OExpr * ODqCompParserExpr::ParseNewExpr()
     const OScPosition typevar_pos = scf->prevpos;
 
     OScope * found_scope = nullptr;
-    OValSym * vs = curscope->FindValSym(typevar_name, &found_scope);
+    OValSym * vs = FindVisibleValSym(typevar_name, &found_scope);
     if (!vs)
     {
       Error(DQERR_VS_UNKNOWN, typevar_name);
       return nullptr;
     }
 
-    OExpr * type_expr = CreateImplicitObjectMemberExpr(typevar_name, vs, found_scope);
+    OExpr * type_expr = CreateScopedVarExpr(vs, found_scope);
     g_module->RecordReference(typevar_pos, vs);
-    if (!type_expr)
-    {
-      type_expr = CreateVarExpr(vs);
-    }
 
     auto * typeref = dynamic_cast<OTypeObjectTypeRef *>(type_expr->ResolvedType());
     if (!typeref || !typeref->object_type)
@@ -5364,7 +5321,7 @@ OExpr * ODqCompParserExpr::ParseBuiltinFirstConst(const string & intrinsic_name,
   return evaluate_constant(new OLValueVar(selected));
 }
 
-OValSym * ODqCompParserExpr::FindVisibleValSym(const string & name)
+OValSym * ODqCompParserExpr::FindVisibleValSym(const string & name, OScope ** rscope)
 {
   SScopeLookupOptions lookup_options;
   bool object_method_scope = (curvsfunc && curvsfunc->owner_compound_type && curvsfunc->receiver_arg);
@@ -5374,15 +5331,18 @@ OValSym * ODqCompParserExpr::FindVisibleValSym(const string & name)
     lookup_options.use_method_fallback_scopes = true;
   }
 
-  OValSym * symbol = curscope->FindValSymEx(name, nullptr, true, lookup_options);
+  OValSym * symbol = curscope->FindValSymEx(name, rscope, true, lookup_options);
   if (!symbol && object_method_scope)
   {
     OCompoundType * declaration_type = nullptr;
     OValSym * member = curvsfunc->owner_compound_type->FindMemberSymbol(name, &declaration_type);
     if (member && ObjectMemberAccessAllowed(declaration_type, member))
     {
-      symbol = member;
+      if (rscope) *rscope = declaration_type->Members();
+      return member;
     }
+    // Only definitions are implicit, and only after all visible members.
+    return g_defines->FindValSym(name, rscope, false);
   }
   return symbol;
 }
@@ -5393,7 +5353,6 @@ bool ODqCompParserExpr::IsSymbolDefined(const string & namespace_name, const str
   rok = true;
   if (namespace_name.empty())
   {
-    // Preprocessor definitions remain available even in isolated object scopes.
     OValSym * value = FindVisibleValSym(symbol_name);
     if (!value)
     {
@@ -5403,7 +5362,6 @@ bool ODqCompParserExpr::IsSymbolDefined(const string & namespace_name, const str
         return true;
       }
     }
-    if (!value) value = g_defines->FindValSym(symbol_name);
     g_module->RecordReference(name_pos, value);
     return value != nullptr;
   }
@@ -5689,7 +5647,8 @@ OExpr * ODqCompParserExpr::ParseBuiltinLen()
     Error(DQERR_VARNAME_EXP_AFTER, "Len");
     return nullptr;
   }
-  OValSym * lenvs = curscope->FindValSym(lenarg);
+  OScope * found_scope = nullptr;
+  OValSym * lenvs = FindVisibleValSym(lenarg, &found_scope);
   g_module->RecordReference(scf->prevpos, lenvs);
   if (!lenvs)
   {
@@ -5709,15 +5668,15 @@ OExpr * ODqCompParserExpr::ParseBuiltinLen()
   }
   else if (TK_ARRAY_SLICE == lenvs->ptype->kind || TK_DYN_ARRAY == lenvs->ptype->kind)
   {
-    return new OArrayMetaFieldExpr(CreateVarExpr(lenvs), lenvs->ptype, AMF_LENGTH);
+    return new OArrayMetaFieldExpr(CreateScopedVarExpr(lenvs, found_scope), lenvs->ptype, AMF_LENGTH);
   }
   else if (TK_EMBSTR == lenvs->ptype->kind)
   {
-    return new OEmbStrMetaFieldExpr(CreateVarExpr(lenvs), ESMF_LENGTH);
+    return new OEmbStrMetaFieldExpr(CreateScopedVarExpr(lenvs, found_scope), ESMF_LENGTH);
   }
   else if (TK_DYNSTR == lenvs->ptype->ResolveAlias()->kind || TK_STRSLICE == lenvs->ptype->ResolveAlias()->kind || TK_ROSTR == lenvs->ptype->ResolveAlias()->kind)
   {
-    return new OStringMetaFieldExpr(CreateVarExpr(lenvs), SMF_LENGTH);
+    return new OStringMetaFieldExpr(CreateScopedVarExpr(lenvs, found_scope), SMF_LENGTH);
   }
   else
   {
@@ -5789,7 +5748,7 @@ OExpr * ODqCompParserExpr::ParseBuiltinTypeName()
     string sarg;
     if (scf->ReadIdentifier(sarg))
     {
-      OValSym * vs = curscope->FindValSym(sarg);
+      OValSym * vs = FindVisibleValSym(sarg);
       if (vs)
       {
         scf->SetCurPos(argpos); // Variable found, parse as expression

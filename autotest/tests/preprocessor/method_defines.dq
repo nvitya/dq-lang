@@ -1,0 +1,54 @@
+use libc/stdio
+
+const LIMIT : int = 12
+#define LIMIT = 256
+#define LOGGING = false
+#define LABEL : rostr = "Lite"
+#define board : rostr = "Default"
+#define inherited_value = 40
+#define own_value = 50
+#define parameter = 60
+
+object OBase:
+protected
+    inherited_value : int = 4
+    board : rostr = "Pro"
+endobject
+
+object OLogger(OBase):
+    own_value : int = 5
+
+    func Check(parameter : int):
+        #if LIMIT == 256 and not LOGGING
+            @.printf("limit = %d\n", LIMIT) //?check("limit", 256)
+        #endif
+        #if FirstBool(LOGGING, true)
+            #error "The defined false value must override the fallback"
+        #endif
+        @.printf("optional = %d\n", FirstInt(LIMIT, 64)) //?check("optional", 256)
+        @.printf("lengths = %d %d\n", Len(LABEL), Len(board)) //?check("lengths", "4 3")
+        @.printf("members = %d %d %d\n", inherited_value, own_value, parameter) //?check("members", "4 5 6")
+        @.printf("explicit = %d\n", @def.own_value) //?check("explicit", 50)
+        if true:
+            const LIMIT : int = 7
+            @.printf("local = %d %d\n", LIMIT, FirstInt(LIMIT, 0)) //?check("local", "7 7")
+        endif
+    endfunc
+
+    func CheckUse():
+        use .
+        @.printf("module = %d %d\n", LIMIT, @def.LIMIT) //?check("module", "12 256")
+    endfunc
+
+    func CheckStar():
+        use *
+        printf("inherited = %d\n", inherited_value) //?check("inherited", 4)
+    endfunc
+endobject
+
+func *Main():
+    var logger <- OLogger()
+    logger.Check(6)
+    logger.CheckUse()
+    logger.CheckStar()
+endfunc

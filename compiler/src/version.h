@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.107.5"
+#define DQ_COMPILER_VERSION  "0.107.6"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.107.6:
+  - The @def scope made available in object method scope
 v0.107.5:
   - A warning issued when [[align(n)]] attribute is used in a [[packed]] struct
 v0.107.4:

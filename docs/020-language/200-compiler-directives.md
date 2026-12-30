@@ -221,14 +221,14 @@ and enabled features. See [Target and Feature Definitions](#target-and-feature-d
 
 ## Definitions and Namespaces
 
-DQ keeps the names you create with `#define` in a namespace called `@def`.
-In an ordinary function you can usually write just `BUFFER_SIZE`.
+DQ keeps compiler definitions in a namespace called `@def`. You can usually
+write the short name, such as `BUFFER_SIZE`, even inside an object method.
 
 ### Reading a Setting Inside an Object Method
 
-Object methods have a more restricted scope. By default, a method can
-check whether `BUFFER_SIZE` exists with `#ifdef BUFFER_SIZE`, but to read
-its value, write `@def.BUFFER_SIZE`.
+An object method can read compiler definitions without a method-local
+`use`. This works for settings from a project file, names introduced by
+`#define`, and target definitions such as `PTRSIZE`.
 
 ```dq
 use print
@@ -237,11 +237,7 @@ use print
 
 object OLogger:
     func BufferSize() -> int:
-        #ifdef BUFFER_SIZE
-            return @def.BUFFER_SIZE
-        #else
-            return 64
-        #endif
+        return FirstInt(BUFFER_SIZE, 64)
     endfunc
 endobject
 
@@ -251,19 +247,19 @@ func *Main():
 endfunc
 ```
 
-This prints `256`. Remove the `#define` and the method returns its default
-size of `64`. The same rule applies to directives that read a value, such
-as `#if @def.BUFFER_SIZE > 0`.
-
-If you prefer short names, put [`use *`](150-objects-and-properties.md#method-local-use)
-at the start of the method. This also lets `FirstInt(BUFFER_SIZE, 64)`
-find the setting. Without `use *`, that call would return `64` in this
-method even when the definition exists.
+This prints `256`. Remove the `#define` and `FirstInt` returns the default
+size of `64`. If your build always defines `BUFFER_SIZE`, you can simply
+write `return BUFFER_SIZE` or test its value with `#if BUFFER_SIZE > 0`.
 
 ### When Two Names Match
 
-The `@def` prefix also lets you select a setting when a module constant
-has the same name.
+DQ checks compiler definitions last. Inside a method, local variables,
+parameters, object members, and names made visible by a method-local
+[`use`](150-objects-and-properties.md#method-local-use) take precedence.
+Write `@def.BUFFER_SIZE` to select the definition explicitly.
+
+The same rule applies when an ordinary function can see a module constant
+with the same name.
 
 ```dq
 use print

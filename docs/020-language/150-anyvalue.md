@@ -1,12 +1,12 @@
 # `varargs` and `anyvalue`
 
 Sometimes it is useful to write a function that can accept a variable number
-of arguments of different types. Text formatting functions are a common
-example. In DQ, you can pass these values together in a `varargs` list.
+of arguments of different types. A typical example for this is the text formatting
+functions. The `varargs` type provides a simple and efficient way to implement this.
 
-If you need to store the values for later use, you can use an array of
-`anyvalue`. For example, each element can hold a different field of a
-database row.
+The `anyvalue` type allows you to store values of different types in the same
+variable. The type of the stored value can change at runtime. This feature
+is very useful for database handling.
 
 ## `varargs`
 
@@ -39,7 +39,7 @@ together so you can pass all three values as the second argument to `PrintLn`.
 - For one value, the brackets are optional.
 - For several values, put them all in one pair of brackets.
 - Use `[]` for an empty list. With `PrintLn` you can also write `PrintLn("Done")`.
-- You can use expressions in the list
+- You can use expressions in the list elements
 
 ```dq
 use print
@@ -63,12 +63,16 @@ how to set the width and precision of a number.
 
 ### How the Compiler Prepares a `varargs` List
 
-Imagine printing a thousand rows in a loop. The row number, name and balance
+The `varargs` argument consists of two pointers:
+
+* pointer to the value-list, where every value presented as one or two pointer-sized element
+* pointer to the type descriptor list, which is created in compile time. The first byte is the
+  value count, the next bytes describe the data types of the elements in the value-list
+
+
+Imagine printing rows in a loop. The row number, name and balance
 change with each row, but the list `[rownum, name, balance]` always contains
 three values in the same order.
-
-The compiler prepares a fixed-size array for this call. At compile time it
-determines how much space the values need and records their count and types.
 
 | | First value | Second value | Third value |
 | --- | --- | --- | --- |
@@ -76,26 +80,19 @@ determines how much space the values need and records their count and types.
 | First row | `1` | `"Amy"` | `3.14` |
 | Second row | `2` | `"Ben"` | `12.50` |
 
-This leaves little work for the caller. On each pass through the loop it
+On each pass through the loop it
 places the current values in the space reserved on the stack. For `name`,
 it passes the address and length of the text, so even a long name requires
 no copy of the characters. If all the arguments are constants, the compiler
 can store the entire list with the program's constant data.
 
-**Preparing the list requires no heap allocation.** An expression that
-creates a new string can still allocate memory, as can a function such as
-`Format` that returns a string.
-
-Once you have passed
-the list to a function, that function can read it or forward it. It cannot
-append values to it or save the list for later.
-
-
 ### Forwarding Arguments
 
-A function that adds a prefix to a message can leave all formatting to
-`PrintLn`. Pass the parameter directly as `args`. Writing `[args]` would try
-to put a list inside another list.
+It is possible to pass on the whole `varargs` argument to other functions same way
+as other argument types.
+
+For example here is a `Log` function that adds a prefix to a message then leaves all formatting to
+`PrintLn`. Pass the parameter directly as `args` not `[args]`.
 
 ```dq
 use print
@@ -119,8 +116,6 @@ endfunc
 ```
 
 `Log` passes the original list on to `PrintLn` without copying the values.
-In C, forwarding arguments to a formatter requires a `va_list` and a
-function such as `vprintf`.
 
 ### Reading Arguments Manually
 
@@ -168,7 +163,7 @@ moves to the next name.
 The loop stops if it cannot read a name or if the last name has no value.
 Use `TryUint` to handle unsigned integers as well.
 
-**In this example, preparing, reading and formatting the arguments requires no heap allocation.**
+**In this example, preparing, reading and formatting the arguments require no heap allocation.**
 
 ### Comparison with C's `printf`
 
@@ -211,6 +206,9 @@ Swapping the values simply swaps their positions in the output.
 ```text
 Amy. name: "1", balance: 3.14
 ```
+
+In C, forwarding "varargs" to a formatter requires to create a `va_list` and call
+another function that works with `va_list` such as `vprintf`.
 
 ## `anyvalue`
 

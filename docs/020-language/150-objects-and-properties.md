@@ -31,7 +31,7 @@ object allocated directly in the local function rather than separately on the
 heap), and `OCounter()` creates and initializes it. When `Main` finishes, the
 object is cleaned up automatically.
 
-Objects differ from [structures](100-structures-and-unions.md) in several
+Objects differ from [structures](130-structures-and-unions.md) in several
 important ways:
 
 | Feature | Structure | Object |
@@ -212,7 +212,7 @@ A **destructor** is a special method named `*Destroy`. It runs automatically
 when the object is being destroyed, allowing you to perform any final cleanup
 (such as closing a file or releasing an external system resource).
 
-The asterisk `*` marks them as [special functions](060-functions.md#special-functions). When calling
+The asterisk `*` marks them as [special functions](070-functions.md#special-functions). When calling
 them explicitly or referring to them, write their names without `*`.
 
 ```dq
@@ -282,10 +282,10 @@ delete counter = nil // destroys the object, releases its storage, and clears th
 Forgetting to call `delete` leaves the object stranded in memory (a **memory
 leak**). On the other hand, calling `delete` while other variables still point
 to the object leaves those variables pointing to invalid memory, which is
-dangerous (see [dangling pointers](110-pointers.md#dangling-pointers)).
+dangerous (see [dangling pointers](140-pointers.md#dangling-pointers)).
 
 Global objects are not destroyed automatically when the program finishes. See
-[Memory Management and Autofree](130-memory-management-and-ownership.md) for
+[Memory Management and Autofree](160-memory-management-and-ownership.md) for
 details on transferring ownership, autofree array elements, and `ref autofree`
 parameters.
 
@@ -308,7 +308,7 @@ objects they point to are not destroyed.
 If an error or exception occurs inside a constructor, the object creation fails.
 Any fields and base parts that were already set up are cleaned up in reverse
 order, so half-constructed objects are never left behind. See
-[Exceptions and Error Handling](140-exceptions-and-error-handling.md).
+[Exceptions and Error Handling](170-exceptions-and-error-handling.md).
 
 ### Overloaded Constructors
 
@@ -959,7 +959,7 @@ An object method reference bundles two things together:
 When you assign a virtual method to an object method reference, DQ resolves the
 method implementation for that specific object at the time of assignment. The
 reference only borrows the object—it does not keep the object alive. See
-[Object Method References](060-functions.md#object-method-references) for a
+[Object Method References](070-functions.md#object-method-references) for a
 complete example.
 
 ## Organizing Object Code

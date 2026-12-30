@@ -49,9 +49,9 @@ var origin : SPoint = {} // both coordinates are zero
 A structure stores its fields directly in the variable that contains it.
 
 Structures cannot contain managed strings, dynamic arrays, object references, embedded objects,
-or aggregates with managed fields. Use an [object](120-objects-and-properties.md) when you need those fields.
+or aggregates with managed fields. Use an [object](150-objects-and-properties.md) when you need those fields.
 
-For short text stored inside a structure, use a fixed-storage [embedded string](070-strings-and-characters.md#embstrn-and-embstr-embedded-strings):
+For short text stored inside a structure, use a fixed-storage [embedded string](080-strings-and-characters.md#embstrn-and-embstr-embedded-strings):
 
 ```dq
 struct SProduct:
@@ -403,5 +403,5 @@ supported on unions.
 
 Use fixed-width fields and check `SizeOf` and `OffsetOf` when matching a C
 record or hardware interface. These queries, member access, and address-taking
-also work with unions. See [Attributes](180-attributes.md) and
-[C Interoperability](200-c-interoperability.md).
+also work with unions. See [Attributes](190-attributes.md) and
+[C Interoperability](220-c-interoperability.md).

@@ -38,7 +38,7 @@ PrintLn("{} = {:04X}", ["id", 255]) // prints id = 00FF
 ```
 
 Pass one value directly or group multiple values in a bracketed list. See
-[Text Formatting](../020-language/077-text-formatting.md) for widths, precision,
+[Text Formatting](../020-language/100-text-formatting.md) for widths, precision,
 number formats, escaping braces, and formatting error behavior.
 
 ## Buffering
@@ -49,5 +49,5 @@ the runtime; configure buffering before normal output begins.
 
 These functions use the shared stdout sink and formatter. For custom output
 sinks or building a string instead of printing, see
-[Text Formatting](../020-language/077-text-formatting.md) and
-[String Functions](../020-language/075-string-functions.md).
+[Text Formatting](../020-language/100-text-formatting.md) and
+[String Functions](../020-language/090-string-functions.md).

@@ -25,7 +25,7 @@ through the implicit `sys` runtime interface, so they need no explicit import.
 | --- | --- |
 | Process arguments, memory blocks, runtime helpers | [`sys`](015-sys.md) |
 | Console output | [`print`](020-print.md) |
-| Formatting and text helpers | [String Functions](../020-language/075-string-functions.md), [Text Formatting](../020-language/077-text-formatting.md) |
+| Formatting and text helpers | [String Functions](../020-language/090-string-functions.md), [Text Formatting](../020-language/100-text-formatting.md) |
 | Files, directories, paths | [`file`](040-file.md) |
 | JSON trees | [`json`](050-json.md) |
 | Native threads and channels | [`threads`](060-threads.md) |
@@ -38,7 +38,7 @@ through the implicit `sys` runtime interface, so they need no explicit import.
 
 A bare import is resolved through the compiler's package search roots. Add
 project packages with `--pkg_path` or `pkg_path` in a `.dqproj` file. Later
-roots take precedence. See [Modules and Packages](../020-language/170-modules-and-packages.md#package-search)
+roots take precedence. See [Modules and Packages](../020-language/210-modules-and-packages.md#package-search)
 for identity and lookup rules.
 
 Packages can depend on native libraries and platform APIs. For example,

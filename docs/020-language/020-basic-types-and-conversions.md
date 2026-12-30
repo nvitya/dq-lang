@@ -42,19 +42,19 @@ endfunc
 
 | Form | Purpose | Chapter |
 | --- | --- | --- |
-| `str`, `rostr`, `strslice`, `embstr(N)` | Text with different storage and borrowing rules. | [Character and String Types](070-strings-and-characters.md) |
-| `[N]T`, `[*]T`, `[]T` | Fixed arrays, dynamic arrays, borrowed array views. | [Arrays](080-arrays-and-slices.md) |
-| `enum` | A distinct set of named values. | [Enumerations](090-enumerations.md) |
-| `struct`, `union` | Direct field storage or overlapping field storage. | [Structures and Unions](100-structures-and-unions.md) |
-| `^T` | An address pointing to a `T`. | [Pointers](110-pointers.md) |
-| `object`, `Object` | Object reference types; `Object` is the common object base type. | [Objects](120-objects-and-properties.md) |
-| `func(...)` | A function reference with a particular signature. | [Functions](060-functions.md#function-references) |
-| `varargs` | A parameter that borrows a list of typed arguments. | [varargs](150-anyvalue.md#varargs) |
-| `anyvalue` | One stored value with its kind. | [anyvalue](150-anyvalue.md#anyvalue) |
+| `str`, `rostr`, `strslice`, `embstr(N)` | Text with different storage and borrowing rules. | [Character and String Types](080-strings-and-characters.md) |
+| `[N]T`, `[*]T`, `[]T` | Fixed arrays, dynamic arrays, borrowed array views. | [Arrays](110-arrays-and-slices.md) |
+| `enum` | A distinct set of named values. | [Enumerations](120-enumerations.md) |
+| `struct`, `union` | Direct field storage or overlapping field storage. | [Structures and Unions](130-structures-and-unions.md) |
+| `^T` | An address pointing to a `T`. | [Pointers](140-pointers.md) |
+| `object`, `Object` | Object reference types; `Object` is the common object base type. | [Objects](150-objects-and-properties.md) |
+| `func(...)` | A function reference with a particular signature. | [Functions](070-functions.md#function-references) |
+| `varargs` | A parameter that borrows a list of typed arguments. | [varargs](180-varargs-and-anyvalue.md#varargs) |
+| `anyvalue` | One stored value with its kind. | [anyvalue](180-varargs-and-anyvalue.md#anyvalue) |
 
 `autofree T` qualifies object-reference and pointer types with automatic cleanup;
 it does not change the underlying pointer representation. See
-[Memory Management and Autofree](130-memory-management-and-ownership.md).
+[Memory Management and Autofree](160-memory-management-and-ownership.md).
 
 ## Type Aliases
 
@@ -84,7 +84,7 @@ var real : float64 = small
 
 A destination does not retroactively widen the operands of an expression. The
 literal typing, calculation width, and signedness rules are explained in detail
-in [Literals and Integer Promotion](045-literals-and-integer-promotion.md).
+in [Literals and Integer Promotion](050-literals-and-integer-promotion.md).
 
 Floating-point values do not implicitly convert to integers. Use `Round`, `Floor`,
 `Ceil`, or `Trunc` to choose the rounding operation:
@@ -118,7 +118,7 @@ Perform character arithmetic on its integer code, for example
 `char(ch.ord + 1)`.
 
 Enums use `Ord`, `.ord`, `FromOrd`, and `TryFromOrd`; ordinary integer casts do
-not bypass enum membership checks. See [Enumerations](090-enumerations.md).
+not bypass enum membership checks. See [Enumerations](120-enumerations.md).
 
 Integer/address and unrelated pointer conversions require explicit casts.
 Converting an address does not establish its lifetime, alignment, or ownership.

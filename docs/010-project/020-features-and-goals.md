@@ -76,7 +76,7 @@ behavior understandable.
 - String and array methods called on the value, such as `text.IndexOf("word")` and
   `text.StartsWith("prefix")`, keeping text operations easy to discover and read.
 
-See [String Functions](../020-language/075-string-functions.md) for DQ's string
+See [String Functions](../020-language/090-string-functions.md) for DQ's string
 properties and methods.
 
 ## Some Distinctive DQ Design Choices
@@ -130,7 +130,7 @@ as `temperature`. Object methods can access their members without repeating a
 while retaining clear declarations and boundaries.
 
 See [Basic Syntax](../020-language/010-basic-syntax.md) and
-[Functions](../020-language/060-functions.md).
+[Functions](../020-language/070-functions.md).
 
 ## Expressions That Say What They Mean
 
@@ -174,7 +174,7 @@ references must not outlive their storage, and manually allocated objects need
 an owner or an explicit release. DQ's raw pointers and manual allocation do not
 provide a general memory-safety guarantee.
 
-See [Memory Management and Autofree](../020-language/130-memory-management-and-ownership.md).
+See [Memory Management and Autofree](../020-language/160-memory-management-and-ownership.md).
 
 ## Objects and Error Handling for Application Code
 
@@ -194,8 +194,8 @@ On supported hosted targets, unwind tables provide zero-cost exception handling:
 normal calls do not need an extra exception check. Throwing and handling an
 exception still involves runtime work.
 
-See [Objects and Properties](../020-language/120-objects-and-properties.md) and
-[Exceptions and Error Handling](../020-language/140-exceptions-and-error-handling.md).
+See [Objects and Properties](../020-language/150-objects-and-properties.md) and
+[Exceptions and Error Handling](../020-language/170-exceptions-and-error-handling.md).
 
 ## Modules and a Short Build Workflow
 
@@ -213,7 +213,7 @@ The aim is a short edit–run cycle with the checks of a compiled language.
 Compilation time and execution speed depend on the program and build settings;
 using LLVM is a foundation for optimization, not a guarantee about benchmarks.
 
-See [Modules and Packages](../020-language/170-modules-and-packages.md) and
+See [Modules and Packages](../020-language/210-modules-and-packages.md) and
 [Compiler and Tools](../030-compiler/index.md).
 
 ## Native Libraries and Embedded Targets
@@ -227,7 +227,7 @@ targets. The same language can serve application and embedded development, but
 the available runtime facilities differ: a bare-metal program needs its own
 platform support, and not every target supports exceptions or every package.
 
-See [C Interoperability](../020-language/200-c-interoperability.md) and
+See [C Interoperability](../020-language/220-c-interoperability.md) and
 [Targets and Cross-Compilation](../030-compiler/070-targets-and-cross-compilation.md).
 
 ## Goals and Current Scope

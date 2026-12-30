@@ -132,5 +132,5 @@ in doubt. Keep `.dqbuild` out of source control; packages are distributed as
 source, and generated interfaces are specific to a compiler/build context.
 
 The compiler also tracks textual include and `#srcdep` inputs. For source-level
-visibility and reexport rules, see [Modules and Packages](../020-language/170-modules-and-packages.md).
+visibility and reexport rules, see [Modules and Packages](../020-language/210-modules-and-packages.md).
 Contributor details are in [Module and Interface Internals](../090-appendices/031-module-and-interface-internals.md).

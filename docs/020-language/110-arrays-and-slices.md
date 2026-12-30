@@ -109,7 +109,7 @@ Fixed arrays store their elements directly with the variable or containing
 structure. For arrays of `autofree` elements, assignment first frees the
 destination's previous objects, then transfers each source element and sets the
 source elements to `nil`. Assigning an array to itself leaves it unchanged. See the
-[automatic cleanup rules](130-memory-management-and-ownership.md#arrays).
+[automatic cleanup rules](160-memory-management-and-ownership.md#arrays).
 
 ## Dynamic Arrays
 
@@ -284,7 +284,7 @@ endfunc
 Dynamic-array parameters require a reference mode; `names : [*]str` by value
 is not supported. A `ref` parameter can resize the array or replace the caller's
 array variable. Other parameter modes and their read/write restrictions are
-explained in [Functions](060-functions.md#parameter-modes).
+explained in [Functions](070-functions.md#parameter-modes).
 
 ## Iteration
 
@@ -731,5 +731,5 @@ before accessing an element's fields or calling its methods.
 
 Copying a range of `autofree` elements and calling `.Clone()` are not supported,
 because two separate arrays must not automatically free the same objects. See
-the [automatic cleanup rules](130-memory-management-and-ownership.md#arrays)
+the [automatic cleanup rules](160-memory-management-and-ownership.md#arrays)
 for more details.

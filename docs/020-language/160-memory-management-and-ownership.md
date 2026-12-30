@@ -17,9 +17,9 @@ never released) and dangling references (references to storage that no longer
 exists).
 
 For object construction and destructors, see
-[Creating and Destroying Objects](120-objects-and-properties.md#creating-and-destroying-objects).
+[Creating and Destroying Objects](150-objects-and-properties.md#creating-and-destroying-objects).
 For the lifetime of an address, see
-[Allocation and Lifetime](110-pointers.md#allocation-and-lifetime).
+[Allocation and Lifetime](140-pointers.md#allocation-and-lifetime).
 
 ## Choosing Storage and Cleanup
 
@@ -510,7 +510,7 @@ var next : autofree OTask = tasks.Pop() // next now owns the removed task
 
 Use `for item : ref in tasks` to replace array elements in place. The reference
 keeps the element's autofree type, so replacement frees the previous object.
-See [Dynamic Array `autofree` Elements](080-arrays-and-slices.md#dynamic-array-autofree-elements)
+See [Dynamic Array `autofree` Elements](110-arrays-and-slices.md#dynamic-array-autofree-elements)
 for more examples.
 
 #### Array Copying Restrictions

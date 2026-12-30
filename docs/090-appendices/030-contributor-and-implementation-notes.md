@@ -106,7 +106,7 @@ the repository. It is not another specification: follow the
 - Use explicit types where they clarify an example; follow the [declaration rules](../020-language/030-variables-constants-references-and-scope.md) for inference.
 - Use `str` for owned text, `rostr`, `strslice` for read-only borrowed text, and
   `embstr(N)` only for fixed C-compatible storage.
-- Use double quotes for text. A one-character literal in single quotes denotes a character; see [Character and String Types](../020-language/070-strings-and-characters.md).
+- Use double quotes for text. A one-character literal in single quotes denotes a character; see [Character and String Types](../020-language/080-strings-and-characters.md).
 - Use lowercase Boolean operators and uppercase integer/bitwise word operators.
 - Prefer `use print` and `PrintLn` for repository examples over raw `printf`.
 

@@ -27,7 +27,7 @@ time and the corresponding shared libraries at runtime. For cross targets, the
 libraries must match the target ABI and be available in the selected sysroot or
 linker search paths.
 
-Use [C Interoperability](../020-language/200-c-interoperability.md) when adding
+Use [C Interoperability](../020-language/220-c-interoperability.md) when adding
 bindings, and [Project Files](../030-compiler/050-project-files.md) for explicit
 linker inputs. For networking applications, start with the higher-level
 [`nanonet`](070-nanonet.md) package.

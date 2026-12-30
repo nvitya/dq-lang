@@ -52,25 +52,25 @@ nav:
       - Basic Types and Conversions: 020-language/020-basic-types-and-conversions.md
       - Variables, Constants, References, and Scope: 020-language/030-variables-constants-references-and-scope.md
       - Expressions and Operators: 020-language/040-expressions-and-operators.md
-      - Literals and Integer Promotion: 020-language/045-literals-and-integer-promotion.md
-      - Statements and Control Flow: 020-language/050-statements-and-control-flow.md
-      - Functions: 020-language/060-functions.md
-      - Character and String Types: 020-language/070-strings-and-characters.md
-      - String Functions: 020-language/075-string-functions.md
-      - Text Formatting: 020-language/077-text-formatting.md
-      - Arrays and Slices: 020-language/080-arrays-and-slices.md
-      - Enumerations: 020-language/090-enumerations.md
-      - Structures and Unions: 020-language/100-structures-and-unions.md
-      - Pointers: 020-language/110-pointers.md
-      - Objects and Properties: 020-language/120-objects-and-properties.md
-      - Memory Management and Autofree: 020-language/130-memory-management-and-ownership.md
-      - Exceptions and Error Handling: 020-language/140-exceptions-and-error-handling.md
-      - varargs and anyvalue: 020-language/150-anyvalue.md
-      - Modules and Packages: 020-language/170-modules-and-packages.md
-      - Attributes: 020-language/180-attributes.md
-      - Compiler Directives: 020-language/190-compiler-directives.md
-      - C Interoperability: 020-language/200-c-interoperability.md
-      - Assembly Functions: 020-language/210-assembly-functions.md
+      - Literals and Integer Promotion: 020-language/050-literals-and-integer-promotion.md
+      - Statements and Control Flow: 020-language/060-statements-and-control-flow.md
+      - Functions: 020-language/070-functions.md
+      - Character and String Types: 020-language/080-strings-and-characters.md
+      - String Functions: 020-language/090-string-functions.md
+      - Text Formatting: 020-language/100-text-formatting.md
+      - Arrays and Slices: 020-language/110-arrays-and-slices.md
+      - Enumerations: 020-language/120-enumerations.md
+      - Structures and Unions: 020-language/130-structures-and-unions.md
+      - Pointers: 020-language/140-pointers.md
+      - Objects and Properties: 020-language/150-objects-and-properties.md
+      - Memory Management and Autofree: 020-language/160-memory-management-and-ownership.md
+      - Exceptions and Error Handling: 020-language/170-exceptions-and-error-handling.md
+      - varargs and anyvalue: 020-language/180-varargs-and-anyvalue.md
+      - Attributes: 020-language/190-attributes.md
+      - Compiler Directives: 020-language/200-compiler-directives.md
+      - Modules and Packages: 020-language/210-modules-and-packages.md
+      - C Interoperability: 020-language/220-c-interoperability.md
+      - Assembly Functions: 020-language/230-assembly-functions.md
   - DQ Compiler and Tools:
       - DQ Compiler and Tools: 030-compiler/index.md
       - Compiler and Tool Overview: 030-compiler/010-compiler-and-tool-overview.md

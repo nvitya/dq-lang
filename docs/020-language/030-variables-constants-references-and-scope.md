@@ -35,7 +35,7 @@ uses. A function result must likewise be assigned on every normal exit path.
 
 Sized embedded strings are initialized automatically: `var s : embstr(32)`
 starts empty and can be read or appended to immediately. See
-[Embedded Strings](070-strings-and-characters.md#embstrn-and-embstr-embedded-strings).
+[Embedded Strings](080-strings-and-characters.md#embstrn-and-embstr-embedded-strings).
 
 Global storage is zero/default-initialized before program startup. Types with
 managed lifetimes, including dynamic arrays and autofree references, have their
@@ -44,7 +44,7 @@ when the intended value matters. `{}` explicitly zero/default-initializes a
 supported aggregate such as a structure or fixed array.
 
 Object fixed storage uses `<-` rather than `=`; see
-[Objects and Properties](120-objects-and-properties.md#creating-and-destroying-objects).
+[Objects and Properties](150-objects-and-properties.md#creating-and-destroying-objects).
 
 ### Marking a variable as initialized
 
@@ -94,11 +94,11 @@ array notation `[?]T` infers a fixed array's length, not its element type.
 For local variables initialized by `new` or `TryCast(...)`, the type annotation
 can be omitted entirely. For example, `var child = TryCast(OChild, base)` infers
 `OChild` from the first argument and creates an ordinary reference without `autofree`.
-See [Checked Object Casts](120-objects-and-properties.md#converting-references-with-trycast).
+See [Checked Object Casts](150-objects-and-properties.md#converting-references-with-trycast).
 
 `new autofree T` provides a shorthand for declaring an autofree variable;
 ordinary `?` inference does not add `autofree`. See
-[Memory Management and Autofree](130-memory-management-and-ownership.md).
+[Memory Management and Autofree](160-memory-management-and-ownership.md).
 
 ## Local References
 
@@ -108,7 +108,7 @@ valid throughout the alias's use. A reference is not a nullable pointer value.
 
 A reference cannot extend the lifetime of a local, a temporary, an array element,
 or a property result. Function reference parameter modes are described in
-[Functions](060-functions.md#parameter-modes).
+[Functions](070-functions.md#parameter-modes).
 
 ## Constants
 
@@ -134,7 +134,7 @@ Restricted `?` inference follows the variable rules and does not remove the
 constant-expression requirement; a grouped `const(Type)` header cannot use `?`.
 
 `FirstInt`, `FirstUint`, `FirstFloat`, and `FirstBool` provide optional constant
-fallbacks; see [Compiler Directives](190-compiler-directives.md#optional-constants).
+fallbacks; see [Compiler Directives](200-compiler-directives.md#optional-constants).
 
 ## Parameterized Expressions with `constexpr`
 
@@ -195,7 +195,7 @@ entry carries the address of global storage, which the linker resolves.
 Declare a `constexpr` at module scope or inside a function. Module declarations
 follow the usual visibility rules. Public declarations can be imported, aliased,
 selected with `only`, or reexported. Names in the body resolve where the
-expression is declared. See [Modules and Packages](170-modules-and-packages.md).
+expression is declared. See [Modules and Packages](210-modules-and-packages.md).
 
 ## Lexical Scope and Declaration Order
 
@@ -221,6 +221,6 @@ method-local `use` makes them available. Type names remain available for type
 annotations and casts.
 
 Object members have `public`, `protected`, and `private` visibility; their rules
-are in [Objects and Properties](120-objects-and-properties.md#member-visibility).
-See [Modules and Packages](170-modules-and-packages.md) for import aliases,
+are in [Objects and Properties](150-objects-and-properties.md#member-visibility).
+See [Modules and Packages](210-modules-and-packages.md) for import aliases,
 merged symbols, and reexports.

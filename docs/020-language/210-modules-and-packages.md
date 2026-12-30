@@ -271,7 +271,7 @@ project file, write `pkg = 'board:../boards/adcif'`. See
 [package lookup](../030-compiler/050-project-files.md#package-lookup) for path
 anchoring and validation rules.
 
-These same package search paths configure [include discovery](190-compiler-directives.md#include)
+These same package search paths configure [include discovery](200-compiler-directives.md#include)
 for `#include "package/file.dqi"`; projects do not need a separate include-directory
 list. The project-file `pkg_path` setting likewise applies to both module
 imports and package-qualified includes. Explicit `pkg` mappings apply to both
@@ -351,7 +351,7 @@ as `use socket, sys`, `use .`, or `use *`.
 
 Because this feature specifically controls name resolution inside object
 methods, its full description, rules, and practical examples are documented in
-[Objects and Properties](120-objects-and-properties.md#method-local-use).
+[Objects and Properties](150-objects-and-properties.md#method-local-use).
 
 ## Interface Loading and Cycles
 

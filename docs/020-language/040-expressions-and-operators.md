@@ -61,9 +61,9 @@ pointers are separate categories; they are not implicitly treated as numbers.
 | `mod` | Two integers | Common integer type | Nonnegative modulo, including with a negative divisor. |
 
 `+` also concatenates compatible text into a `str`; see
-[String Functions](075-string-functions.md#text-operators).
+[String Functions](090-string-functions.md#text-operators).
 Typed pointers support separate address arithmetic described in
-[Pointers](110-pointers.md#pointer-arithmetic-and-indexing).
+[Pointers](140-pointers.md#pointer-arithmetic-and-indexing).
 
 ### Numeric Result Types
 
@@ -159,7 +159,7 @@ Compatible pointers and object references support identity comparisons with
 `==` and `<>`, including comparison with `nil`; this does not compare pointed-to
 contents. Compatible text values support equality and ordering by unsigned byte
 value, with a shorter prefix coming first. Different string types can be
-compared; see [String Comparison](075-string-functions.md#string-comparison).
+compared; see [String Comparison](090-string-functions.md#string-comparison).
 General array sequence equality is not implicit. Dynamic arrays and slices can
 be compared with `[]` to test emptiness.
 
@@ -214,7 +214,7 @@ Signed operands are sign-extended; unsigned operands are zero-extended.
 A non-negative whole-number literal starts as native `uint` (or `uint64` if it
 exceeds 32 bits on a 32-bit target); unary negation and subtraction switch the
 calculation mode to signed `int` (or `int64`). See
-[Literals and Integer Promotion](045-literals-and-integer-promotion.md) for the
+[Literals and Integer Promotion](050-literals-and-integer-promotion.md) for the
 complete rules.
 
 ```dq
@@ -360,8 +360,8 @@ var second : ^int = first[1] // points to values[1]
 var value : int = second^   // 20
 ```
 
-See [Pointers](110-pointers.md) for address arithmetic and lifetime rules, and
-[Arrays and Slices](080-arrays-and-slices.md) for element access and slicing.
+See [Pointers](140-pointers.md) for address arithmetic and lifetime rules, and
+[Arrays and Slices](110-arrays-and-slices.md) for element access and slicing.
 
 ## Explicit Conversion and Runtime Type Tests
 
@@ -371,7 +371,7 @@ comparison-level operator. Parenthesize its result before further operations.
 
 `value is OType` tests an object's runtime type and returns `false` for `nil`.
 `TryCast(TargetType, value)` performs a checked object cast; see
-[Objects and Properties](120-objects-and-properties.md#runtime-type-tests-and-casts).
+[Objects and Properties](150-objects-and-properties.md#runtime-type-tests-and-casts).
 A cast does not validate an arbitrary pointer, encoding, or enum ordinal.
 
 ## Inline Conditional
@@ -476,7 +476,7 @@ endfunc
 This explicitly orders the two updates instead of depending on the argument
 evaluation order in `Subtract(Next(counter), Next(counter))`. Reference
 parameters such as `ref int` are described in
-[Functions](060-functions.md#parameter-modes).
+[Functions](070-functions.md#parameter-modes).
 
 Built-ins such as `Len`, `SizeOf`, `OffsetOf`, `Ord`, `Round`, `Defined`, and
 `FirstInt` use call-like syntax but follow their own type and constant-expression
@@ -490,7 +490,7 @@ var rounded : int = Round(3 / 2)    // 2
 ```
 
 `SizeOf` accepts a type name as shown here, while an ordinary value parameter
-expects a value expression. [Compiler Directives](190-compiler-directives.md)
+expects a value expression. [Compiler Directives](200-compiler-directives.md)
 explains compile-time existence tests and optional constants.
 
 ## Associativity

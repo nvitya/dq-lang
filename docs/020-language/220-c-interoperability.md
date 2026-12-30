@@ -119,7 +119,7 @@ endfunc
 This prints `value = 42`. Here `%d` expects a C `int`, so the argument is
 `int32`. DQ cannot verify the types expected by a C format string. Extra
 arguments follow the target's C argument-promotion rules. DQ formatters take a
-[`varargs`](150-anyvalue.md#varargs) parameter that carries the type of each value.
+[`varargs`](180-varargs-and-anyvalue.md#varargs) parameter that carries the type of each value.
 
 ## Callbacks
 
@@ -223,7 +223,7 @@ int32_t Add(int32_t left, int32_t right);
 The C and DQ files must be compiled for the same target and linked together.
 The export attribute supplies the symbol name; it does not itself build a
 shared library or arrange runtime initialization for a C-owned entry point. See
-[Attributes](180-attributes.md#linkage-and-placement) for exported globals and
+[Attributes](190-attributes.md#linkage-and-placement) for exported globals and
 symbol retention.
 
 Avoid letting a DQ exception cross a native call boundary unless that interface
@@ -250,8 +250,8 @@ packing a normally aligned record changes its layout.
 
 A union gives several fields the same storage without remembering which one
 was written. Ensure the selected field contains a valid value before reading
-it. See [Structures and Unions](100-structures-and-unions.md) and
-[Attributes](180-attributes.md).
+it. See [Structures and Unions](130-structures-and-unions.md) and
+[Attributes](190-attributes.md).
 
 ## Buffer and String Details
 
@@ -267,7 +267,7 @@ known.
 
 `rostr` also converts to `^char` in C variadic arguments, such as a `%s`
 argument to `printf`. Neither this conversion nor `.pchar` extends the source
-lifetime. See [Conversions and Borrowed Lifetimes](070-strings-and-characters.md#conversions-and-borrowed-lifetimes).
+lifetime. See [Conversions and Borrowed Lifetimes](080-strings-and-characters.md#conversions-and-borrowed-lifetimes).
 
 ## WebAssembly Imports
 

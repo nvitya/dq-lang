@@ -161,6 +161,6 @@ wasmtime app.wasm
 
 For a browser or another custom embedding, `wasm32-bare` produces an object by
 default. Supply the embedding's link options and imports explicitly. See
-[C Interoperability](../020-language/200-c-interoperability.md#webassembly-imports)
+[C Interoperability](../020-language/220-c-interoperability.md#webassembly-imports)
 for import declarations, and `examples/wasm`, `examples/wasm_webgl`, and
 `examples/wasm_gpu` in the repository for integration examples.

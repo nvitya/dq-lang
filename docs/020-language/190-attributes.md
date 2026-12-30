@@ -130,7 +130,7 @@ endfunc
 
 Native code can refer to `dq_counter` and `ReadCounter` using the corresponding
 C declarations. Match the types and calling convention described in
-[C Interoperability](200-c-interoperability.md).
+[C Interoperability](220-c-interoperability.md).
 
 `[[used]]` retains a function or global value even when ordinary DQ code does
 not refer to it. Use it for names reached through assembly, a linker script,
@@ -156,7 +156,7 @@ endstruct
 Use packed layout only when the file format, hardware, or external declaration
 requires it. Packed fields may be unaligned. Check `SizeOf` and `OffsetOf`
 instead of assuming a particular layout, and choose alignment values supported
-by the target. See [Structures and Unions](100-structures-and-unions.md#structure-field-alignment-and-padding).
+by the target. See [Structures and Unions](130-structures-and-unions.md#structure-field-alignment-and-padding).
 
 ## Volatile and Register Access
 
@@ -250,8 +250,8 @@ could not apply. An attribute cannot bypass a language rule: for example, an
 
 Some combinations have additional restrictions. `weak` requires a module-level
 definition; assembly functions have the combinations described in
-[Assembly Functions](210-assembly-functions.md). Access restrictions apply to
+[Assembly Functions](230-assembly-functions.md). Access restrictions apply to
 reads and writes individually, so an operation such as `+=` requires both.
 
 For object method attributes, see
-[Inheritance and Virtual Dispatch](120-objects-and-properties.md#virtual-methods).
+[Inheritance and Virtual Dispatch](150-objects-and-properties.md#virtual-methods).

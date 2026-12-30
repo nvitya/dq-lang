@@ -175,7 +175,7 @@ var a : [3]int = [10, 20, 30]
 PrintLn("first={}, count={}", [a[0], a.length]) // = "first=10, count=3"
 ```
 
-For a stored [`anyvalue`](150-anyvalue.md#anyvalue), pass a value read with an accessor
+For a stored [`anyvalue`](180-varargs-and-anyvalue.md#anyvalue), pass a value read with an accessor
 such as `AsInt` or `AsText`.
 
 ### Forwarding Arguments
@@ -469,7 +469,7 @@ The same placeholders and `varargs` argument syntax work with each API:
 | [`Format(fmt, args)`](#format) | A new `str` | Implicit `sys`; requires dynamic-string support |
 | [`.AddFmt(fmt, args)` on `str`](#addfmt) | Appends to a dynamic string | Requires dynamic-string support |
 | [`.AddFmt(fmt, args)` on `embstr`](#addfmt) | Appends to a fixed buffer | Works without dynamic-string support |
-| [`.SetFmt(fmt, args)`](075-string-functions.md#setfmt) | Replaces the contents of a `str` or `embstr` | Works without dynamic-string support for `embstr` |
+| [`.SetFmt(fmt, args)`](090-string-functions.md#setfmt) | Replaces the contents of a `str` or `embstr` | Works without dynamic-string support for `embstr` |
 | [`Exception(fmt, args)`](#exception-messages) | Exception message | Requires exception support |
 
 The `fmt` parameter is `strslice`: literals, `str`, `rostr`, `embstr`, and
@@ -597,7 +597,7 @@ if i < 1:
 endif
 ```
 
-See [Exceptions and Error Handling](140-exceptions-and-error-handling.md) for
+See [Exceptions and Error Handling](170-exceptions-and-error-handling.md) for
 raising, catching, and inspecting exceptions.
 
 ## Argument and Error Rules

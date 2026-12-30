@@ -57,7 +57,7 @@ low-level runtime modules that must control their own dependencies.
 | Dynamic strings | Enabled | Disabled | `--dynstrings` / `--no-dynstrings`, or `dynstrings` in a project. |
 
 The compiler defines `EXCEPTIONS` and `DYNSTRINGS` only when the corresponding
-feature is enabled. Use [conditional compilation](../020-language/190-compiler-directives.md#conditional-compilation)
+feature is enabled. Use [conditional compilation](../020-language/200-compiler-directives.md#conditional-compilation)
 for code that needs both configurations.
 
 With exceptions disabled, `try`, `except`, `finally`, and `raise` are rejected.
@@ -80,7 +80,7 @@ dq-run app.dq
 ```
 
 The second command chooses those flags when no compiler options are supplied.
-See [Exceptions and Error Handling](../020-language/140-exceptions-and-error-handling.md)
+See [Exceptions and Error Handling](../020-language/170-exceptions-and-error-handling.md)
 for handlers and cleanup. Signal/access-violation conversion has platform and
 optimization limitations documented in
 [Exceptions and Backtraces](../090-appendices/032-exceptions-and-backtraces.md).

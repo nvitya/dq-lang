@@ -157,7 +157,7 @@ so assignment changes the array. An existing variable or an explicit element
 type can also be used. The source must be an addressable array value.
 
 Do not resize a dynamic array while a reference iteration variable is in use;
-its element addresses can become invalid. See [Arrays and Slices](080-arrays-and-slices.md).
+its element addresses can become invalid. See [Arrays and Slices](110-arrays-and-slices.md).
 
 ## Return Values
 
@@ -199,7 +199,7 @@ It starts at zero, which is also the returned value for an empty slice.
 Assigning `result` does not exit the function; the loop keeps adding to it
 until all elements have been visited, and `endfunc` returns the total.
 Every normal exit of a value-returning function must have a valid result;
-see [Functions](060-functions.md).
+see [Functions](070-functions.md).
 
 ## `*Main()` Exit Status
 
@@ -240,7 +240,7 @@ This application exits with status `2`; `Exit` does not return to its caller.
 `try`, `except`, `finally`, and `raise` transfer control when an operation fails.
 `finally` runs on normal exit as well as `return`, `break`, `continue`, and
 exception propagation. The full rules and examples are in
-[Exceptions and Error Handling](140-exceptions-and-error-handling.md).
+[Exceptions and Error Handling](170-exceptions-and-error-handling.md).
 
 ## Method-Local Use
 
@@ -248,4 +248,4 @@ Object methods may use `use .`, `use *`, or imported module namespaces to opt
 outside variables, constants, and functions into unqualified lookup. This is a
 restricted method feature, not a general import statement for arbitrary
 function bodies. See
-[Objects and Properties](120-objects-and-properties.md#method-local-use).
+[Objects and Properties](150-objects-and-properties.md#method-local-use).

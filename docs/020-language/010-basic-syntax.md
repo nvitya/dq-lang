@@ -31,8 +31,8 @@ Use descriptive names; the language does not require a particular naming prefix.
 
 A `.dq` file is a source module. `.dqh` files conventionally hold public header
 fragments and `.dqi` files hold other included fragments. Textual includes are
-explained in [Compiler Directives](190-compiler-directives.md); module imports
-are explained in [Modules and Packages](170-modules-and-packages.md).
+explained in [Compiler Directives](200-compiler-directives.md); module imports
+are explained in [Modules and Packages](210-modules-and-packages.md).
 
 ## Statements, Whitespace, and Blocks
 
@@ -105,11 +105,11 @@ var message : str = """
 You can use either triple double quotes or triple single quotes. The text has
 no extra empty line at the start or end. DQ removes the spaces used to line up
 the text with the closing quotes and keeps any extra indentation. Escape sequences
-still work. See [Multiline Text](070-strings-and-characters.md#multiline-text)
+still work. See [Multiline Text](080-strings-and-characters.md#multiline-text)
 for examples showing the resulting text.
 For character and string representations, see
-[Character and String Types](070-strings-and-characters.md). Byte and Unicode
-operations are described in [String Functions](075-string-functions.md).
+[Character and String Types](080-strings-and-characters.md). Byte and Unicode
+operations are described in [String Functions](090-string-functions.md).
 
 ## Declarations and Expressions
 
@@ -128,5 +128,5 @@ Read more about operators and expressions in the chapter [Expressions and Operat
 
 `[[...]]` attaches attributes to declarations. `#` starts compiler directives,
 including conditional compilation and source inclusion. They have different
-roles from executable statements; see [Attributes](180-attributes.md) and
-[Compiler Directives](190-compiler-directives.md).
+roles from executable statements; see [Attributes](190-attributes.md) and
+[Compiler Directives](200-compiler-directives.md).

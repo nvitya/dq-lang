@@ -326,7 +326,7 @@ handling the exception there.
 `finally` also runs when `return`, `break`, or `continue` leaves the protected
 block. It is useful for an explicit action such as restoring a setting or
 releasing an external resource. For objects owned by your code, prefer
-[automatic cleanup](130-memory-management-and-ownership.md): local autofree variables,
+[automatic cleanup](160-memory-management-and-ownership.md): local autofree variables,
 managed values, and embedded objects already clean themselves up during exception
 propagation.
 
@@ -476,5 +476,5 @@ WASI does not support DQ exceptions.
 
 Runtime checks still apply when exception handling is disabled, but failures
 cannot be recovered with DQ handlers in that configuration. See
-[Compiler Directives](190-compiler-directives.md) and
+[Compiler Directives](200-compiler-directives.md) and
 [Runtime and Program Execution](../030-compiler/015-runtime-and-program-execution.md).

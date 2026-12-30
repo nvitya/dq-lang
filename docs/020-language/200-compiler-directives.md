@@ -181,7 +181,7 @@ for exception support.
 ```
 
 Single quotes are also accepted. Use an include for a source fragment; use
-[`use`](170-modules-and-packages.md) when you want a module with its own public
+[`use`](210-modules-and-packages.md) when you want a module with its own public
 interface and namespace.
 
 Include paths support the same compile-time string interpolation as ordinary
@@ -258,7 +258,7 @@ func zlibVersion() -> ^char [[external]] ..
 ```
 
 The library must be installed and available to the target's linker. See
-[C Interoperability](200-c-interoperability.md#linking-and-native-ownership)
+[C Interoperability](220-c-interoperability.md#linking-and-native-ownership)
 for the full example and setup links.
 
 ## Existence Tests and Defined

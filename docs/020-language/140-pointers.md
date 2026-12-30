@@ -489,7 +489,7 @@ delete point = nil // release the allocation and clear this variable
 Other pointers to the same allocation become invalid after `delete`; they are
 not cleared automatically. To release an allocation automatically when leaving
 a scope, use `autofree ^T`. See
-[Memory Management and Autofree](130-memory-management-and-ownership.md).
+[Memory Management and Autofree](160-memory-management-and-ownership.md).
 
 Pointers into local variables or fixed arrays are valid only while that storage
 exists. Resizing a dynamic array or growing or changing a string's storage can

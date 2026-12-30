@@ -97,7 +97,7 @@ before reading or writing when the caller may have supplied `nil`.
 descriptors are passed by value. A normal object/pointer parameter borrows an
 autofree variable; `ref` parameters preserve its `autofree` qualification
 exactly. Autofree type restrictions are in
-[Memory Management and Autofree](130-memory-management-and-ownership.md).
+[Memory Management and Autofree](160-memory-management-and-ownership.md).
 
 ## Default Arguments
 
@@ -166,7 +166,7 @@ endfunc
 
 This prints `answer: 42`. The extra arguments follow the target's C calling
 convention, including its argument promotions. DQ cannot check that their types
-match the format string; see [C Interoperability](200-c-interoperability.md).
+match the format string; see [C Interoperability](220-c-interoperability.md).
 
 A major limitation of C-style variable arguments is forwarding: a function
 cannot simply pass its unnamed arguments on to another variadic function.
@@ -192,8 +192,8 @@ endfunc
 This prints `answer: 42`. The caller groups several values in brackets. A
 single value can be supplied directly, and `[]` supplies an empty list. `Log`
 forwards the list to `PrintLn`. The values remain available throughout the
-call, including calls made by `Log`. See [Reading Arguments Manually](150-anyvalue.md#reading-arguments-manually)
-for an example using `OVarArgReader`. See [Text Formatting](077-text-formatting.md) for
+call, including calls made by `Log`. See [Reading Arguments Manually](180-varargs-and-anyvalue.md#reading-arguments-manually)
+for an example using `OVarArgReader`. See [Text Formatting](100-text-formatting.md) for
 supported values.
 
 ## Function References
@@ -271,7 +271,7 @@ Keep the object alive for every call through the reference; storing its method
 does not extend the object's lifetime. A virtual method's implementation is
 resolved for that object when the reference is assigned. Pointer casts to
 `of object` references are not supported. See
-[Objects and Properties](120-objects-and-properties.md#object-method-references).
+[Objects and Properties](150-objects-and-properties.md#object-method-references).
 
 ## Local Subfunctions
 
@@ -369,7 +369,7 @@ The runtime function `dq_module_init()` calls the modules' `*ModuleInit()`
 functions once, in `use` dependency order: a used module is initialized before
 the module that uses it. There is no module finalization; this example releases
 the object explicitly with `delete settings`. See
-[Modules and Packages](170-modules-and-packages.md).
+[Modules and Packages](210-modules-and-packages.md).
 
 For how to define `*Create` and `*Destroy`, including how they work with
-inheritance, see [Constructors and Destructors](120-objects-and-properties.md#constructors-and-destructors).
+inheritance, see [Constructors and Destructors](150-objects-and-properties.md#constructors-and-destructors).

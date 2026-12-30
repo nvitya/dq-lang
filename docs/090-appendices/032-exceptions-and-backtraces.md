@@ -1,7 +1,7 @@
 # Exceptions and Backtraces
 
 > Contributor implementation note: source-level guarantees are defined in
-> [Exceptions and Error Handling](../020-language/140-exceptions-and-error-handling.md).
+> [Exceptions and Error Handling](../020-language/170-exceptions-and-error-handling.md).
 
 ## Runtime Model
 

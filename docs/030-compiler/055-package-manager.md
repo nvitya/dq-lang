@@ -194,7 +194,7 @@ Here the package directories are `configfile/` and `dq/udo/`. Put a
 {"version": "1.0"}
 ```
 
-Follow the [module and package layout](../020-language/170-modules-and-packages.md)
+Follow the [module and package layout](../020-language/210-modules-and-packages.md)
 for the source files. For example, `use udo` loads `dq/udo/udo.dq` through
 the `udo` registration.
 

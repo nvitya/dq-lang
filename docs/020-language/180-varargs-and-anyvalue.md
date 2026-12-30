@@ -58,7 +58,7 @@ func *Main():
 endfunc
 ```
 
-See [Text Formatting](077-text-formatting.md) for more examples, including
+See [Text Formatting](100-text-formatting.md) for more examples, including
 how to set the width and precision of a number.
 
 ### How the Compiler Prepares a `varargs` List

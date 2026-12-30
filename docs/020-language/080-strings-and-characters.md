@@ -4,7 +4,7 @@ A string stores text as a sequence of bytes. A character represents one byte,
 one UTF-16 code unit, or one Unicode character, depending on its type. DQ provides
 owned strings, borrowed views, and fixed-capacity buffers so code can choose
 how storage is allocated and who keeps it alive. For methods, standalone helpers,
-and text operations, see [String Functions](075-string-functions.md).
+and text operations, see [String Functions](090-string-functions.md).
 
 Example code using strings:
 ```dq
@@ -273,7 +273,7 @@ dynamic string grows, the old pointer must no longer be used. Get a new pointer
 with `.pchar` after making the change.
 A nil `^char` is not valid where a C string is required unless the called API
 explicitly defines nil handling. See
-[C Interoperability](200-c-interoperability.md#strings-buffers-and-borrowing)
+[C Interoperability](220-c-interoperability.md#strings-buffers-and-borrowing)
 for passing text to C functions.
 
 ### Text Descriptors
@@ -344,7 +344,7 @@ unsized `embstr` requires live, writable source storage. Neither a cast nor
 storing a view in `anyvalue` extends the owner's lifetime. Returning a view into
 a local buffer is invalid.
 
-See [Memory Management and Autofree](130-memory-management-and-ownership.md)
+See [Memory Management and Autofree](160-memory-management-and-ownership.md)
 for managed values and borrowed lifetimes.
 
 ## Literals

@@ -3,7 +3,7 @@
 Use the reference tables to find string properties, methods, helpers, and
 operators, then follow their links to detailed explanations and examples. For
 storage, conversions, and lifetime rules, see
-[Character and String Types](070-strings-and-characters.md).
+[Character and String Types](080-strings-and-characters.md).
 
 ## Properties and Methods Listing
 
@@ -195,7 +195,7 @@ Format(fmt : strslice, args : varargs) -> str
 `Format(fmt, args)` creates a new string using the same placeholders as
 `.AddFmt()`. Its `strslice` format parameter accepts substring views directly,
 including text without a terminating zero. See
-[Text Formatting](077-text-formatting.md) for the full syntax.
+[Text Formatting](100-text-formatting.md) for the full syntax.
 
 ```dq
 var label : str = Format("value={:04X}", [255]) // "value=00FF"
@@ -471,7 +471,7 @@ Keep the source alive and its storage stable while using the pointer. Obtain a
 new pointer after a mutation that can move the text. For `str`, `.pchar` returns
 terminated empty text even when the internal handler pointer is `nil`. C string
 functions see only the prefix before the first zero byte. See
-[C Interoperability](200-c-interoperability.md#strings-buffers-and-borrowing).
+[C Interoperability](220-c-interoperability.md#strings-buffers-and-borrowing).
 
 ## String Methods
 
@@ -534,7 +534,7 @@ text.AppendChar('?')      // "abcdef!?"
 values. The format parameter is `strslice`, so substring views can be passed
 directly. An `embstr(N)` declaration starts empty and can be used directly with
 `.AddFmt()`. Embedded destinations truncate the output to fit. Placeholder syntax
-and supported value types are explained in [Text Formatting](077-text-formatting.md).
+and supported value types are explained in [Text Formatting](100-text-formatting.md).
 
 ```dq
 var text : str = "value="

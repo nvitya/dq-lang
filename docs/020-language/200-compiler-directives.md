@@ -221,19 +221,72 @@ and enabled features. See [Target and Feature Definitions](#target-and-feature-d
 
 ## Definitions and Namespaces
 
-DQ resolves definitions by name without C-style textual macro substitution.
-You can usually write the short name, such as `BUFFER_SIZE`. If a local
-declaration has the same name, use `@def.BUFFER_SIZE` to select the definition.
+DQ keeps the names you create with `#define` in a namespace called `@def`.
+In an ordinary function you can usually write just `BUFFER_SIZE`.
 
-`use` makes the imported module's public definitions available in `@def`,
-even for namespace-only or selective imports. Definitions declared after
-`implementation` stay private to their module.
+### Reading a Setting Inside an Object Method
 
-If module A imports B and your program imports A, the program sees B's
-public definitions through A only when A uses `reexport`. The same rules
-apply to cached modules. Repeated imports keep the definition already in
-scope. Project, command-line, and target definitions are available to every
-module independently of imports.
+Object methods have a more restricted scope. By default, a method can
+check whether `BUFFER_SIZE` exists with `#ifdef BUFFER_SIZE`, but to read
+its value, write `@def.BUFFER_SIZE`.
+
+```dq
+use print
+
+#define BUFFER_SIZE = 256
+
+object OLogger:
+    func BufferSize() -> int:
+        #ifdef BUFFER_SIZE
+            return @def.BUFFER_SIZE
+        #else
+            return 64
+        #endif
+    endfunc
+endobject
+
+func *Main():
+    var logger <- OLogger()
+    PrintLn("{}", [logger.BufferSize()])
+endfunc
+```
+
+This prints `256`. Remove the `#define` and the method returns its default
+size of `64`. The same rule applies to directives that read a value, such
+as `#if @def.BUFFER_SIZE > 0`.
+
+If you prefer short names, put [`use *`](150-objects-and-properties.md#method-local-use)
+at the start of the method. This also lets `FirstInt(BUFFER_SIZE, 64)`
+find the setting. Without `use *`, that call would return `64` in this
+method even when the definition exists.
+
+### When Two Names Match
+
+The `@def` prefix also lets you select a setting when a module constant
+has the same name.
+
+```dq
+use print
+
+const BUFFER_SIZE : int = 64
+#define BUFFER_SIZE = 256
+
+func *Main():
+    PrintLn("Module buffer size = {}", [BUFFER_SIZE])
+    PrintLn("Default buffer size = {}", [@def.BUFFER_SIZE])
+endfunc
+```
+
+The first line prints `64` because `BUFFER_SIZE` refers to the module
+constant. The second prints `256` because `@def.BUFFER_SIZE` explicitly
+selects the value from `#define`.
+
+Where you define a setting determines who can use it.
+
+- In the project file, `define` makes the setting available to every module.
+- Before `implementation`, `#define` shares the setting with modules that
+  import yours.
+- After `implementation`, `#define` keeps the setting private to your module.
 
 ## Conditional Compilation
 

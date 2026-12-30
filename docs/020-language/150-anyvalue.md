@@ -212,8 +212,16 @@ another function that works with `va_list` such as `vprintf`.
 
 ## `anyvalue`
 
-An `anyvalue` holds one value and remembers its type. You can assign a name
-to it, then use the same variable to hold a balance.
+A `str` variable can hold the text `"42"`, but assigning the integer `42` to
+it is a compile-time error. An `anyvalue` variable can hold any skalar value,
+each assignment can change the type of the stored value at runtime:
+
+```dq
+var value : anyvalue = "42"  // initialized as text (embstr)
+value = 42                   // changed to unsigned integer (uint)
+value = 3.14                 // changed to floating-point number (float64)
+value = true                 // changed to boolean (bool)
+```
 
 ### Reading Database Fields
 
@@ -222,8 +230,8 @@ When you know a field's type, you can read it directly with a method such as
 column the user selects. `ODbRows.GetValue` returns an `anyvalue` so the same
 function can handle several kinds of fields.
 
-This example builds a row in memory using the `db` package. It needs no
-database connection.
+This example builds a row in memory using the `db` package. (It needs no
+database connection.)
 
 ```dq
 use db
@@ -300,70 +308,14 @@ but `AsInt` does not parse text. Calling `SetNull()` on the local copy returned
 by `GetValue` changes only that copy. To update the row, call a method on
 `rows`.
 
-### Comparing `varargs` with `[]anyvalue` and `[*]anyvalue`
-
-If you know which values to print when you write the call, use `varargs`.
-What if the user can choose which columns appear in a report?
-
-You can build a dynamic array of `anyvalue` one field at a time. Here the
-first report contains just the name. The second includes the balance too.
-
-```dq
-use print
-
-func PrintRow(fields : []anyvalue):
-    if fields.length == 0:
-        return
-    endif
-    Print("Name: {}", fields[0].AsText(""))
-    if fields.length > 1:
-        Print(", balance: {}", fields[1].AsFloat(0))
-    endif
-    PrintLn()
-endfunc
-
-func *Main():
-    var fields : [*]anyvalue = []
-    fields.Append("Amy")
-    PrintRow(fields)
-    fields.Append(3.14)
-    PrintRow(fields)
-endfunc
-```
-
-```text
-Name: Amy
-Name: Amy, balance: 3.14
-```
-
-`Main` owns the dynamic array `[*]anyvalue` and can extend it with `Append`.
-Each call to `PrintRow` gets a slice (`[]anyvalue`) of the current array.
-The slice lets `PrintRow` read the fields without copying the array. To add
-a field, append it to the dynamic array and pass a fresh slice.
-
-| Type | When to use it | Work at runtime |
-| --- | --- | --- |
-| `varargs` | Pass a list written at the call site. | Supply the values. The compiler has already prepared the type information. |
-| `[*]anyvalue` | Collect or change values while the program runs. | Allocate storage on the heap, grow it as needed and manage each element. |
-| `[]anyvalue` | Pass all or part of an existing array to a function. | Pass the address and length. The slice itself needs no heap allocation. |
-
-Building an array of `anyvalue` takes more instructions than preparing a
-`varargs` list. Each element stores its own type information, and DQ must
-keep track of any managed strings and release them when they are no longer
-needed. If you already have the array, passing a slice is inexpensive.
-
-You cannot pass the array or slice directly to `PrintLn` as its `varargs`
-argument. Read each field with an accessor, as `PrintRow` does above.
-See [Arrays and Slices](080-arrays-and-slices.md) for more on growing arrays.
-
 ### Supported Values
 
 An `anyvalue` can hold integers, floating-point numbers, booleans, characters,
 text, pointers and null. To store several values, use an array of `anyvalue`.
-Objects, structures, function references and arrays cannot themselves be
+Objects, structures, function references and arrays cannot be
 stored in an `anyvalue`.
 
-### Methods
+### `anyvalue` Methods
 
 Use this table to choose a check or accessor. `def` means the default value
 to return when the requested conversion is unavailable.
@@ -385,6 +337,8 @@ to return when the requested conversion is unavailable.
 | `AsStr(def)` | return a dynamic string |
 | `AsText(def)` | return a text view-style value |
 
+`AsStrSlice(default)` is another name for `AsText(default)`.
+
 ### Setters and Text Views
 
 In addition to assignment, explicit setters choose what kind of value to store:
@@ -399,7 +353,6 @@ In addition to assignment, explicit setters choose what kind of value to store:
 | `SetStr(value)` | Managed dynamic string. |
 | `SetNull()` | Missing value (null). |
 
-`AsStrSlice(default)` is another name for `AsText(default)`.
 
 ### Lifetime
 
@@ -424,3 +377,73 @@ buffer = "changed"
 
 A view returned by `AsText` or `AsStrSlice` is also borrowed. Keep its source
 valid for as long as you use the view.
+
+
+### Comparing `varargs` with `[]anyvalue` and `[*]anyvalue`
+
+If you know which values to print when you write the call, use `varargs`.
+What if the user can choose which columns appear in a report?
+
+You can build the row one column at a time. Keep the column names in one
+array and the values in another. Each `names[i]` labels the value in
+`values[i]`.
+
+```dq
+use print
+
+func PrintRow(names : []rostr, values : []anyvalue):
+    if names.length <> values.length:
+        raise Exception("Each column needs a name and a value.")
+    endif
+    for i : uint = 0 count values.length:
+        if i > 0 { Print(", "); }
+        if values[i].IsText():
+            Print("{}: {}", [names[i], values[i].AsText("")])
+        elif values[i].IsInt():
+            Print("{}: {}", [names[i], values[i].AsInt(0)])
+        elif values[i].IsFloat():
+            Print("{}: {}", [names[i], values[i].AsFloat(0)])
+        else:
+            raise Exception('Unsupported value type for column "{}".', names[i])
+        endif
+    endfor
+    PrintLn()
+endfunc
+
+func *Main():
+    var names : [*]rostr = ["Name"]
+    var values : [*]anyvalue = ["Amy"]
+    PrintRow(names, values)
+
+    names.Append("balance")
+    values.Append(3.14)
+    PrintRow(names, values)
+
+    PrintRow(['name', 'score', 'bonus'], ['Tim', 1000, 500])
+endfunc
+```
+
+```text
+Name: Amy
+Name: Amy, balance: 3.14
+name: Tim, score: 1000, bonus: 500
+```
+
+The last call shows how to pass both lists directly constructed by array literals.
+
+Building an array of `anyvalue` takes more instructions than preparing a
+`varargs` list. Each element stores its own type information, and DQ must
+keep track of any managed strings and release them when they are no longer
+needed.
+
+| Type | When to use it | Work at runtime |
+| --- | --- | --- |
+| `varargs` | Pass a list written at the call site. | Supply the values. The compiler has already prepared the type information. |
+| `[*]anyvalue` | Collect or change values while the program runs. | Allocate storage on the heap, grow it as needed and manage each element. |
+| `[]anyvalue` | Pass all or part of an existing array to a function. | Pass the address and length. The slice itself needs no heap allocation. |
+
+`varargs` cannot be extended or shrunk at runtime, while this is possible with `[*]anyvalue`.
+
+You cannot pass `[]anyvalue` to `PrintLn` as its `varargs`. However they behave similarly, there is no
+conversion possibility between these two.
+

@@ -187,8 +187,8 @@ by the target. See [Structures and Unions](130-structures-and-unions.md#structur
 
 A hardware register is a memory location through which a program communicates
 with a device. Reading it may observe changing device state; writing it may
-start an operation. `volatile` tells the compiler to preserve those accesses
-even when ordinary memory optimizations could remove them.
+start an operation. `volatile` tells the compiler to preserve the read/write
+operations for these addresses even when ordinary memory optimizations could remove them.
 
 Hardware registers often live at fixed memory addresses. Register attributes
 let a declaration say whether each register can be read, written, or both:
@@ -230,18 +230,28 @@ apply the access restrictions of individual fields.
 ## Interrupt Handlers
 
 Use `[[irq]]` on a module-level function with no parameters and no return
-value. For example, to replace a weak vector table entry by name, write
+value. For example, if the Cortex-M vector table refers to a weak
+`SysTick_Handler`, this definition replaces the default handler.
 
 ```dq
-func SysTick_Handler() [[cexport, irq]]:
+func AdvanceTick():
     // Update the system tick counter.
+endfunc
+
+func SysTick_Handler() [[cexport, irq, used]]:
+    AdvanceTick()
 endfunc
 ```
 
+When a SysTick interrupt occurs, the processor runs `SysTick_Handler`.
+If other code also needs to advance the counter, call `AdvanceTick()` there.
+
+Avoid calling an `[[irq]]` function directly. On `rv32imac-bare`, for example,
+the compiler generates a machine-mode handler that ends with `mret`. This
+instruction uses the return address saved by the processor on interrupt
+entry. A normal function call does not set that address.
+
 On Cortex-M the compiler requests 8-byte stack alignment for the handler.
-On `rv32imac-bare` it generates a machine-mode handler that returns with
-`mret`. Enter handlers through the hardware interrupt mechanism. Put any
-logic shared with ordinary callers in a separate function.
 
 `[[isr]]` and `[[interrupt]]` are aliases for `[[irq]]`.
 

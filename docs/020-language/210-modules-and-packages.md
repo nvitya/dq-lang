@@ -1,41 +1,57 @@
 # Modules and Packages
 
-A **module** is a `.dq` source file. Split a program into modules to keep related
-code together and reuse it from other files. A **package** groups modules under
-a shared name, such as `json` or `file`.
+A **module** is a `.dq` source file. Modules let you split a large program into
+smaller units, keep related code together, and reuse it across files.
 
-Here is a complete two-file program. Put both files in the same directory.
+A **package** groups modules under a shared name. For example, the `nanonet`
+package contains `nano_sockets`, `nano_http`, and `nano_jsq`.
+**Package names** also tell the compiler where to start looking for files. The
+first identifier in a `use` or `#include` path is usually a package name.
+For example, in `use nanonet/nano_http`, the compiler locates the `nanonet`
+package and looks for `nano_http.dq` in its root directory.
 
-`math_extra.dq`:
+Here is a two-file program that tracks progress toward a daily step goal.
+Put both files in the same directory.
+
+`steps.dq`:
 
 ```dq
-func Add(left : int, right : int) -> int ..
+const DAILY_GOAL : int = 8000
 
-implementation
+object OStepCounter:
+    total : int = 0
 
-func Add(left : int, right : int) -> int:
-    return left + right
-endfunc
+    func Add(steps : int):
+        total += steps
+    endfunc
+endobject
 ```
 
 `main.dq`:
 
 ```dq
 use print
-use ./math_extra as math --
+use ./steps
 
 func *Main():
-    PrintLn("{}", [@math.Add(2, 3)])
+    PrintLn("Daily goal: {} steps", [DAILY_GOAL])
+    var counter <- OStepCounter()
+    counter.Add(3200)
+    counter.Add(1500)
+    PrintLn("Steps today: {}", [counter.total])
 endfunc
 ```
 
-Run `dq-run main.dq` to compile both files and print `5`. `use` imports the
-module, `as math` gives it a short name, and `@math.Add` calls its public
-function. The trailing `--` keeps that module's names qualified.
+`dq-run main.dq` compiles both files and executes the created executable providing the following output:
 
-The import connects two separate scopes. `Add` belongs to `math_extra.dq`;
-`Main` belongs to `main.dq`. The alias `math` is the name the importing file
-uses to reach the other module, not a rename of its source file.
+```text
+Daily goal: 8000 steps
+Steps today: 4700
+```
+
+`use ./steps` imports `steps.dq` from the same directory as `main.dq`.
+Both `DAILY_GOAL` and `OStepCounter` are public, so `Main` can use them
+directly.
 
 ## Module Paths from Constants
 
@@ -147,8 +163,8 @@ basic runtime functions do not need a separate `use sys`.
 `as` chooses a namespace name. Add `--` to require that name at each use:
 
 ```dq
-use ./math_extra as math --
-var total : int = @math.Add(2, 3)
+use ./steps as fitness --
+const GOAL : int = @fitness.DAILY_GOAL
 ```
 
 This helps when two modules have functions with the same name. You can instead

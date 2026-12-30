@@ -19,7 +19,7 @@ endstruct
 
 [[packed]] struct SLayoutPackedAlignIgnored:
     a : byte
-    b : uint16 [[align(8)]]
+    b : uint16 [[align(8)]] //?warning(AttrIgnored)
 endstruct
 
 struct SLayoutNested:
@@ -30,7 +30,7 @@ endstruct
 
 [[packed]] object OLayoutPackedObj:
     a : byte
-    b : uint32
+    [[align(8)]] b : uint32 //?warning(AttrIgnored)
 endobject
 
 func printf(fmt : ^char, ...) -> int [[external]] ..

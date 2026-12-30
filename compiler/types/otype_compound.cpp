@@ -1115,8 +1115,15 @@ void OVsObject::GenerateCleanup(OScope * scope, LlValue * addr)
 }
 
 
-void OCompoundType::AddMember(OValSym * amember)
+void OCompoundType::AddMember(OValSym * amember, OAttr * attr)
 {
+  amember->ApplyAttributes(attr, ATGT_STRUCT_MEMBER);
+  if (is_packed && attr && attr->IsSet(ATTF_ALIGN))
+  {
+    g_compiler->Warning(DQWARN_ATTR_IGNORED_FOR, AttrName(ATTF_ALIGN), "a field of a [[packed]] type", &attr->scpos);
+    amember->attr_align = 0;
+  }
+
   if (amember->is_anonymous_union)
   {
     for (OValSym * member : static_cast<OCompoundType *>(amember->ptype)->member_order)

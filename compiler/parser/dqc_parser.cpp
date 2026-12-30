@@ -1479,8 +1479,7 @@ void ODqCompParser::ParseStructDecl()
 
     OValSym * mvsym = mtype->CreateValSym(mempos, membername);
     mvsym->initialized = true;  // struct members are always accessible
-    mvsym->ApplyAttributes(attr, ATGT_STRUCT_MEMBER);
-    ctype->AddMember(mvsym);
+    ctype->AddMember(mvsym, attr);
   }
 
   ctype->EnsureLayout();
@@ -1561,8 +1560,7 @@ bool ODqCompParser::ParseUnionMembers(OCompoundType * union_type)
 
     OValSym * member = member_type->CreateValSym(member_pos, member_name);
     member->initialized = true;
-    member->ApplyAttributes(attr, ATGT_STRUCT_MEMBER);
-    union_type->AddMember(member);
+    union_type->AddMember(member, attr);
   }
 
   if (union_type->member_order.empty() && !had_error)
@@ -1642,8 +1640,7 @@ bool ODqCompParser::ParseNestedUnionField(OCompoundType * owner_type,
   field->is_anonymous_union = anonymous;
   field->initialized = true;
   field->member_visibility = avisibility;
-  field->ApplyAttributes(&field_attr, ATGT_STRUCT_MEMBER);
-  owner_type->AddMember(field);
+  owner_type->AddMember(field, &field_attr);
   return true;
 }
 
@@ -2639,8 +2636,7 @@ void ODqCompParser::ParseObjectDecl()
       OValSym * mvsym = embedded_binding.ptype->CreateValSym(mempos, membername);
       embedded_binding.ApplyTo(mvsym);
       mvsym->member_visibility = current_visibility;
-      mvsym->ApplyAttributes(attr, ATGT_STRUCT_MEMBER);
-      object_type->AddMember(mvsym);
+      object_type->AddMember(mvsym, attr);
       continue;
     }
 
@@ -2692,8 +2688,7 @@ void ODqCompParser::ParseObjectDecl()
     }
     mvsym->field_init_expr = field_init_expr;
     mvsym->member_visibility = current_visibility;
-    mvsym->ApplyAttributes(attr, ATGT_STRUCT_MEMBER);
-    object_type->AddMember(mvsym);
+    object_type->AddMember(mvsym, attr);
   }
 
   bool need_generated_ctors = object_type->constructors.empty();

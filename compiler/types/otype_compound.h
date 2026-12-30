@@ -75,7 +75,7 @@ public:
 
   inline OScope * Members() { return &member_scope; }
 
-  void AddMember(OValSym * amember);
+  void AddMember(OValSym * amember, OAttr * attr = nullptr);
   void AddProperty(OValSymProperty * aproperty);
   OValSymProperty * FindDefaultProperty(OCompoundType ** rdecl_type = nullptr) const;
   int  FindMemberIndex(const string & aname) const;

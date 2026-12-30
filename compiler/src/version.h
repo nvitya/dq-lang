@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.107.4"
+#define DQ_COMPILER_VERSION  "0.107.5"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.107.5:
+  - A warning issued when [[align(n)]] attribute is used in a [[packed]] struct
 v0.107.4:
   - New conversion functions: StrToUint(), StrToInt64(), StrToUint64()
 v0.107.3:

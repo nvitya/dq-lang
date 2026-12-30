@@ -82,7 +82,8 @@ Inlining across module boundaries requires full link-time optimization
 At `-O1`, only functions marked `inline` or `always_inline` are eligible for
 inlining. Unmarked definitions receive LLVM's `noinline` attribute, including
 in full LTO builds. An explicit `noinline` still prevents inlining of a function
-marked `inline`. Higher optimization levels can also inline unmarked functions.
+marked `inline` previously (like an inherited method).
+Higher optimization levels (`-O2` or greater) can also inline unmarked functions.
 
 ## Function Optimization
 
@@ -143,15 +144,39 @@ hardware address.
 
 ## Layout Attributes
 
-`[[packed]]` removes ordinary layout padding from a structure or compound type.
-`[[align(n)]]` requests alignment on supported global storage or fields:
+Use `[[align(n)]]` to request `n`-byte alignment for a field or global variable.
+A `[[packed]]` structure stores its fields consecutively without padding.
+If you specify `[[align(n)]]` on a field of a packed structure, the compiler
+issues an `AttrIgnored` warning and ignores the alignment request.
 
 ```dq
-struct SHeader [[packed]]:
-    kind : uint8
-    length : uint32
+struct SHeader:
+    kind     : byte
+    length   : uint32 [[align(8)]]
+    checksum : uint16
+    flags    : byte
+endstruct
+
+struct SPackedHeader [[packed]]:
+    kind     : byte
+    length   : uint32
+    checksum : uint16
+    flags    : byte
 endstruct
 ```
+
+On a target where `uint32` normally has four-byte alignment, `[[align(8)]]`
+moves `length` from offset 4 to offset 8 in `SHeader`. The compiler adds one
+byte after `flags` so the next header in an array also starts on an eight-byte
+boundary. In `SPackedHeader`, `length` starts immediately after `kind` at offset 1.
+
+| Query (bytes) | `SHeader` | `SPackedHeader` |
+| --- | ---: | ---: |
+| `OffsetOf(Type, kind)` | 0 | 0 |
+| `OffsetOf(Type, length)` | 8 | 1 |
+| `OffsetOf(Type, checksum)` | 12 | 5 |
+| `OffsetOf(Type, flags)` | 14 | 7 |
+| `SizeOf(Type)` | 16 | 8 |
 
 Use packed layout only when the file format, hardware, or external declaration
 requires it. Packed fields may be unaligned. Check `SizeOf` and `OffsetOf`

@@ -395,7 +395,8 @@ endstruct
 
 Here, `value` starts at offset `8`, the structure has eight-byte alignment, and
 its size is `16` bytes. A smaller alignment request does not reduce a field's
-natural alignment. In a packed structure, field alignment attributes are ignored.
+natural alignment. In a packed structure, the compiler warns about
+`[[align(n)]]` on a field and ignores the request.
 
 A union uses the strictest alignment required by any field and is large enough
 for its largest field, rounded up to that alignment. `[[packed]]` is not

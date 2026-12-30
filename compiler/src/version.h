@@ -11,10 +11,12 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.107.6"
+#define DQ_COMPILER_VERSION  "0.107.7"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v0.107.7:
+  - Added name shadowing warning for `#define` overriding a `const`
 v0.107.6:
   - The @def scope made available in object method scope
 v0.107.5:

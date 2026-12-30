@@ -171,7 +171,7 @@ where you declare it, such as a module or a function block.
 ### Main Differences Between `#define` and `const`
 
 * `#define` has a shortened syntax: `#define SYMBOL`,<br> which equals to: `#define SYMBOL : bool = true`
-* `#define` places the symbol into the namespace `@def` (`const` puts the symbol into the actual module)
+* `#define` places the symbol into the namespace `@def` (`const` puts the symbol into the actual module). This makes all `#define` symbols available in object method scopes without `@def.` (or `@.`) prefix.
 * `#define` symbols can be provided externally from project files or compiler command line
 * At `#define` the type notation can be omitted so the type will be inferred from the value expression
 
@@ -234,10 +234,11 @@ An object method can read compiler definitions without a method-local
 use print
 
 #define BUFFER_SIZE = 256
+const DEFAULT_BUFFER_SIZE : int = 64
 
 object OLogger:
     func BufferSize() -> int:
-        return FirstInt(BUFFER_SIZE, 64)
+        return FirstInt(BUFFER_SIZE, @.DEFAULT_BUFFER_SIZE)
     endfunc
 endobject
 
@@ -247,9 +248,13 @@ func *Main():
 endfunc
 ```
 
+The method can read `BUFFER_SIZE` directly because it comes from `#define`.
+`DEFAULT_BUFFER_SIZE` is an ordinary `const` declared outside the object.
+Without a method-local `use`, the method needs the `@.` prefix to access
+that constant in the current module.
+
 This prints `256`. Remove the `#define` and `FirstInt` returns the default
-size of `64`. If your build always defines `BUFFER_SIZE`, you can simply
-write `return BUFFER_SIZE` or test its value with `#if BUFFER_SIZE > 0`.
+size of `64`.
 
 ### When Two Names Match
 

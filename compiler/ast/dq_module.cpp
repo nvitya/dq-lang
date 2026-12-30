@@ -155,6 +155,12 @@ void OModule::RecordReference(const OScPosition & position, const OTypeEnum & ow
 void OModule::DeclareDefine(bool apublic, OValSymConst * avalue)
 {
   if (g_defines->DefineValSym(avalue) != avalue) return;
+  if (auto * existing = scope_local->FindValSym(avalue->name); existing && existing->kind == VSK_CONST)
+  {
+    g_compiler->WarningTxt(DQWARN_SHADOW_VALSYM,
+        format("Definition \"@def.{}\" is shadowed by the module constant declared at {}",
+               avalue->name, existing->scpos.Format()), &avalue->scpos);
+  }
   if (apublic) exported_defines.emplace(avalue->name, avalue);
   avalue->module = this;
   // Defines have separate storage names, since ordinary constants may shadow them.

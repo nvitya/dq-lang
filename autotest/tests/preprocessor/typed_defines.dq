@@ -8,7 +8,7 @@ struct SConfig:
     enabled : bool
 endstruct
 
-#define BOARD_NAME : rostr = "PowerLogger-Lite"
+#define BOARD_NAME : rostr = "PowerLogger-Lite" //?warning(ShadowValSym)
 #define MCU_RK3506 : bool = false
 #define EXTERNAL_XTAL_HZ : uint = BASE_HZ * 2
 #define SIGNED_HZ : int = 24000000

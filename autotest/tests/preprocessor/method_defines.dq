@@ -1,7 +1,7 @@
 use libc/stdio
 
 const LIMIT : int = 12
-#define LIMIT = 256
+#define LIMIT = 256 //?warning(ShadowValSym)
 #define LOGGING = false
 #define LABEL : rostr = "Lite"
 #define board : rostr = "Default"

@@ -5,50 +5,180 @@ to enable optional logging, choose code for a target platform, include shared
 source, or link an external library. Directives are processed during
 compilation; they do not run each time the program runs.
 
-For example, include a diagnostic message only when `LOGGING` is defined:
+DQ has a powerful compiler directive system for conditional compilation.
+You can select code for a target platform, enable optional features, and
+reject unsupported configurations at compile time.
+
+For example, you can build firmware for a Pro board and a Lite board from
+the same source files. Use a separate
+[project file](../030-compiler/050-project-files.md#defines) for each build.
+All three projects below use `main.dq`. The two Lite projects select the
+same board, but only the debug build enables logging.
+
+```text
+// pro.dqproj
+main = 'main.dq'
+define BOARD_PRO
+```
+
+```text
+// lite.dqproj
+main = 'main.dq'
+define BOARD_LITE
+```
+
+```text
+// lite_debug.dqproj
+main = 'main.dq'
+define BOARD_LITE
+define LOGGING
+```
+
+Put the settings for both boards in `settings.dqi` at the package root.
+The compiler selects the board name and buffer size using `#ifdef` and
+`#elifdef`. If neither board is defined, `#error` stops compilation.
+
+```dq
+// settings.dqi
+#ifdef BOARD_PRO
+    #ifndef LOGGING
+        #define LOGGING
+    #endif
+    const BOARD_NAME      : rostr = "Pro Board"
+    const LOG_BUFFER_SIZE : uint = 1024
+#elifdef BOARD_LITE
+    const BOARD_NAME      : rostr = "Lite Board"
+    const LOG_BUFFER_SIZE : uint = 256
+#else
+    #error "Define BOARD_PRO or BOARD_LITE in the project file"
+#endif
+```
+
+The Pro board enables logging by default. The `#ifndef LOGGING` check
+preserves any value supplied by the project file, so you can turn logging
+off for Pro with `define LOGGING = false`. The Lite board leaves the choice
+entirely to the project file.
+
+In `main.dq`, use `^/` to include the settings from the package root.
+
+```dq
+// main.dq
+use print
+
+#include "^/settings.dqi"
+
+func InitLogBuffer(size : uint):
+    #if FirstBool(LOGGING, false)
+        PrintLn("Initializing log buffer, size = {}", [size])
+    #endif
+    // Initialize the log buffer here.
+endfunc
+
+func *Main():
+    #if FirstBool(LOGGING, false)
+        PrintLn("Board name: {}", [BOARD_NAME])
+    #endif
+    InitLogBuffer(LOG_BUFFER_SIZE)
+endfunc
+```
+
+`FirstBool(LOGGING, false)` uses the value of `LOGGING` when defined and
+falls back to `false` otherwise. All three builds call `InitLogBuffer`.
+Only builds with logging enabled print the board name and buffer size.
+
+| Project file | Board name | Buffer size | Logging |
+| --- | --- | ---: | --- |
+| `pro.dqproj` | Pro Board | 1024 | Enabled by default in `settings.dqi` |
+| `lite.dqproj` | Lite Board | 256 | Disabled because `LOGGING` is undefined |
+| `lite_debug.dqproj` | Lite Board | 256 | Enabled by `define LOGGING` in the project file |
+
+## `#ifdef` can check any visible names
+
+In DQ, `#ifdef` can test **any name visible at that point in the program**, including a local
+variable, a parameter, a constant, a function, or a type.
 
 ```dq
 use print
 
-#define LOGGING
-#define BUFFER_SIZE = 256
-
 func *Main():
-    #ifdef LOGGING
-        PrintLn("buffer size = {}", [BUFFER_SIZE])
+    var x : int = 0
+    #ifdef x
+        PrintLn('variable x is defined.')
     #endif
 endfunc
 ```
 
-This prints `buffer size = 256`. Remove `#define LOGGING` and compile again to
-leave out the print statement entirely. By comparison, an ordinary `if` chooses
-what to execute while the program is running.
+This prints `variable x is defined.` The declaration of `x` is enough for
+`#ifdef x` to succeed. Its value has no effect on the test. Move the
+declaration below `#endif` and the compiler leaves out the print statement.
 
-## Definitions and Namespaces
+## `#define` and `const`
 
-`#define NAME` defines a name with the value `true`. Add `= expression` to
-supply a constant value, or add `: Type = expression` to specify its type:
+In DQ symbols created with `#define` are almost the same as symbols created with `const`.
+
+```dq
+#define HAS_SDRAM : bool = true
+const   HAS_RTC   : bool = false
+```
+
+In source code they can be used the same way:
+```dq
+#if HAS_SDRAM:
+    InitSdram()
+#endif
+#if HAS_RTC:
+    InitRtc()
+#endif
+
+if HAS_SDRAM:  // runtime test (might be optimized out)
+    TestSdram()
+endif
+```
+
+The main differences:
+
+* `#define` has a shortened syntax: `#define SYMBOL`,<br> which equals to: `#define SYMBOL : bool = true`
+* `#define` places the symbol into the namespace `@def` (`const` puts the symbol into the actual module)
+* `#define` symbols can be provided externally from project files or compiler command line
+* At `#define` the type notation can be omitted so the type will be inferred from the value expression
+
+### `#define` Syntax Examples
 
 ```dq
 #define LOGGING
 #define BUFFER_SIZE = 256
 #define DOUBLE_BUFFER_SIZE = BUFFER_SIZE * 2
-#define BOARD_NAME : rostr = "PowerLogger-Lite"
+#define BOARD_NAME : rostr = "FluxCap-Lite"
 #define MCU_RK3506 : bool = false
 #define EXTERNAL_XTAL_HZ : uint = 24000000
 ```
 
-Typed definitions follow the same type, conversion, and constant-initializer
-rules as `const`; the resulting name belongs to `@def`. Types and initializer
-names resolve in the surrounding scope. Without a type annotation, the type
-is taken from the constant expression. The bare flag form is equivalent to
+`#define NAME` defines a name with the value `true`. This bare flag form is equivalent to
 `#define NAME : bool = true`.
 
-You can use earlier definitions in later ones. Definitions can also come from
-compiler options such as `-DLOGGING` or `-DBUFFER_SIZE=512`, project files, and
-target settings.
+Add `= expression` to supply a constant value, or add `: Type = expression` to specify its type.
+Typed definitions follow the same type, conversion, and constant-initializer
+rules as `const`. Types and initializer names resolve in the surrounding scope.
+Without a type annotation, the type is inferred from the constant expression.
 
-Definitions belong to the `@def` namespace and are normally available by their
+### External Defines
+
+`#define` symbols can come from compiler options such as `-DLOGGING` or `-DBUFFER_SIZE=512`.
+
+`#define` symbols can also come from project files:
+```text
+// board_24MHz.dqproj
+main = 'main.dq'
+define XTAL_SPEED_HZ = 24000000
+```
+
+Some target specific `#define` symbols are provided by the compiler itself, See chapter ???.
+
+## Definitions and Namespaces
+
+You can use earlier definitions in later ones.
+
+Symbols created with `#define` belong to the `@def` namespace and are normally available by their
 short names. Use `@def.BUFFER_SIZE` if a local declaration has the same name.
 A `use` makes the imported module's public definitions available in `@def`.
 Imported definitions are visible within the importing module, but reach its
@@ -61,19 +191,8 @@ definitions available within the importing module. Repeated imports keep the
 definition already in scope. Command-line, project, and target definitions are
 build inputs available to every module; they are not exported by modules.
 
-Use `const` for ordinary program data such as clock frequencies, limits, strings,
-and lookup tables. Use `#define` for configuration and feature selection, such
-as MCU families, board capabilities, and optional functionality:
-
-```dq
-#define MCUF_RK
-const MAX_CLOCK_SPEED : uint = 200000000
-```
-
-A typed `#define` is useful when the value itself is a configuration setting.
-Both constants and definitions can be used in expressions and conditional
-compilation. Definitions provide constant values, not C-style textual macro
-substitution.
+DQ resolves a definition by name wherever you use it. It does not perform
+C-style textual macro substitution.
 
 ## Conditional Compilation
 

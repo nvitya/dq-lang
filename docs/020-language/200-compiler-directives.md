@@ -200,7 +200,7 @@ For example, `#define BUFFER_SIZE = 256` infers the type. The equivalent
 the usual scope rules. A definition can use earlier definitions, as
 `DOUBLE_BUFFER_SIZE` does above.
 
-### External Defines
+## External Defines
 
 Use `define` without the `#` in a
 [project file](../030-compiler/050-project-files.md#defines) to supply a
@@ -217,7 +217,31 @@ Compiler options such as `-DLOGGING` or `-DBUFFER_SIZE=512` also supply
 definitions.
 
 The compiler provides additional `#define`-s for the selected target
-and enabled features. See [Target and Feature Definitions](#target-and-feature-definitions).
+and enabled features.
+
+### Target and Feature Definitions
+
+The compiler supplies the following names for the selected target and
+enabled features.
+
+| Definition | Meaning |
+| --- | --- |
+| `LINUX`, `WINDOWS`, `WASI`, `BARE` | Selected operating system or runtime environment. |
+| `X86_FAMILY`, `X86`, `X64` | All x86 targets, 32-bit x86, and 64-bit x86, respectively. |
+| `ARM`, `ARM_M`, `ARM_A`, `ARMHF` | 32-bit Arm, M-profile, A-profile, and the Arm hard-float ABI, respectively. |
+| `ARM64`, `AARCH64` | Both names are defined for AArch64 targets. |
+| `RISCV`, `RV32`, `RV64` | All RISC-V targets, 32-bit RISC-V, and 64-bit RISC-V, respectively. |
+| `WASM` | WebAssembly target. |
+| `TARGET_32BIT`, `TARGET_64BIT` | Effective pointer width. |
+| `PTRSIZE` | Pointer size in bytes. |
+| `EXCEPTIONS` | DQ exception support is enabled. |
+| `DYNSTRINGS` | Heap-backed dynamic strings are enabled. |
+| `HARDFLOAT` | Hardware floating-point instructions are supported (32-bit or 64-bit). |
+| `HARDFLOAT32` | Hardware 32-bit (`float32`) floating-point support is available. |
+| `HARDFLOAT64` | Hardware 64-bit (`float64`) floating-point support is available. |
+
+Disabled features are normally absent. For example, use `#ifdef EXCEPTIONS`
+to check whether the build supports exceptions.
 
 ## Definitions and Namespaces
 
@@ -270,7 +294,7 @@ with the same name.
 use print
 
 const BUFFER_SIZE : int = 64
-#define BUFFER_SIZE = 256
+#define BUFFER_SIZE = 256  // possible, but name shadowing warning issued
 
 func *Main():
     PrintLn("Module buffer size = {}", [BUFFER_SIZE])
@@ -309,10 +333,10 @@ func *Main():
 endfunc
 ```
 
-Only the selected branch becomes part of the program. Other branches are
-skipped before normal DQ parsing, although their nested conditional directives
-must still balance. This lets a source file contain declarations or assembly
-instructions that are valid only for the selected platform.
+The compiler parses only the selected branch, so other branches can contain
+declarations or assembly instructions specific to another platform.
+Even in a skipped branch, each nested `#if`, `#ifdef`, or `#ifndef` must
+have its own matching `#endif`.
 
 | Directive | Effect |
 | --- | --- |
@@ -337,9 +361,9 @@ const API_LEVEL : uint = 4
 #endif
 ```
 
-The condition must be a compile-time `bool` and can use only names already
-visible at that point. A variable whose value is known only at runtime cannot
-supply the condition.
+The `#if` condition must be a compile-time `bool` and can use only **constants** already
+visible at that point. Variables, whose value is known only at runtime, cannot be used
+at `#if` conditions.
 
 ## Compile-Time Messages
 
@@ -364,30 +388,6 @@ With `API_LEVEL` set to 2, the compiler reports the error and formats the
 level as `0002` in the warning. Set it to 3 and only the warning remains.
 The compiler skips messages in inactive branches. You can also write a
 message inline, for example `#{warning "message"}`.
-
-## Target and Feature Definitions
-
-The compiler supplies the following names for the selected target and
-enabled features.
-
-| Definition | Meaning |
-| --- | --- |
-| `LINUX`, `WINDOWS`, `WASI`, `BARE` | Selected operating system or runtime environment. |
-| `X86_FAMILY`, `X86`, `X64` | All x86 targets, 32-bit x86, and 64-bit x86, respectively. |
-| `ARM`, `ARM_M`, `ARM_A`, `ARMHF` | 32-bit Arm, M-profile, A-profile, and the Arm hard-float ABI, respectively. |
-| `ARM64`, `AARCH64` | Both names are defined for AArch64 targets. |
-| `RISCV`, `RV32`, `RV64` | All RISC-V targets, 32-bit RISC-V, and 64-bit RISC-V, respectively. |
-| `WASM` | WebAssembly target. |
-| `TARGET_32BIT`, `TARGET_64BIT` | Effective pointer width. |
-| `PTRSIZE` | Pointer size in bytes. |
-| `EXCEPTIONS` | DQ exception support is enabled. |
-| `DYNSTRINGS` | Heap-backed dynamic strings are enabled. |
-| `HARDFLOAT` | Hardware floating-point instructions are supported (32-bit or 64-bit). |
-| `HARDFLOAT32` | Hardware 32-bit (`float32`) floating-point support is available. |
-| `HARDFLOAT64` | Hardware 64-bit (`float64`) floating-point support is available. |
-
-Disabled features are normally absent. For example, use `#ifdef EXCEPTIONS`
-to check whether the build supports exceptions.
 
 ## Include
 
@@ -460,6 +460,39 @@ name. In `file.dq`, the following directive includes `file.dqh`.
 
 Use it before `implementation`. It cannot be used from inside a `.dqh` file.
 
+## Include Dependencies
+
+The compiler automatically tracks files included before `implementation`,
+including nested includes and the module's `.dqh` header. Changing one of
+these files invalidates the module's cached build. The compiler skips
+includes in inactive branches and records no dependency on them.
+
+For files included after `implementation`, declare each dependency with
+`#srcdep` before `implementation`.
+
+```dq
+#srcdep "./somefunc_impl.dqi"
+
+func Calculate(value : int) -> int ..
+
+implementation
+
+#include "./somefunc_impl.dqi"
+```
+
+Here `somefunc_impl.dqi` contains the body of `Calculate`. `#include` inserts
+that body where it belongs, while the earlier `#srcdep` tells the build system
+that a change to the fragment can require recompiling the module.
+
+`#srcdep` uses the same path lookup as `#include`. It records only the named
+file, without parsing its contents. If that file includes other fragments,
+add a separate `#srcdep` for each one.
+
+For build-option precedence and library search paths, see
+[Compiler Usage and Options](../030-compiler/040-compiler-usage-and-options.md)
+and [Project Files](../030-compiler/050-project-files.md).
+
+
 ## Link Libraries
 
 `#linklib` asks the linker to use an external library. This example links
@@ -527,34 +560,3 @@ conditional directives. Each optional candidate must be a bare name such
 as `BOARD_SCALE`. The fallback can be a constant expression.
 
 
-## Include Dependencies
-
-The compiler automatically tracks files included before `implementation`,
-including nested includes and the module's `.dqh` header. Changing one of
-these files invalidates the module's cached build. The compiler skips
-includes in inactive branches and records no dependency on them.
-
-For files included after `implementation`, declare each dependency with
-`#srcdep` before `implementation`.
-
-```dq
-#srcdep "./somefunc_impl.dqi"
-
-func Calculate(value : int) -> int ..
-
-implementation
-
-#include "./somefunc_impl.dqi"
-```
-
-Here `somefunc_impl.dqi` contains the body of `Calculate`. `#include` inserts
-that body where it belongs, while the earlier `#srcdep` tells the build system
-that a change to the fragment can require recompiling the module.
-
-`#srcdep` uses the same path lookup as `#include`. It records only the named
-file, without parsing its contents. If that file includes other fragments,
-add a separate `#srcdep` for each one.
-
-For build-option precedence and library search paths, see
-[Compiler Usage and Options](../030-compiler/040-compiler-usage-and-options.md)
-and [Project Files](../030-compiler/050-project-files.md).

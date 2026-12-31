@@ -15,7 +15,7 @@ func *Main():
 endfunc
 ```
 
-`use print` imports printing functions. The colon starts a function body and
+`use print` makes the `PrintLn` function available. The colon starts a function body and
 `endfunc` closes it. A newline normally finishes a statement.
 
 ## Source Files and Names

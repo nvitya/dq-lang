@@ -3,19 +3,25 @@
 A **module** is a `.dq` source file. Modules let you split a large program into
 smaller units, keep related code together, and reuse it across files.
 
-A **package** groups modules under a shared name. For example, the `nanonet`
+A **package** groups modules under a shared unique name. For example, the `nanonet`
 package contains `nano_sockets`, `nano_http`, and `nano_jsq`.
-**Package names** also tell the compiler where to start looking for files. The
+
+**Every module belongs to exactly one package**, so every module can be identified
+unambigously by `package_name/module_path`.
+
+Package names also tell the compiler where to start looking for files. The
 first identifier in a `use` or `#include` path is usually a package name.
 For example, in `use nanonet/nano_http`, the compiler locates the `nanonet`
 package and looks for `nano_http.dq` in its root directory.
 
+## Simple Module Example
+
 Here is a two-file program that tracks progress toward a daily step goal.
 Put both files in the same directory.
 
-`steps.dq`:
-
 ```dq
+// steps.dq
+
 const DAILY_GOAL : int = 8000
 
 object OStepCounter:
@@ -27,11 +33,11 @@ object OStepCounter:
 endobject
 ```
 
-`main.dq`:
-
 ```dq
-use print
-use ./steps
+// main.dq
+
+use print    // makes the "PrintLn" function available
+use ./steps  // makes the symbols in "steps.dq" available for this module
 
 func *Main():
     PrintLn("Daily goal: {} steps", [DAILY_GOAL])
@@ -42,16 +48,33 @@ func *Main():
 endfunc
 ```
 
-`dq-run main.dq` compiles both files and executes the created executable providing the following output:
+`dq-run main.dq` compiles both files and launches the created executable which prints the following output:
 
 ```text
 Daily goal: 8000 steps
 Steps today: 4700
 ```
 
-`use ./steps` imports `steps.dq` from the same directory as `main.dq`.
-Both `DAILY_GOAL` and `OStepCounter` are public, so `Main` can use them
-directly.
+## `use` Basics
+
+Use a package name to import an installed module, or a relative path for a
+nearby source file. Omit the `.dq` extension:
+
+```dq
+use print
+use ./helpers
+```
+
+By default, public names are available directly and through the module's
+namespace. For example, after `use print`, both `PrintLn(...)` and
+`@print.PrintLn(...)` are available. A namespace keeps names from different
+modules separate.
+
+The compiler normally supplies the `sys` runtime interface automatically, so
+basic runtime functions do not need a separate `use sys`.
+
+
+---
 
 ## Module Paths from Constants
 
@@ -139,24 +162,6 @@ Public [`constexpr` declarations](030-variables-constants-references-and-scope.m
 are available in importing modules. The compiler expands their expressions
 using the arguments supplied by the importer and the names resolved in the
 defining module.
-
-## Basic Imports
-
-Use a package name to import an installed module, or a relative path for a
-nearby source file. Omit the `.dq` extension:
-
-```dq
-use print
-use ./helpers
-```
-
-By default, public names are available directly and through the module's
-namespace. For example, after `use print`, both `PrintLn(...)` and
-`@print.PrintLn(...)` are available. A namespace keeps names from different
-modules separate.
-
-The compiler normally supplies the `sys` runtime interface automatically, so
-basic runtime functions do not need a separate `use sys`.
 
 ## Aliases and Merge Control
 
@@ -303,7 +308,7 @@ also checked.
 `@.` explicitly selects the current module's global scope. Inside an object
 method, use it to call a module function rather than an object member.
 
-## Initialization
+## Module Initialization
 
 A module can define `*ModuleInit()` for setup that must happen before `*Main`:
 

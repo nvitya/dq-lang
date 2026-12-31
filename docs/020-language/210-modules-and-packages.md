@@ -83,13 +83,9 @@ a module from another package, start with its package name, as in
 
 Syntax:
 ```dq
-use ./module_name
-use ./subdirs/module_name
-use ../module_name
-use ../subdirs/module_name
-use ../[../]subdirs/module_name
-use ^/module_name
-use ^/subdirs/module_name
+use ./[subdirs/]module_name
+use ../[subdirs/]module_name
+use ^/[subdirs/]module_name
 ```
 
 ### Examples
@@ -126,8 +122,7 @@ project/
 Syntax:
 ```dq
 use package_name
-use package_name/module_name
-use package_name/subdirs/module_name
+use package_name/[subdirs/]module_name
 ```
 
 A package name on its own selects the package's root module, which has
@@ -140,8 +135,8 @@ use json               // json/json.dq
 use nanonet/nano_http  // nanonet/nano_http.dq
 ```
 
-The `print` package ships with the DQ compiler. Importing it makes its
-public symbols, including `PrintLn`, available in the importing module.
+The `print`, `json` and `nanonet` are part of the DQ standard packages, which
+are shipped with the DQ compiler, they can be found usually under `/usr/local/lib/dq/stdpkg`.
 
 ## Package Search Rules
 
@@ -230,6 +225,82 @@ For example, if you extract the [Windows archive](../030-compiler/030-windows-de
 to `C:\dq`, the compiler is in `C:\dq\bin` and the bundled standard packages
 are in `C:\dq\stdpkg`. The two search paths under `<compiler-dir>\..\lib\dq`
 resolve to `C:\dq\lib\dq\packages` and `C:\dq\lib\dq\stdpkg`.
+
+## Package Directory Requirements for `dq-pkg`
+
+The compiler can import modules directly from source directories without
+any JSON files. To distribute packages with `dq-pkg`, put a **catalog**
+in the repository root and a **package file** in each package directory.
+
+A repository or local directory that supplies one or more packages is
+called a **provider**. For example, the `hardware` provider supplies two
+packages, `board` and `sensors`.
+
+```text
+hardware/
+    dq-catalog.json
+    board/
+        dq-package.json
+        uart.dq
+    src/
+        sensors/
+            dq-package.json
+            temperature.dq
+```
+
+### Provider catalog
+
+`dq-pkg install` and `dq-pkg link` read `hardware/dq-catalog.json` to find
+the package directories.
+
+```json
+{
+  "packages": [
+    {"name": "board"},
+    {"name": "sensors", "path": "src/sensors"}
+  ]
+}
+```
+
+Each `name` is the package identifier used in `use` statements. The optional
+`path` is relative to the provider root and defaults to the package name.
+For a single package located at the provider root, set `"path": "."` and
+put both JSON files in that directory.
+
+### Package file
+
+`dq-pkg list` reads `dq-package.json` in each package directory to display
+the package version. For example, put the following in `board/dq-package.json`.
+
+```json
+{"version": "1.0"}
+```
+
+Give `src/sensors/dq-package.json` its own version. If you omit the
+`version` field, an empty object `{}` is valid and the version column stays
+blank. If the file itself is missing, `dq-pkg list` reports an error.
+
+### Using the packages locally
+
+From an application directory alongside `hardware/`, link both packages
+into a separate search directory and compile `main.dq`.
+
+```sh
+dq-pkg link local=../hardware root=../packages
+dq-pkg list root=../packages
+dq-comp --pkg_path=../packages main.dq
+```
+
+In `main.dq`, use the catalog names. The link `packages/sensors` points
+directly to `hardware/src/sensors`, so the import path omits `src/`.
+
+```dq
+use board/uart
+use sensors/temperature
+```
+
+See [Package Manager](../030-compiler/055-package-manager.md) for installation,
+local linking, and project dependencies.
 
 ## The `project` package
 
@@ -414,9 +485,10 @@ of `Total`. Running `dq-comp -c orders.dq` again succeeds.
 ```dq
 // main.dq
 
-use print
 use module1_path/module1  // makes "mod1_var" available
 use module2_path/module2  // makes "mod2_var" available
+
+use print
 
 func *Main():
     PrintLn('mod1_var={}', mod1_var)
@@ -425,7 +497,7 @@ endfunc
 
 ```
 
-Makes all public symbols in `module1` and `module2` available in the current module.
+The first two `use` statements make all public symbols in `module1` and `module2` available in the current (`main`) module.
 
 In `main.dq` after these `use` statements the `mod1_var` and `mod2_var` can be used
 directly or with the fully qualified namespace paths: `@module1.mod1_var`, `@module2.mod2_var`.
@@ -454,7 +526,7 @@ func *Main():
 endfunc
 ```
 
-## Module Symbol Merging
+## Module Symbol Merging: `--`, `only` and `exclude`
 
 The `use module_path/module` makes the public symbols of `module` available
 without namespace qualification (`@module.`) too:
@@ -564,10 +636,10 @@ The low-level `--no-use-sys` option disables the implicit import.
 ## Module Compilation
 
 When `dq-comp` compiles a module, it normally writes a standard object file
-(`.o`) and a precompiled module interface (`.dqm_if`) under `.dqbuild`.
+(`.o`) and a precompiled public module interface file (`.dqm_if`) under `.dqbuild`.
 
 When the currently compiling module uses another module only its `.dqm_if` file
-will be loaded. Loading a `.dqm_if` file is much faster than parsing the module's public
+will be loaded. Loading the `.dqm_if` file is much faster than parsing the module's public
 declarations from source. Reusing these files can greatly reduce compilation
 time.
 

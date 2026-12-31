@@ -526,6 +526,7 @@ func *Main():
 endfunc
 ```
 
+
 ## Module Symbol Merging: `--`, `only` and `exclude`
 
 The `use module_path/module` makes the public symbols of `module` available
@@ -572,6 +573,59 @@ Qualification through the module namespace remains available. For example,
 `only(Read)` makes `Read` available by its short name, but does not make other
 public declarations private: they can be still reached as `@helpers.Name`.
 
+## Namespace and Symbol Conflicts
+
+Suppose `mod1` and `mod2` both declare a public variable called
+`samevarname`. Put each module in its own package directory.
+
+```dq
+// packages/mod1/mod1.dq
+var samevarname : int = 10
+```
+
+```dq
+// packages/mod2/mod2.dq
+var samevarname : int = 20
+```
+
+```dq
+// app/main.dq
+use print
+use mod1
+use mod2
+
+func *Main():
+    PrintLn("{}", [samevarname])
+endfunc
+```
+
+From the `app/` directory, run `dq-run --pkg_path=../packages main.dq`.
+The program prints `20`.
+
+**Warning** — When both imports make the same variable name available
+directly, the **last `use` wins**. Swapping `use mod1` and `use mod2`
+changes the output to `10`. The current compiler gives no warning for
+this conflict.
+
+To make the choice explicit, exclude `samevarname` from both imports and
+access each variable through its module namespace.
+
+```dq
+// app/main.dq
+use print
+use mod1 exclude(samevarname)
+use mod2 exclude(samevarname)
+
+func *Main():
+    PrintLn("{} {}", [@mod1.samevarname, @mod2.samevarname])
+endfunc
+```
+
+This prints `10 20` in either import order. Other public symbols from both
+modules remain available directly.
+
+`@.` explicitly selects the current module's global scope. Inside an object
+method, use it to call a module function rather than an object member.
 
 ## Reexports
 
@@ -633,6 +687,18 @@ directly. The `@sys.` prefix selects the runtime function without a separate
 
 The low-level `--no-use-sys` option disables the implicit import.
 
+## Method-Local Use
+
+Inside an object method body, a namespace specifier (`@.`, `@..`, or `@module_name.`) is required
+to access value symbols outside of the object scope.
+To lift this restriction a local `use *`, `use .`, or `use module1, module2` can be used in the
+object method bodies.
+
+Because this feature specifically controls name resolution inside object
+methods, its full description, rules, and practical examples are documented in
+[Objects and Properties](150-objects-and-properties.md#method-local-use).
+
+
 ## Module Compilation
 
 When `dq-comp` compiles a module, it normally writes a standard object file
@@ -681,25 +747,6 @@ the body of `Add` into `Main`.
 The cache format can change between compiler versions. Keep `.dqbuild`
 out of version control. For cache locations and instructions for inspecting a
 `.dqm_if` file, see [Build Process and Module Artifacts](../030-compiler/060-build-process-and-module-artifacts.md).
-
-## Package Roots and Module Identity
-
-The compiler identifies each module by its package or module root and relative
-path. Importing the same module through another alias or reexport does not
-create another runtime instance. Two different source files cannot claim the
-same module identity with different contents. Repeated imports must also use
-consistent, unambiguous aliases and selections.
-
-
-## Namespace and Symbol Conflicts
-
-If two modules export symbols with the same name, use a namespace prefix
-or restrict which symbols are available directly. Import order does not
-determine which symbol you get. The compiler also checks for conflicts among
-local declarations, aliases, selected symbols, and reexports.
-
-`@.` explicitly selects the current module's global scope. Inside an object
-method, use it to call a module function rather than an object member.
 
 ## Module Paths from Constants
 
@@ -762,38 +809,57 @@ concurrent configurations sharing a package build root.
 
 ## Module Initialization
 
-A module can define `*ModuleInit()` for setup that must happen before `*Main`:
+DQ calls each module's `*ModuleInit()` once before `*Main()` runs.
+If module A imports module B, DQ initializes B first.
+
+For example, `tickets.dq` allocates a single ticket dispenser in
+`*ModuleInit()`. All modules that import `tickets.dq` share the same
+dispenser and draw from the same sequence of ticket numbers.
 
 ```dq
-use print
+// tickets.dq
+object OTicketDispenser:
+    last_number : int = 0
 
-var greeting : str
+    func NextNumber() -> int:
+        last_number += 1
+        return last_number
+    endfunc
+endobject
+
+var dispenser : OTicketDispenser
+
+implementation
 
 func *ModuleInit():
-    greeting = "Ready"
-endfunc
-
-func *Main():
-    PrintLn("{}", [greeting])
+    dispenser = new OTicketDispenser()
 endfunc
 ```
 
-This prints `Ready`. A used module initializes before the module that uses it,
-and each module initializes once. Global embedded objects are also initialized
-before the application starts.
+```dq
+// main.dq
+use print
+use ./tickets
 
-There is no automatic module/global finalization phase. Explicitly release
-long-lived resources when the application shuts down.
+func *Main():
+    PrintLn("Ticket {}", [dispenser.NextNumber()])
+    PrintLn("Ticket {}", [dispenser.NextNumber()])
+endfunc
+```
 
+Run `dq-run main.dq` to see the first two tickets.
 
-## Method-Local Use
+```text
+Ticket 1
+Ticket 2
+```
 
-Inside an object method, use a prefix to access module variables, constants,
-and functions. To use these symbols directly, start the method with a statement
-such as `use socket, sys`, `use .`, or `use *`.
-[Compiler definitions](200-compiler-directives.md#reading-a-setting-inside-an-object-method)
-are already available without a prefix and have the lowest priority.
+By the time `Main` starts, the global variable `dispenser` already refers
+to the new object. DQ has no automatic module finalization phase, if you need
+controlled cleanup do it by hand like calling `delete dispenser`. This is not
+necessary here, as the OS default cleanups free the allocated memory after the
+application exits.
 
-Because this feature specifically controls name resolution inside object
-methods, its full description, rules, and practical examples are documented in
-[Objects and Properties](150-objects-and-properties.md#method-local-use).
+DQ automatically constructs global [embedded objects](150-objects-and-properties.md#embedded-objects-)
+before the module's `*ModuleInit()` body runs, unless you explicitly defer
+construction.

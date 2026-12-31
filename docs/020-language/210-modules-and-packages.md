@@ -341,37 +341,152 @@ An importing module can use `PUBLIC_CONST` and `PublicValue`, but cannot access
 `PRIVATE_CONST`. A public function can also have its body directly in the
 public section; `implementation` is optional.
 
----
+## Module `use` Cycles
 
-## Interface Loading and Cycles
+Two modules can refer to each other, but their public interfaces cannot
+depend on each other. A `use` statement before `implementation` makes the
+imported module a dependency of the public interface.
 
-Modules may refer to each other only when the compiler can resolve their public
-interfaces. A circular dependency that needs unavailable implementation details
-is an error; the diagnostic shows the dependency chain.
-
-The compiler saves public information in `.dqm_if` files and compiled code in
-`.o` files. These are generated build artifacts, not files to import in source.
-
-## Symbol Merging
-
-By default, public symbols are available directly and through the module's
-namespace. For example, after `use print`, both `PrintLn(...)` and
-`@print.PrintLn(...)` are available. A namespace keeps symbols from different
-modules separate.
-
-
-## Aliases and Merge Control
-
-`as` gives the module an alias. Add `--` to require the alias when accessing
-the module's symbols.
+For example, `orders.dq` calls `ShippingCost` to calculate the order total.
+In turn, `shipping.dq` reads the free shipping threshold from `orders.dq`.
+Put both files in the same directory.
 
 ```dq
-use ./steps as fitness --
-const GOAL : int = @fitness.DAILY_GOAL
+// orders.dq
+use ./shipping
+
+const FREE_SHIPPING_MIN : int = 50
+
+func Total(subtotal : int) -> int ..
+
+implementation
+
+func Total(subtotal : int) -> int:
+    return subtotal + ShippingCost(subtotal)
+endfunc
 ```
 
-This helps when two modules have functions with the same name. You can instead
-choose which public symbols are available without qualification.
+```dq
+// shipping.dq
+use ./orders
+
+func ShippingCost(subtotal : int) -> int:
+    if subtotal >= FREE_SHIPPING_MIN:
+        return 0
+    endif
+    return 5
+endfunc
+```
+
+Both `use` statements are in the public section. Run `dq-comp -c orders.dq`
+and the compiler reports `UseCycle` with the dependency chain.
+
+```text
+project/shipping -> project/orders -> project/shipping
+```
+
+Only the body of `Total` needs `ShippingCost`. Move `use ./shipping` into
+the **private section** of `orders.dq`, after `implementation`. Leave
+`shipping.dq` unchanged.
+
+```dq
+// orders.dq
+const FREE_SHIPPING_MIN : int = 50
+
+func Total(subtotal : int) -> int ..
+
+implementation
+
+use ./shipping
+
+func Total(subtotal : int) -> int:
+    return subtotal + ShippingCost(subtotal)
+endfunc
+```
+
+Now the compiler can read the public declarations of `orders.dq` first.
+It can then use `FREE_SHIPPING_MIN` in `shipping.dq` and compile the body
+of `Total`. Running `dq-comp -c orders.dq` again succeeds.
+
+
+## Module Namespaces
+
+```dq
+// main.dq
+
+use print
+use module1_path/module1  // makes "mod1_var" available
+use module2_path/module2  // makes "mod2_var" available
+
+func *Main():
+    PrintLn('mod1_var={}', mod1_var)
+    PrintLn('mod2_var={}', @module2.mod2_var)
+endfunc
+
+```
+
+Makes all public symbols in `module1` and `module2` available in the current module.
+
+In `main.dq` after these `use` statements the `mod1_var` and `mod2_var` can be used
+directly or with the fully qualified namespace paths: `@module1.mod1_var`, `@module2.mod2_var`.
+
+The `use module_path/module_name` creates a module namespace `@module_name`.
+The module namespaces are always start with `@` symbol and so they do not collide
+with normal value or type symbols.
+
+The module namespace identifiers can be changed with
+`use module_path/module_name as module_alias`:
+
+```dq
+// main.dq
+
+use print
+use module1_path/module1 as m1  // makes "mod1_var" available
+use module2_path/module2 as m2  // makes "mod2_var" available
+
+var m1 : integer
+
+func *Main():
+    PrintLn('m1={}', m1)  // accesses the module local variable
+    PrintLn('mod1_var={}', @m1.mod1_var)
+    PrintLn('mod2_var={}', @m2.mod2_var)
+    PrintLn('sum={}', mod1_var + mod2_var)
+endfunc
+```
+
+## Module Symbol Merging
+
+The `use module_path/module` makes the public symbols of `module` available
+without namespace qualification (`@module.`) too:
+
+```dq
+// main.dq
+
+use print
+use module_path/module   // makes "mod_var" available
+
+func *Main():
+    PrintLn('mod_var={}', mod_var)
+    PrintLn('@module.mod_var={}', @module.mod_var)
+endfunc
+```
+
+The `use module_path/module --` turns off the symbol merging. So the symbols of
+`module` can be used only with namespace qualification:
+
+```dq
+// main.dq
+
+use print
+use module_path/module --   // does not merges the symbols of the "module"
+
+func *Main():
+    // PrintLn('mod_var={}', mod_var)  // this is invalid now
+    PrintLn('@module.mod_var={}', @module.mod_var)  // still works
+endfunc
+```
+
+At `use` you can control which public symbols are available without qualification.
 
 | Import form | Symbols available directly |
 | --- | --- |
@@ -381,10 +496,10 @@ choose which public symbols are available without qualification.
 | `use ./helpers exclude(Debug)` | All eligible public symbols except `Debug`. |
 
 `--`, `only`, and `exclude` are alternatives; do not combine them on one import.
-Qualification through the namespace remains available. For example,
+Qualification through the module namespace remains available. For example,
 `only(Read)` makes `Read` available by its short name, but does not make other
-public declarations private: they can still be reached as `@helpers.Name`.
-Use `implementation` in the defining module to hide a declaration from callers.
+public declarations private: they can be still reached as `@helpers.Name`.
+
 
 ## Reexports
 
@@ -415,10 +530,17 @@ belong to their original modules; reexporting does not copy their code or run
 their initialization again. This fragment assumes the two companion modules
 provide those public functions.
 
+---
+
 ## Implicit `sys` Module
 
 The compiler normally supplies the `sys` runtime interface automatically, so
 basic runtime functions do not need a separate `use sys`.
+
+## Precompiled Module Interfaces / Module Interface Cache
+
+The compiler saves public information in `.dqm_if` files and compiled code in
+`.o` files. These are generated build artifacts, not files to import in source.
 
 ## Package Roots and Module Identity
 

@@ -391,7 +391,7 @@ A missing or inaccessible mapped directory is an error when the declaration is
 processed. A missing module or include inside a mapped package does not fall
 back to search roots. A missing `PackagePath()` package is also a project error.
 
-The compiler determines the implicit [application package](../020-language/210-modules-and-packages.md#the-application-package)
+The compiler determines the implicit [application package](../020-language/210-modules-and-packages.md#the-project-package)
 after project evaluation. To use `PackagePath('project')` in the project file,
 declare the mapping first, for example `pkg = 'project:src'`. Package roots
 must be disjoint after lookup precedence and symlink resolution.

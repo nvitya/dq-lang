@@ -38,7 +38,7 @@ through the implicit `sys` runtime interface, so they need no explicit import.
 
 A bare import is resolved through the compiler's package search roots. Add
 project packages with `--pkg_path` or `pkg_path` in a `.dqproj` file. Later
-roots take precedence. See [Modules and Packages](../020-language/210-modules-and-packages.md#package-search)
+roots take precedence. See [Modules and Packages](../020-language/210-modules-and-packages.md#package-search-rules)
 for identity and lookup rules.
 
 Packages can depend on native libraries and platform APIs. For example,

@@ -68,11 +68,18 @@ the module source code `steps.dq` in the same directory as the `main.dq`.
 
 ## `use` with Relative Paths
 
-The relative `use` paths must start with one of the following:
+A relative `use` path starts with one of these prefixes.
 
-* `./`: start searching in the current modules directory
-* `../`: start searching in the parent directory of the current module<br>(can be repeated multiple times)
-* `^/`: start sarching in the root directory of the current package
+| Prefix | Starting point |
+| --- | --- |
+| `./` | The importing module's directory. |
+| `../` | Its parent directory. Repeat `../` to go up more than one level. |
+| `^/` | The root of the importing module's package. |
+
+A relative path must stay inside the current package. If `../` takes you
+above the package root, the compiler reports `ModuleRootInvalid`. To import
+a module from another package, start with its package name, as in
+`use driver/uart`.
 
 Syntax:
 ```dq
@@ -123,18 +130,18 @@ use package_name/module_name
 use package_name/subdirs/module_name
 ```
 
-Basic Example:
+A package name on its own selects the package's root module, which has
+the same name as the package. To select another module, append its path
+within the package. Omit the `.dq` extension.
+
 ```dq
-// file: /work/main.dq
-use print
+use print              // print/print.dq
+use json               // json/json.dq
+use nanonet/nano_http  // nanonet/nano_http.dq
 ```
 
-`use print` makes the public symbols (like `PrintLn(...)`) available from `print.dq` which belongs to
-the package `print`. The `print` package is part of the DQ standard packages, which is
-shipped with the DQ compiler. On Linux the standard packages usually installed under
-the `/usr/local/lib/dq/stdpkg/`, which is one of the package search paths.
-The dq compiler finds the `/usr/local/lib/dq/stdpkg/print` package directory and in it
-the source code file `print.dq` for the `print` module.
+The `print` package ships with the DQ compiler. Importing it makes its
+public symbols, including `PrintLn`, available in the importing module.
 
 ## Package Search Rules
 
@@ -224,30 +231,6 @@ to `C:\dq`, the compiler is in `C:\dq\bin` and the bundled standard packages
 are in `C:\dq\stdpkg`. The two search paths under `<compiler-dir>\..\lib\dq`
 resolve to `C:\dq\lib\dq\packages` and `C:\dq\lib\dq\stdpkg`.
 
-## Module Name Matching its Containing Directory
-
-When a module has the same name as its containing directory, you can omit
-the repeated name at the end of the `use` path. This works for both relative
-paths and paths that start with a package name.
-
-In `main.dq` from the [earlier example](#examples), you can use either form
-in each row. The application package here is called `project`.
-
-| Module file | Full form | Short form |
-| --- | --- | --- |
-| `utils/utils.dq` | `use ./utils/utils` | `use ./utils` |
-| `utils/utils.dq` | `use ^/utils/utils` | `use ^/utils` |
-| `utils/utils.dq` | `use project/utils/utils` | `use project/utils` |
-| `/usr/local/lib/dq/stdpkg/print/print.dq` | `use print/print` | `use print` |
-
-For `utils/logging.dq`, the file and directory names differ, so write
-`use ./utils/logging`. The short form `use ./utils` imports only
-`utils/utils.dq`.
-
-If you add `utils.dq` alongside `main.dq`, `use ./utils` finds that file
-first. Write `use ./utils/utils` to select `utils/utils.dq` explicitly.
-
-
 ## The `project` package
 
 Every source file belongs to exactly one package. By default, DQ creates
@@ -288,48 +271,86 @@ In this example, `pkg = 'project:.'` would overlap
 Move the packages outside `myapp/` to use that mapping and import
 `project/src/trace`.
 
-## Relative and Root Paths
+You can also set the package root when compiling a (non-main) single module. In the
+[relative paths example](#examples), both `main.dq` and `services/svr_sell.dq`
+can import `config.dq` with `use ^/config` or `use project/config`. To keep
+the same root when compiling `svr_sell.dq` directly, run this command from
+the `project/` directory.
 
-Use these forms to find files within your project:
-
-| Path | Starting point |
-| --- | --- |
-| `use ./child` | The importing file's directory. |
-| `use ../sibling` | Its parent directory. |
-| `use ^/root_child` | The containing package root. |
-
-Relative imports may use `../` within the owning package. To cross a package
-boundary, use a package-qualified path such as `driver/uart`. A path leaving
-the package produces `ModuleRootInvalid`.
-
-For example, consider this project layout:
-
-```text
-project/
-    main.dq
-    helpers.dq
-    tools/
-        report.dq
+```sh
+dq-comp --pkg=project:. -c services/svr_sell.dq
 ```
 
-From `main.dq`, `use ./helpers` imports `helpers.dq`, and `use ./tools/report`
-imports `report.dq`. From `tools/report.dq`, `use ../helpers` reaches the same
-helper module. From either file, `^/helpers` and `project/helpers` identify
-that same module. To compile `tools/report.dq` directly with the same root,
-run `dq-comp --pkg=project:. -c tools/report.dq` from the project directory.
+## Module Name Matching its Containing Directory
 
-Bare imports such as `use json` search for installed packages. The root module
-conventionally has the package name, for example `json/json.dq`.
-`use nanonet/nano_http` selects another module inside a package.
+When a module has the same name as its containing directory, you can omit
+the repeated name at the end of the `use` path. This works for both relative
+paths and paths that start with a package name.
 
-For imports within a package, DQ tries the direct file first. For example,
-`use ^/modules/spiflash` looks for `modules/spiflash.dq` and then
-`modules/spiflash/spiflash.dq`. This also works with `./`, `../` and
-package-qualified paths such as `drivers/modules/spiflash`.
+Assuming this project structure for `myapp` application:
+```text
+myapp/
+    main.dq
+    utils/
+        utils.dq
+```
 
-If both files exist, use `^/modules/spiflash/spiflash` to select the nested
-file explicitly. When both spellings resolve to the same file, they refer to
-the same module.
+| Module file | Full form | Short form |
+| --- | --- | --- |
+| `utils/utils.dq` | `use ./utils/utils` | `use ./utils` |
+| `utils/utils.dq` | `use ^/utils/utils` | `use ^/utils` |
+| `utils/utils.dq` | `use project/utils/utils` | `use project/utils` |
+| `/usr/local/lib/dq/stdpkg/print/print.dq` | `use print/print` | `use print` |
+
+For `utils/logging.dq`, the file and directory names differ, so write
+`use ./utils/logging`. The short form `use ./utils` imports only
+`utils/utils.dq`.
+
+The compiler checks for a direct file first. For example, `use ./utils`
+looks for `utils.dq` and then `utils/utils.dq`. If both files exist, write
+`use ./utils/utils` to select the nested file. When both forms resolve to
+the same file, they refer to the same module.
+
+The same lookup rule applies at any depth. For example,
+`use drivers/modules/spiflash` looks for `modules/spiflash.dq` and then
+`modules/spiflash/spiflash.dq` inside the `drivers` package.
+
+## Module Public and Private Declarations
+
+In the modules declarations before `implementation` are public: other modules can use them.
+Declarations after the `implementation` keyword are private, when they don't have forward
+declariations in the public section.
+
+Use this split when callers need only the public signature:
+
+```dq
+const PUBLIC_CONST : int = 1
+
+func PublicValue() -> int ..
+
+implementation
+
+const PRIVATE_CONST : int = 2
+
+func PublicValue() -> int:
+    return PUBLIC_CONST + PRIVATE_CONST
+endfunc
+```
+
+An importing module can use `PUBLIC_CONST` and `PublicValue`, but cannot access
+`PRIVATE_CONST`. A public function can also have its body directly in the
+public section; `implementation` is optional.
+
+---
+
+## Interface Loading and Cycles
+
+Modules may refer to each other only when the compiler can resolve their public
+interfaces. A circular dependency that needs unavailable implementation details
+is an error; the diagnostic shows the dependency chain.
+
+The compiler saves public information in `.dqm_if` files and compiled code in
+`.o` files. These are generated build artifacts, not files to import in source.
 
 ## Symbol Merging
 
@@ -338,11 +359,90 @@ namespace. For example, after `use print`, both `PrintLn(...)` and
 `@print.PrintLn(...)` are available. A namespace keeps symbols from different
 modules separate.
 
+
+## Aliases and Merge Control
+
+`as` gives the module an alias. Add `--` to require the alias when accessing
+the module's symbols.
+
+```dq
+use ./steps as fitness --
+const GOAL : int = @fitness.DAILY_GOAL
+```
+
+This helps when two modules have functions with the same name. You can instead
+choose which public symbols are available without qualification.
+
+| Import form | Symbols available directly |
+| --- | --- |
+| `use ./helpers` | All eligible public symbols. |
+| `use ./helpers --` | None; use `@helpers.Name`. |
+| `use ./helpers only(Read, Write)` | Only `Read` and `Write`. |
+| `use ./helpers exclude(Debug)` | All eligible public symbols except `Debug`. |
+
+`--`, `only`, and `exclude` are alternatives; do not combine them on one import.
+Qualification through the namespace remains available. For example,
+`only(Read)` makes `Read` available by its short name, but does not make other
+public declarations private: they can still be reached as `@helpers.Name`.
+Use `implementation` in the defining module to hide a declaration from callers.
+
+## Reexports
+
+`reexport` makes an imported module's public symbols available through your
+own module's public interface.
+
+```dq
+use ./leaf only(Value, Run) reexport
+```
+
+Use this to provide one convenient entry point for a group of modules.
+Selection and alias rules apply before reexporting. The compiler reports
+symbol conflicts as errors. Put a reexport in the public section, before
+`implementation`.
+
+For example, a library can keep its work in `reader.dq` and `writer.dq`, and
+provide a single `storage.dq` entry point:
+
+```dq
+// storage.dq
+use ./reader only(Read) reexport
+use ./writer only(Write) reexport
+```
+
+A caller can then write `use ./storage` and use `Read` and `Write` without
+importing the two implementation modules separately. The functions still
+belong to their original modules; reexporting does not copy their code or run
+their initialization again. This fragment assumes the two companion modules
+provide those public functions.
+
+## Implicit `sys` Module
+
 The compiler normally supplies the `sys` runtime interface automatically, so
 basic runtime functions do not need a separate `use sys`.
 
+## Package Roots and Module Identity
 
----
+The compiler identifies each module by its package or module root and relative
+path. Importing the same module through another alias or reexport does not
+create another runtime instance. Two different source files cannot claim the
+same module identity with different contents. Repeated imports must also use
+consistent, unambiguous aliases and selections.
+
+`.dqbuild`, `.o`, and `.dqm_if` files are generated caches and may change between
+compiler versions. For cache locations and rebuilding, see
+[Build Process and Module Artifacts](../030-compiler/060-build-process-and-module-artifacts.md).
+The low-level `--no-use-sys` option disables the normally implicit runtime import.
+
+
+## Namespace and Symbol Conflicts
+
+If two modules export symbols with the same name, use a namespace prefix
+or restrict which symbols are available directly. Import order does not
+determine which symbol you get. The compiler also checks for conflicts among
+local declarations, aliases, selected symbols, and reexports.
+
+`@.` explicitly selects the current module's global scope. Inside an object
+method, use it to call a module function rather than an object member.
 
 ## Module Paths from Constants
 
@@ -401,73 +501,7 @@ Changing the constant or resolving the configuration package from a different
 source invalidates affected cached interfaces. Use different build tags for
 concurrent configurations sharing a package build root.
 
-## Public and Private Declarations
 
-Declarations before `implementation` are public: other modules can use them.
-Declarations after it are private, except for definitions of functions already
-declared in the public section.
-
-Use this split when callers need only the public signature:
-
-```dq
-const PUBLIC_VALUE : int = 1
-func PublicValue() -> int ..
-
-implementation
-
-const PRIVATE_VALUE : int = 2
-
-func PublicValue() -> int:
-    return PUBLIC_VALUE + PRIVATE_VALUE
-endfunc
-```
-
-An importing module can use `PUBLIC_VALUE` and `PublicValue`, but cannot access
-`PRIVATE_VALUE`. A public function can also have its body directly in the
-public section; `implementation` is optional.
-
-Public [`constexpr` declarations](030-variables-constants-references-and-scope.md#parameterized-expressions-with-constexpr)
-are available in importing modules. The compiler expands their expressions
-using the arguments supplied by the importer and the symbols resolved in the
-defining module.
-
-## Aliases and Merge Control
-
-`as` gives the module an alias. Add `--` to require the alias when accessing
-the module's symbols.
-
-```dq
-use ./steps as fitness --
-const GOAL : int = @fitness.DAILY_GOAL
-```
-
-This helps when two modules have functions with the same name. You can instead
-choose which public symbols are available without qualification.
-
-| Import form | Symbols available directly |
-| --- | --- |
-| `use ./helpers` | All eligible public symbols. |
-| `use ./helpers --` | None; use `@helpers.Name`. |
-| `use ./helpers only(Read, Write)` | Only `Read` and `Write`. |
-| `use ./helpers exclude(Debug)` | All eligible public symbols except `Debug`. |
-
-`--`, `only`, and `exclude` are alternatives; do not combine them on one import.
-Qualification through the namespace remains available. For example,
-`only(Read)` makes `Read` available by its short name, but does not make other
-public declarations private: they can still be reached as `@helpers.Name`.
-Use `implementation` in the defining module to hide a declaration from callers.
-
-
-
-## Namespace and Symbol Conflicts
-
-If two modules export symbols with the same name, use a namespace prefix
-or restrict which symbols are available directly. Import order does not
-determine which symbol you get. The compiler also checks for conflicts among
-local declarations, aliases, selected symbols, and reexports.
-
-`@.` explicitly selects the current module's global scope. Inside an object
-method, use it to call a module function rather than an object member.
 
 ## Module Initialization
 
@@ -494,34 +528,6 @@ before the application starts.
 There is no automatic module/global finalization phase. Explicitly release
 long-lived resources when the application shuts down.
 
-## Reexports
-
-`reexport` makes an imported module's public symbols available through your
-own module's public interface.
-
-```dq
-use ./leaf only(Value, Run) reexport
-```
-
-Use this to provide one convenient entry point for a group of modules.
-Selection and alias rules apply before reexporting. The compiler reports
-symbol conflicts as errors. Put a reexport in the public section, before
-`implementation`.
-
-For example, a library can keep its work in `reader.dq` and `writer.dq`, and
-provide a single `storage.dq` entry point:
-
-```dq
-// storage.dq
-use ./reader only(Read) reexport
-use ./writer only(Write) reexport
-```
-
-A caller can then write `use ./storage` and use `Read` and `Write` without
-importing the two implementation modules separately. The functions still
-belong to their original modules; reexporting does not copy their code or run
-their initialization again. This fragment assumes the two companion modules
-provide those public functions.
 
 ## Method-Local Use
 
@@ -534,25 +540,3 @@ are already available without a prefix and have the lowest priority.
 Because this feature specifically controls name resolution inside object
 methods, its full description, rules, and practical examples are documented in
 [Objects and Properties](150-objects-and-properties.md#method-local-use).
-
-## Interface Loading and Cycles
-
-Modules may refer to each other only when the compiler can resolve their public
-interfaces. A circular dependency that needs unavailable implementation details
-is an error; the diagnostic shows the dependency chain.
-
-The compiler saves public information in `.dqm_if` files and compiled code in
-`.o` files. These are generated build artifacts, not files to import in source.
-
-## Package Roots and Module Identity
-
-The compiler identifies each module by its package or module root and relative
-path. Importing the same module through another alias or reexport does not
-create another runtime instance. Two different source files cannot claim the
-same module identity with different contents. Repeated imports must also use
-consistent, unambiguous aliases and selections.
-
-`.dqbuild`, `.o`, and `.dqm_if` files are generated caches and may change between
-compiler versions. For cache locations and rebuilding, see
-[Build Process and Module Artifacts](../030-compiler/060-build-process-and-module-artifacts.md).
-The low-level `--no-use-sys` option disables the normally implicit runtime import.

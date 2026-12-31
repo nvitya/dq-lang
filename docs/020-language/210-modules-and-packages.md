@@ -530,17 +530,85 @@ belong to their original modules; reexporting does not copy their code or run
 their initialization again. This fragment assumes the two companion modules
 provide those public functions.
 
----
-
 ## Implicit `sys` Module
 
-The compiler normally supplies the `sys` runtime interface automatically, so
-basic runtime functions do not need a separate `use sys`.
+The compiler automatically imports the [`sys` module](../040-packages/015-sys.md)
+into ordinary DQ modules. In a module function, you can call `Format(...)`
+directly. Inside an object method, use `@sys.Format(...)` to call the same
+function.
 
-## Precompiled Module Interfaces / Module Interface Cache
+```dq
+use print
 
-The compiler saves public information in `.dqm_if` files and compiled code in
-`.o` files. These are generated build artifacts, not files to import in source.
+object OStepCounter:
+    total : int = 0
+
+    func Summary() -> str:
+        return @sys.Format("Steps today: {}", [total])
+    endfunc
+endobject
+
+func *Main():
+    var counter <- OStepCounter()
+    counter.total = 4700
+    PrintLn(counter.Summary())
+endfunc
+```
+
+This prints `Steps today: 4700`. The method accesses its own field `total`
+directly. The `@sys.` prefix selects the runtime function without a separate
+`use sys` statement.
+
+The low-level `--no-use-sys` option disables the implicit import.
+
+## Module Compilation
+
+When `dq-comp` compiles a module, it normally writes a standard object file
+(`.o`) and a precompiled module interface (`.dqm_if`) under `.dqbuild`.
+
+When the currently compiling module uses another module only its `.dqm_if` file
+will be loaded. Loading a `.dqm_if` file is much faster than parsing the module's public
+declarations from source. Reusing these files can greatly reduce compilation
+time.
+
+For the [step counter example](#simple-module-example), running
+`dq-comp main.dq` on x86-64 Linux produces the following files for `steps.dq`.
+
+```text
+.dqbuild/x86_64-linux/local/
+    steps.o
+    steps.dqm_if
+```
+
+### Compiling a module that uses `steps`
+
+When the compiler first encounters `use ./steps` in `main.dq`, it builds
+`steps.dqm_if` if needed. Any module that imports `steps` can then read its
+public symbols from this file. The interface contains the value of
+`DAILY_GOAL`, the `total` field of `OStepCounter`, and the signature
+of its `Add` method. This gives the compiler enough information to check
+`counter.Add(3200)` without parsing `steps.dq` again.
+
+The interface also records which source files the module depends on.
+If you edit only `main.dq`, the compiler can reuse both cached files for
+`steps`. If you change `DAILY_GOAL` in `steps.dq`, the compiler detects the
+change and rebuilds the module automatically.
+
+### Linking the executable
+
+The object file `steps.o` contains native machine code, including the code
+for `OStepCounter.Add`. By default, the linker combines `main.o`, `steps.o`,
+the other modules' object files, and the required libraries into an executable.
+
+With **link-time optimization** (`dq-comp --lto main.dq`), the compiler also
+writes LLVM bitcode files such as `main.o.bc` and `steps.o.bc`. It passes
+these files to the linker in place of the corresponding `.o` files. This
+lets LLVM optimize across module boundaries. For example, it can inline
+the body of `Add` into `Main`.
+
+The cache format can change between compiler versions. Keep `.dqbuild`
+out of version control. For cache locations and instructions for inspecting a
+`.dqm_if` file, see [Build Process and Module Artifacts](../030-compiler/060-build-process-and-module-artifacts.md).
 
 ## Package Roots and Module Identity
 
@@ -549,11 +617,6 @@ path. Importing the same module through another alias or reexport does not
 create another runtime instance. Two different source files cannot claim the
 same module identity with different contents. Repeated imports must also use
 consistent, unambiguous aliases and selections.
-
-`.dqbuild`, `.o`, and `.dqm_if` files are generated caches and may change between
-compiler versions. For cache locations and rebuilding, see
-[Build Process and Module Artifacts](../030-compiler/060-build-process-and-module-artifacts.md).
-The low-level `--no-use-sys` option disables the normally implicit runtime import.
 
 
 ## Namespace and Symbol Conflicts

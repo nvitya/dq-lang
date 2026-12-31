@@ -36,7 +36,7 @@ endobject
 ```dq
 // main.dq
 
-use print    // makes the "PrintLn" function available
+use print    // makes the "PrintLn" function available from the "print" package
 use ./steps  // makes the symbols in "steps.dq" available for this module
 
 func *Main():
@@ -55,19 +55,112 @@ Daily goal: 8000 steps
 Steps today: 4700
 ```
 
-## `use` Basics
+`use ./steps` makes the public symbols of `steps.dq` available in `main.dq`.
+In this example, those symbols are the constant `DAILY_GOAL` and the object
+type `OStepCounter`.
 
-Use a package name to import an installed module, or a relative path for a
-nearby source file. Omit the `.dq` extension:
+The `steps.dq` and `main.dq` belong to the same package so the package
+name can be omitted, using package relative paths only.
 
+The `./` at the beginning tells the compiler to look
+the module source code `steps.dq` in the same directory as the `main.dq`.
+
+
+## `use` with Relative Paths
+
+The relative `use` paths must start with one of the following:
+
+* `./`: start searching in the current modules directory
+* `../`: start searching in the parent directory of the current module<br>(can be repeated multiple times)
+* `^/`: start sarching in the root directory of the current package
+
+Syntax:
 ```dq
-use print
-use ./helpers
+use ./module_name
+use ./subdirs/module_name
+use ../module_name
+use ../subdirs/module_name
+use ../[../]subdirs/module_name
+use ^/module_name
+use ^/subdirs/module_name
 ```
 
-By default, public names are available directly and through the module's
+### Examples
+
+Assuming this project structure:
+```
+main.dq
+config.dq
+utils/utils.dq
+utils/logging.dq
+services/svr_sell.dq
+services/svr_buy.dq
+```
+
+`use` examples:
+
+| From Module | Target Module | Use Statement Alternatives |
+|--|--|--|
+| `main.dq` | `config.dq`   | `use ./config`<br>`use ^/config` |
+| `main.dq` | `utils/utils.dq`   | `use ./utils`<br>`use ./utils/utils`<br>`use ^/utils`<br>`use ^/utils/utils` |
+| `main.dq` | `utils/logging.dq` | `use ./utils/logging`<br>`use ^/utils/logging` |
+| `services/svr_sell.dq` | `config.dq` | `use ../config`<br>`use ^/config` |
+| `services/svr_sell.dq` | `utils/utils.dq` | `use ../utils`<br>`use ../utils/utils`<br>`use ^/utils`<br>`use ^/utils/utils` |
+| `services/svr_sell.dq` | `utils/logging.dq` | `use ../utils/logging`<br>`use ^/utils/logging` |
+| `services/svr_sell.dq` | `services/svr_buy.dq` | `use ./svr_buy`<br>`use ^/services/svr_buy` |
+
+
+## `use` with Package Names
+
+Syntax:
+```dq
+use package_name
+use package_name/module_name
+use package_name/subdirs/module_name
+```
+
+Basic Example:
+```dq
+// file: /work/main.dq
+use print
+```
+
+`use print` makes the public symbols (like `PrintLn(...)`) available from `print.dq` which belongs to
+the package `print`. The `print` package is part of the DQ standard packages, which is
+shipped with the DQ compiler. On Linux the standard packages usually installed under
+the `/usr/local/lib/dq/stdpkg/`, which is one of the package search paths.
+The dq compiler finds the `/usr/local/lib/dq/stdpkg/print` package directory and in it
+the source code file `print.dq` for the `print` module.
+
+
+## Module Name Matching its Containing Directory
+
+When a module has the same name as its containing directory, you can omit
+the repeated name at the end of the `use` path. This works for both relative
+paths and paths that start with a package name.
+
+In `main.dq` from the [earlier example](#examples), you can use either form
+in each row. The application package here is called `project`.
+
+| Module file | Full form | Short form |
+| --- | --- | --- |
+| `utils/utils.dq` | `use ./utils/utils` | `use ./utils` |
+| `utils/utils.dq` | `use ^/utils/utils` | `use ^/utils` |
+| `utils/utils.dq` | `use project/utils/utils` | `use project/utils` |
+| `/usr/local/lib/dq/stdpkg/print/print.dq` | `use print/print` | `use print` |
+
+For `utils/logging.dq`, the file and directory names differ, so write
+`use ./utils/logging`. The short form `use ./utils` imports only
+`utils/utils.dq`.
+
+If you add `utils.dq` alongside `main.dq`, `use ./utils` finds that file
+first. Write `use ./utils/utils` to select `utils/utils.dq` explicitly.
+
+## Symbol Merging
+
+By default, public symbols are available directly and through the module's
 namespace. For example, after `use print`, both `PrintLn(...)` and
-`@print.PrintLn(...)` are available. A namespace keeps names from different
+`@print.PrintLn(...)` are available. A namespace keeps symbols from different
 modules separate.
 
 The compiler normally supplies the `sys` runtime interface automatically, so
@@ -160,12 +253,13 @@ public section; `implementation` is optional.
 
 Public [`constexpr` declarations](030-variables-constants-references-and-scope.md#parameterized-expressions-with-constexpr)
 are available in importing modules. The compiler expands their expressions
-using the arguments supplied by the importer and the names resolved in the
+using the arguments supplied by the importer and the symbols resolved in the
 defining module.
 
 ## Aliases and Merge Control
 
-`as` chooses a namespace name. Add `--` to require that name at each use:
+`as` gives the module an alias. Add `--` to require the alias when accessing
+the module's symbols.
 
 ```dq
 use ./steps as fitness --
@@ -173,14 +267,14 @@ const GOAL : int = @fitness.DAILY_GOAL
 ```
 
 This helps when two modules have functions with the same name. You can instead
-choose which public names are available without qualification:
+choose which public symbols are available without qualification.
 
-| Import form | Names available directly |
+| Import form | Symbols available directly |
 | --- | --- |
-| `use ./helpers` | All eligible public names. |
+| `use ./helpers` | All eligible public symbols. |
 | `use ./helpers --` | None; use `@helpers.Name`. |
 | `use ./helpers only(Read, Write)` | Only `Read` and `Write`. |
-| `use ./helpers exclude(Debug)` | All eligible public names except `Debug`. |
+| `use ./helpers exclude(Debug)` | All eligible public symbols except `Debug`. |
 
 `--`, `only`, and `exclude` are alternatives; do not combine them on one import.
 Qualification through the namespace remains available. For example,
@@ -300,10 +394,10 @@ as well. The old `--pkg-path` and `packagepath` spellings remain supported alias
 
 ## Namespace and Symbol Conflicts
 
-If two imported modules expose the same name, qualify it or restrict which
-names they make available. Import order does not silently choose one meaning.
-Conflicting local declarations, aliases, selected names, and reexports are
-also checked.
+If two modules export symbols with the same name, use a namespace prefix
+or restrict which symbols are available directly. Import order does not
+determine which symbol you get. The compiler also checks for conflicts among
+local declarations, aliases, selected symbols, and reexports.
 
 `@.` explicitly selects the current module's global scope. Inside an object
 method, use it to call a module function rather than an object member.
@@ -335,16 +429,16 @@ long-lived resources when the application shuts down.
 
 ## Reexports
 
-`reexport` makes an imported module's public names available through your own
-module's public interface:
+`reexport` makes an imported module's public symbols available through your
+own module's public interface.
 
 ```dq
 use ./leaf only(Value, Run) reexport
 ```
 
 Use this to provide one convenient entry point for a group of modules.
-Selection and alias rules apply before reexporting, and conflicting names are
-reported as errors. Put a reexport in the public section, before
+Selection and alias rules apply before reexporting. The compiler reports
+symbol conflicts as errors. Put a reexport in the public section, before
 `implementation`.
 
 For example, a library can keep its work in `reader.dq` and `writer.dq`, and
@@ -365,10 +459,10 @@ provide those public functions.
 ## Method-Local Use
 
 Inside an object method, use a prefix to access module variables, constants,
-and functions. To use their short names, start the method with a statement
+and functions. To use these symbols directly, start the method with a statement
 such as `use socket, sys`, `use .`, or `use *`.
 [Compiler definitions](200-compiler-directives.md#reading-a-setting-inside-an-object-method)
-are already available by their short names and have the lowest priority.
+are already available without a prefix and have the lowest priority.
 
 Because this feature specifically controls name resolution inside object
 methods, its full description, rules, and practical examples are documented in

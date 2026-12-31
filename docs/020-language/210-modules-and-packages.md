@@ -88,13 +88,17 @@ use ^/subdirs/module_name
 ### Examples
 
 Assuming this project structure:
-```
-main.dq
-config.dq
-utils/utils.dq
-utils/logging.dq
-services/svr_sell.dq
-services/svr_buy.dq
+
+```text
+project/
+    main.dq
+    config.dq
+    utils/
+        utils.dq
+        logging.dq
+    services/
+        svr_sell.dq
+        svr_buy.dq
 ```
 
 `use` examples:
@@ -132,6 +136,93 @@ the `/usr/local/lib/dq/stdpkg/`, which is one of the package search paths.
 The dq compiler finds the `/usr/local/lib/dq/stdpkg/print` package directory and in it
 the source code file `print.dq` for the `print` module.
 
+## Package Search Rules
+
+A **package search path** is a directory that contains package directories.
+For example, if `/usr/local/lib/dq/stdpkg` is on the search path, the compiler
+can find the `print` package and its module here.
+
+```text
+/usr/local/lib/dq/stdpkg/    // package search path
+    print/                   // package root
+        print.dq             // module
+```
+
+To add a directory containing your own packages, use `--pkg_path=../packages`
+on the command line or `pkg_path = '../packages'` in a project file.
+For example, `use board/uart` can then import `../packages/board/uart.dq`.
+A package can contain multiple modules in an arbitrary directory structure.
+
+It is possible to assign a **directory to a specific package** with the `pkg` option.
+From command line: `--pkg=board:../boards/adcif`, or in project file `pkg = 'board:../boards/adcif'`.
+With this mapping, `use board/uart` imports `../boards/adcif/uart.dq`.
+
+The compiler checks these sources in order, stopping at the first matching
+package.
+
+1. Command-line `--pkg` mappings
+2. Project file `pkg` mappings
+3. Command-line `--pkg_path` directories
+4. Project file `pkg_path` directories
+5. Built-in package search paths
+
+Within each of the first four groups, the last matching entry wins. See
+[package lookup](../030-compiler/050-project-files.md#package-lookup) for how
+relative paths are resolved and validated.
+
+The same search paths and mappings apply to [`#include`](200-compiler-directives.md#include)
+paths such as `#include "board/config.dqi"`. The older spellings `--pkg-path`
+and `packagepath` are also supported.
+
+Two packages cannot share a directory or contain one another, including through symlinks.
+DQ checks the effective roots after applying mapping and search precedence, even for unused packages.
+
+### Built-in Search Roots on Linux
+
+The directories below are listed in **search order, highest priority first**.
+If several directories contain a package with the same name, the first one
+wins. `<compiler-dir>` is the directory containing the `dq-comp` executable.
+
+```text
+$HOME/.dq/packages
+<compiler-dir>/../lib/dq/packages (/usr/local/lib/dq/packages)
+/usr/lib/dq/packages
+<compiler-dir>/../stdpkg
+<compiler-dir>/../lib/dq/stdpkg
+/usr/lib/dq/stdpkg
+```
+
+On Linux, `dq-comp` is usually installed in `/usr/local/bin`. In that case,
+`<compiler-dir>/../lib/dq/packages` resolves to `/usr/local/lib/dq/packages`.
+
+For local installations, the compiler looks for standard packages in
+`<compiler-dir>/../stdpkg` and `<compiler-dir>/../lib/dq/stdpkg`.
+With `dq-comp` in `/usr/local/bin`, these paths resolve to `/usr/local/stdpkg`
+and `/usr/local/lib/dq/stdpkg`, respectively.
+
+A package in `$HOME/.dq/packages` takes precedence over an
+installed package with the same name.
+
+### Built-in Search Roots on Windows
+
+The compiler searches these directories in **highest priority first** order.
+`<compiler-dir>` is the directory containing `dq-comp.exe`.
+
+```text
+%USERPROFILE%\.dq\packages
+<compiler-dir>\..\lib\dq\packages
+<compiler-dir>\..\stdpkg
+<compiler-dir>\..\lib\dq\stdpkg
+```
+
+If `USERPROFILE` is unset or empty, the compiler uses `%HOME%\.dq\packages`
+instead. If both variables are unset or empty, it skips the user package
+directory.
+
+For example, if you extract the [Windows archive](../030-compiler/030-windows-development-environment.md#download-and-extract-dq)
+to `C:\dq`, the compiler is in `C:\dq\bin` and the bundled standard packages
+are in `C:\dq\stdpkg`. The two search paths under `<compiler-dir>\..\lib\dq`
+resolve to `C:\dq\lib\dq\packages` and `C:\dq\lib\dq\stdpkg`.
 
 ## Module Name Matching its Containing Directory
 
@@ -155,6 +246,90 @@ For `utils/logging.dq`, the file and directory names differ, so write
 
 If you add `utils.dq` alongside `main.dq`, `use ./utils` finds that file
 first. Write `use ./utils/utils` to select `utils/utils.dq` explicitly.
+
+
+## The `project` package
+
+Every source file belongs to exactly one package. By default, DQ creates
+the `project` package at the directory containing the main `.dq` file. This works for
+standalone files and for builds started from a `.dqproj`. A library can import
+application-specific code using the `project` package.
+
+```text
+myapp/
+    app.dqproj
+    src/
+        main.dq
+        trace.dq
+    packages/
+        driver/
+            uart.dq
+```
+
+With this project file, `src/main.dq` can import `driver/uart` and
+`driver/uart.dq` can import `project/trace`.
+
+```text
+main = 'src/main.dq'
+pkg_path = 'packages'
+```
+
+The driver now requires each application to supply the public API of
+`project/trace`. The usual module dependency cycle rules still apply.
+
+An explicit mapping such as `pkg = 'project:src'` fixes the application root
+even if the main file moves deeper into the tree. If the main file already
+belongs to another configured package, it keeps that package's name and DQ
+does not create an implicit alias. The name `project` is reserved for the
+application during module lookup.
+
+In this example, `pkg = 'project:.'` would overlap
+`driver` which would violate the rule packages cannot contain eachother.
+Move the packages outside `myapp/` to use that mapping and import
+`project/src/trace`.
+
+## Relative and Root Paths
+
+Use these forms to find files within your project:
+
+| Path | Starting point |
+| --- | --- |
+| `use ./child` | The importing file's directory. |
+| `use ../sibling` | Its parent directory. |
+| `use ^/root_child` | The containing package root. |
+
+Relative imports may use `../` within the owning package. To cross a package
+boundary, use a package-qualified path such as `driver/uart`. A path leaving
+the package produces `ModuleRootInvalid`.
+
+For example, consider this project layout:
+
+```text
+project/
+    main.dq
+    helpers.dq
+    tools/
+        report.dq
+```
+
+From `main.dq`, `use ./helpers` imports `helpers.dq`, and `use ./tools/report`
+imports `report.dq`. From `tools/report.dq`, `use ../helpers` reaches the same
+helper module. From either file, `^/helpers` and `project/helpers` identify
+that same module. To compile `tools/report.dq` directly with the same root,
+run `dq-comp --pkg=project:. -c tools/report.dq` from the project directory.
+
+Bare imports such as `use json` search for installed packages. The root module
+conventionally has the package name, for example `json/json.dq`.
+`use nanonet/nano_http` selects another module inside a package.
+
+For imports within a package, DQ tries the direct file first. For example,
+`use ^/modules/spiflash` looks for `modules/spiflash.dq` and then
+`modules/spiflash/spiflash.dq`. This also works with `./`, `../` and
+package-qualified paths such as `drivers/modules/spiflash`.
+
+If both files exist, use `^/modules/spiflash/spiflash` to select the nested
+file explicitly. When both spellings resolve to the same file, they refer to
+the same module.
 
 ## Symbol Merging
 
@@ -282,115 +457,7 @@ Qualification through the namespace remains available. For example,
 public declarations private: they can still be reached as `@helpers.Name`.
 Use `implementation` in the defining module to hide a declaration from callers.
 
-## The application package
 
-Every source file belongs to exactly one package. By default, DQ creates
-`project` at the directory containing the main `.dq` file. This works for
-standalone files and for builds started from a `.dqproj`. Dependencies see
-the same application root, so a library can import application-specific code.
-
-```text
-myapp/
-    app.dqproj
-    src/
-        main.dq
-        trace.dq
-    packages/
-        driver/
-            uart.dq
-```
-
-With this project file, `src/main.dq` can import `driver/uart` and
-`driver/uart.dq` can import `project/trace`.
-
-```text
-main = 'src/main.dq'
-pkg_path = 'packages'
-```
-
-The driver now requires each application to supply the public API of
-`project/trace`. The usual module dependency cycle rules still apply.
-
-An explicit mapping such as `pkg = 'project:src'` fixes the application root
-even if the main file moves deeper into the tree. If the main file already
-belongs to another configured package, it keeps that package's name and DQ
-does not create an implicit alias. The name `project` is reserved for the
-application during module lookup.
-
-Each selected package root must be separate. Two packages cannot share a
-directory or contain one another, including through symlinks. DQ checks the
-effective roots after applying mapping and search precedence, even for unused
-packages. A `pkg_path` directory supplies candidate packages through its
-immediate subdirectories. In this example, `pkg = 'project:.'` would overlap
-`driver`. Move the packages outside `myapp/` to use that mapping and import
-`project/src/trace`.
-
-## Relative and Root Paths
-
-Use these forms to find files within your project:
-
-| Path | Starting point |
-| --- | --- |
-| `use ./child` | The importing file's directory. |
-| `use ../sibling` | Its parent directory. |
-| `use ^/root_child` | The containing package root. |
-
-Relative imports may use `../` within the owning package. To cross a package
-boundary, use a package-qualified path such as `driver/uart`. A path leaving
-the package produces `ModuleRootInvalid`.
-
-For example, consider this project layout:
-
-```text
-project/
-    main.dq
-    helpers.dq
-    tools/
-        report.dq
-```
-
-From `main.dq`, `use ./helpers` imports `helpers.dq`, and `use ./tools/report`
-imports `report.dq`. From `tools/report.dq`, `use ../helpers` reaches the same
-helper module. From either file, `^/helpers` and `project/helpers` identify
-that same module. To compile `tools/report.dq` directly with the same root,
-run `dq-comp --pkg=project:. -c tools/report.dq` from the project directory.
-
-Bare imports such as `use json` search for installed packages. The root module
-conventionally has the package name, for example `json/json.dq`.
-`use nanonet/nano_http` selects another module inside a package.
-
-For imports within a package, DQ tries the direct file first. For example,
-`use ^/modules/spiflash` looks for `modules/spiflash.dq` and then
-`modules/spiflash/spiflash.dq`. This also works with `./`, `../` and
-package-qualified paths such as `drivers/modules/spiflash`.
-
-If both files exist, use `^/modules/spiflash/spiflash` to select the nested
-file explicitly. When both spellings resolve to the same file, they refer to
-the same module.
-
-## Package Search
-
-A package is a source directory containing a module tree. Build metadata is
-optional; it does not replace the source modules.
-
-The compiler searches standard and installation directories, your user package
-directory, and directories supplied with `--pkg_path`. An explicit package
-path can override an installed package. If several `--pkg_path` options are
-given, the last takes precedence.
-
-An explicit mapping such as `--pkg=board:boards/adcif` binds a logical package
-name to a directory directly, without an extra `board/` directory level.
-Mappings take priority over every search root. Command-line mappings override
-project mappings; within each level the last mapping for a name wins. In a
-project file, write `pkg = 'board:../boards/adcif'`. See
-[package lookup](../030-compiler/050-project-files.md#package-lookup) for path
-anchoring and validation rules.
-
-These same package search paths configure [include discovery](200-compiler-directives.md#include)
-for `#include "package/file.dqi"`; projects do not need a separate include-directory
-list. The project-file `pkg_path` setting likewise applies to both module
-imports and package-qualified includes. Explicit `pkg` mappings apply to both
-as well. The old `--pkg-path` and `packagepath` spellings remain supported aliases.
 
 ## Namespace and Symbol Conflicts
 
@@ -489,22 +556,3 @@ consistent, unambiguous aliases and selections.
 compiler versions. For cache locations and rebuilding, see
 [Build Process and Module Artifacts](../030-compiler/060-build-process-and-module-artifacts.md).
 The low-level `--no-use-sys` option disables the normally implicit runtime import.
-
-## Built-in Search Roots on Linux
-
-The compiler adds these package search roots automatically. `<compiler-dir>` is
-the directory containing the `dq-comp` executable:
-
-```text
-/usr/lib/dq/stdpkg
-<compiler-dir>/../lib/dq/stdpkg
-<compiler-dir>/../stdpkg
-/usr/lib/dq/packages
-<compiler-dir>/../lib/dq/packages
-$HOME/.dq/packages
-```
-
-Package roots are checked from last to first. Therefore, a matching package in
-`$HOME/.dq/packages` takes precedence over the installation roots, and a root
-provided with `--pkg_path` takes precedence over all built-in roots. If several
-`--pkg_path` options are given, the last one takes precedence.

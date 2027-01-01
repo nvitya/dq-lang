@@ -226,10 +226,31 @@ to `C:\dq`, the compiler is in `C:\dq\bin` and the bundled standard packages
 are in `C:\dq\stdpkg`. The two search paths under `<compiler-dir>\..\lib\dq`
 resolve to `C:\dq\lib\dq\packages` and `C:\dq\lib\dq\stdpkg`.
 
-## Package Directory Requirements for `dq-pkg`
+## Installing and Linking Packages with `dq-pkg`
 
-The compiler can import modules directly from source directories without
-any JSON files. To distribute packages with `dq-pkg`, put a **catalog**
+The [DQ package manager](../030-compiler/055-package-manager.md) makes each
+package available to the compiler by creating a symlink (or directory link) in one of
+the DQ package search paths pointing to the package source directory.
+
+By default `dq-pkg` manages the DQ compiler's user-specific package search directory:
+
+| Platform | Location | Link type |
+| --- | --- | --- |
+| Linux | `$HOME/.dq/packages` | Symbolic link |
+| Windows | `%USERPROFILE%\.dq\packages` | Directory junction for local directories, symbolic link for network shares |
+
+It possible to provide a different (for example project-local) package search root by supplying a `root=directory` argument.
+
+These are the tree basic forms to install DQ packages with `dq-pkg`:
+
+- `dq-pkg install git=URL` clones a Git repository and links its packages.
+- `dq-pkg install svn=URL` checks out a Subversion repository and links its packages.
+- `dq-pkg link local=../hardware` links packages from an existing local
+  repository or source directory. The compiler sees your edits on the next build.
+
+### Package Directory Requirements for `dq-pkg`
+
+To distribute packages with `dq-pkg`, put a **catalog**
 in the repository root and a **package file** in each package directory.
 
 A repository or local directory that supplies one or more packages is
@@ -276,9 +297,7 @@ the package version. For example, put the following in `board/dq-package.json`.
 {"version": "1.0"}
 ```
 
-Give `src/sensors/dq-package.json` its own version. If you omit the
-`version` field, an empty object `{}` is valid and the version column stays
-blank. If the file itself is missing, `dq-pkg list` reports an error.
+Give `src/sensors/dq-package.json` its own version.
 
 ### Using the packages locally
 

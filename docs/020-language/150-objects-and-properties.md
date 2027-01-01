@@ -1089,7 +1089,7 @@ prefixed form.
 ### Method-Local Use
 
 While prefixing outside symbols with `@.` or `@module.` works well for
-occasional calls, practical code often uses many outside definitions at once.
+occasional calls, practical code often uses outside definitions multiple times.
 For example, low-level networking, file I/O, or system routines frequently
 rely on dozens of constants, types, and functions from modules such as `socket`
 or `sys`. Writing `@socket.AF_INET`, `@socket.libc_htons(...)`, and

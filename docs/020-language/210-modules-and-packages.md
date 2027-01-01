@@ -552,12 +552,11 @@ The first two `use` statements make all public symbols in `module1` and `module2
 In `main.dq` after these `use` statements the `mod1_var` and `mod2_var` can be used
 directly or with the fully qualified namespace paths: `@module1.mod1_var`, `@module2.mod2_var`.
 
-The `use module_path/module_name` creates a module namespace `@module_name`.
-The module namespaces are always start with `@` symbol and so they do not collide
+The `use module_path/module_name` also creates a module namespace `@module_name`.
+The module namespaces always start with `@` symbol so they do not collide
 with normal value or type symbols.
 
-The module namespace identifiers can be changed with
-`use module_path/module_name as module_alias`:
+The module namespace identifiers can be changed with the `as` in `use` statements:
 
 ```dq
 // main.dq
@@ -601,7 +600,7 @@ The `use module_path/module --` turns off the symbol merging. So the symbols of
 // main.dq
 
 use print
-use module_path/module --   // does not merges the symbols of the "module"
+use module_path/module --   // does not merge the symbols of the "module"
 
 func *Main():
     // PrintLn('mod_var={}', mod_var)  // this is invalid now
@@ -626,56 +625,88 @@ public declarations private: they can be still reached as `@helpers.Name`.
 ## Namespace and Symbol Conflicts
 
 Suppose `mod1` and `mod2` both declare a public variable called
-`samevarname`. Put each module in its own package directory.
+`samevarname`.
 
 ```dq
-// packages/mod1/mod1.dq
-var samevarname : int = 10
+// mod1.dq
+var samevarname : str = 'the good one'
 ```
 
 ```dq
-// packages/mod2/mod2.dq
-var samevarname : int = 20
+// mod2.dq
+var samevarname : str = 'the bad one'
 ```
 
 ```dq
-// app/main.dq
+// main.dq
 use print
-use mod1
-use mod2
+use ./mod1
+use ./mod2
 
 func *Main():
     PrintLn("{}", [samevarname])
 endfunc
 ```
 
-From the `app/` directory, run `dq-run --pkg_path=../packages main.dq`.
-The program prints `20`.
+Running the `main.dq` with `dq-run main.dq` prints `the bad one`.
 
 **Warning** — When both imports make the same variable name available
 directly, the **last `use` wins**. Swapping `use mod1` and `use mod2`
-changes the output to `10`. The current compiler gives no warning for
-this conflict.
+changes the output to `the good one`. (The current compiler gives no warning for
+this conflict.)
 
-To make the choice explicit, exclude `samevarname` from both imports and
-access each variable through its module namespace.
+**Solution 1:**
+
+You can remove the not-wanted from symbol-merging using `exclude`:
+```dq
+// app/main.dq
+use print
+use ./mod1
+use ./mod2 exclude(samevarname)
+
+func *Main():
+    PrintLn("{}", [samevarname])
+endfunc
+```
+This prints now the expected `the good one`.
+
+**Solution 2:**
+
+You can refer the `samevarname` with namespace qualification. You can even set
+a custom namespace identifier like `goodmod` here:
+```dq
+// app/main.dq
+use print
+use ./mod1
+use ./mod2 as goodmod
+
+func *Main():
+    PrintLn("{}", [@goodmod.samevarname])
+endfunc
+```
+This prints the expected `the good one`.
+
+**Solution 3:**
+
+You can exclude the conflicting names from the symbol merging, so the
+accessing of the `samevarname` will be possible only through namespace
+qualification:
 
 ```dq
 // app/main.dq
 use print
-use mod1 exclude(samevarname)
-use mod2 exclude(samevarname)
+use ./mod1 exclude(samevarname)
+use ./mod2 exclude(samevarname)
 
 func *Main():
-    PrintLn("{} {}", [@mod1.samevarname, @mod2.samevarname])
+    PrintLn('mod1.samevarname="{}", mod2.samevarname="{}"',
+        [@mod1.samevarname, @mod2.samevarname] )
 endfunc
 ```
-
-This prints `10 20` in either import order. Other public symbols from both
-modules remain available directly.
-
-`@.` explicitly selects the current module's global scope. Inside an object
-method, use it to call a module function rather than an object member.
+Output:
+```text
+mod1.samevarname="the bad one", mod2.samevarname="the good one"
+```
 
 ## Reexports
 
@@ -696,22 +727,30 @@ provide a single `storage.dq` entry point:
 
 ```dq
 // storage.dq
-use ./reader only(Read) reexport
-use ./writer only(Write) reexport
+use ./reader  reexport  // ./reader.dq contains "Read"
+use ./writer  reexport  // ./writer.dq contains "Write"
 ```
 
 A caller can then write `use ./storage` and use `Read` and `Write` without
-importing the two implementation modules separately. The functions still
-belong to their original modules; reexporting does not copy their code or run
-their initialization again. This fragment assumes the two companion modules
-provide those public functions.
+importing the two implementation modules separately.
+
+Reexporting does not copy their code or run their initialization again. The reexported
+public symbols however merged into the module precompiled interface to increase the
+compiling speed.
+
+(TODO: describe duplicate reexport, and namespace references)
 
 ## Implicit `sys` Module
 
-The compiler automatically imports the [`sys` module](../040-packages/015-sys.md)
-into ordinary DQ modules. In a module function, you can call `Format(...)`
-directly. Inside an object method, use `@sys.Format(...)` to call the same
-function.
+There are some DQ functions that are available without adding any `use` statement.
+For example `Format()` or `StrToInt()` are one of these.
+These functions are presented by the `sys` module which is automatically imported for every
+source code file.
+
+The functions available in `sys` module are described in the [`sys` module](../040-packages/015-sys.md) chapter.
+
+The source code can use the `@sys` namespace to access the symbols from the `sys` module
+with full qualification:
 
 ```dq
 use print
@@ -731,11 +770,7 @@ func *Main():
 endfunc
 ```
 
-This prints `Steps today: 4700`. The method accesses its own field `total`
-directly. The `@sys.` prefix selects the runtime function without a separate
-`use sys` statement.
-
-The low-level `--no-use-sys` option disables the implicit import.
+The `--no-use-sys` compiler option disables the implicit import of the `sys` module.
 
 ## Method-Local Use
 
@@ -744,10 +779,8 @@ to access value symbols outside of the object scope.
 To lift this restriction a local `use *`, `use .`, or `use module1, module2` can be used in the
 object method bodies.
 
-Because this feature specifically controls name resolution inside object
-methods, its full description, rules, and practical examples are documented in
-[Objects and Properties](150-objects-and-properties.md#method-local-use).
-
+This is fully documented in the [Objects and Properties](150-objects-and-properties.md#method-local-use)
+chapter.
 
 ## Module Compilation
 
@@ -756,8 +789,7 @@ When `dq-comp` compiles a module, it normally writes a standard object file
 
 When the currently compiling module uses another module only its `.dqm_if` file
 will be loaded. Loading the `.dqm_if` file is much faster than parsing the module's public
-declarations from source. Reusing these files can greatly reduce compilation
-time.
+declarations from source. Reusing these files greatly increase compilation speed.
 
 For the [step counter example](#simple-module-example), running
 `dq-comp main.dq` on x86-64 Linux produces the following files for `steps.dq`.
@@ -801,17 +833,19 @@ out of version control. For cache locations and instructions for inspecting a
 ## Module Paths from Constants
 
 A `use` path can come from a compile-time string expression enclosed in braces.
-Any constants in the expression must be visible at that point:
+
+For example, the project specific `hwconfig` package can declare:
+
+```dq
+const UART_MODULE : rostr = 'hwimpl/uart_a'
+```
+
+Then in another module it is possible to use this constant as the module
+import path:
 
 ```dq
 use hwconfig
 use {UART_MODULE} reexport
-```
-
-For example, the project-selected `hwconfig` package can declare:
-
-```dq
-const UART_MODULE : rostr = 'hwimpl/uart_a'
 ```
 
 Expressions can appear anywhere in the path, including within a path segment.
@@ -831,7 +865,8 @@ Literal text and expression results are concatenated exactly; no separators
 are added or removed. Inserted text is not expanded again.
 Normal `use` modifiers, including `as`, `only`, `exclude`, and `reexport`, apply.
 Relative paths resolve from the importing module, not the constant's declaration.
-Runtime strings cannot select modules.
+
+Runtime strings cannot select modules as they cannot be evaluated in compile time.
 
 `DQ.PKGNAME` is a read-only compile-time property containing the configured package
 name of the source file containing the expression, without a trailing slash.
@@ -849,12 +884,10 @@ use {HWUART_IMPL}
 String concatenation with constant operands (including `"a" + "b"` and named
 string constants) is folded at compile time, even with dynamic strings disabled.
 
-
 The configuration module and selected implementation are ordinary dependencies.
 Changing the constant or resolving the configuration package from a different
 source invalidates affected cached interfaces. Use different build tags for
 concurrent configurations sharing a package build root.
-
 
 
 ## Module Initialization

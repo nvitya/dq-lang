@@ -51,7 +51,7 @@ behavior understandable.
 - Strict type-safety.
 - Implicit function `result`
 - Floating-point division with `/`, with a separate operator for integer division.
-- Explicit rounding when converting floating-point values to integers.
+- Explicit conversion required from floating-point to integers.
 - Boolean values distinct from numbers, requiring explicit comparisons in conditions.
 - Object properties, single inheritance, and exception handling.
 - Module interface/implementation split
@@ -61,6 +61,7 @@ behavior understandable.
 
 ### Features Adopted from C / C++
 
+- Using libc for low-level runtime.
 - Compact expression syntaxes.
 - Pointers, structures, and unions for direct control over memory and data layout.
 - Embeddable objects.
@@ -91,6 +92,9 @@ properties and methods.
   roles, such as `*Main()`, `*Create()`, and `*Destroy()`. The marker makes those
   roles visible and lets the compiler reject an unrecognized special function
   name, including a misspelling.
+- **Object methods** can access fields directly, as in `count` instead of
+  `self.count`. By default, variables, constants, and functions outside the
+  object require a namespace prefix, as in `@.globalstate` or `@print.PrintLn(...)`.
 - **Explicit object embedding:** `<-` constructs an embedded object whose
   lifetime follows its containing scope or object. For example,
   `var file <- OFile()` makes storage and automatic cleanup visible in the
@@ -104,6 +108,11 @@ properties and methods.
   as source code and compiled as part of the application build. Compile-time
   defines can control their conditional compilation, allowing supported
   features and settings to be tailored to the application and target.
+- **[Project files](../030-compiler/050-project-files.md)** (`.dqproj`) simplify
+  complex builds that would otherwise require many command-line options.
+  For embedded firmware, you can specify the target CPU, board settings, and
+  linker script once and build with `dq-comp firmware.dqproj`.
+
 
 
 ## Readable Code with Explicit Structure

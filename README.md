@@ -4,7 +4,9 @@ The DQ is a general-purpose, human-friendly, beginner-friendly compiled programm
 
 This repository contains the DQ compiler, runtime, standard packages, and documentation.
 
-The DQ compiler and libraries are currently in __Pre-V1__ phase. The DQ compiler is already pretty reliable, because it uses LLVM for the code generation and libc for the low-level runtime functions. There are some applications running developed in DQ already. More and more libraries and applications will be developed, but the standard library set is still limited yet.
+The DQ compiler reached the **v1.0.0** milestone in 2027-01-01 as some complex real projects written fully in DQ run successfully, and the language reference finished.
+
+The DQ compiler is already pretty reliable, because it uses LLVM for the code generation and libc for the low-level runtime functions. After every change the compiler goes through a very comprehensive testing. More and more libraries and applications will be developed, but the standard library set is still limited yet.
 
 The DQ compiler standard package already contains user-friendly interfaces for many tasks, including:
  * files
@@ -22,11 +24,11 @@ Any help welcomed in DQ standard package development too.
 
 The DQ language and compiler documentation can be found here:
 
-[https://nvitya.github.io/dq-lang/](https://nvitya.github.io/dq-lang/)
+- [https://nvitya.github.io/dq-lang/](https://nvitya.github.io/dq-lang/)
 
 For quick start visit this page:
 
-[Getting Started](https://nvitya.github.io/dq-lang/010-project/030-getting-started/)
+- [Getting Started](https://nvitya.github.io/dq-lang/010-project/030-getting-started/)
 
 For more information about the DQ language follow these links:
 

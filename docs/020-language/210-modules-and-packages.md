@@ -425,29 +425,40 @@ The same lookup rule applies at any depth. For example,
 
 ## Module Public and Private Declarations
 
-In the modules declarations before `implementation` are public: other modules can use them.
-Declarations after the `implementation` keyword are private, when they don't have forward
-declariations in the public section.
+The declarations in the modules before the (optional) `implementation` keyword are public: other modules can use them.
+Declarations after `implementation` are private (when they don't have forward
+declariations in the public section), other modules don't see these.
 
-Use this split when callers need only the public signature:
+For example:
 
 ```dq
 const PUBLIC_CONST : int = 1
 
-func PublicValue() -> int ..
+func Calculate(a : int) -> int:
+    return a - PUBLIC_CONST
+endfunc
+
+func PublicFunc() -> int ..
 
 implementation
 
 const PRIVATE_CONST : int = 2
 
-func PublicValue() -> int:
+func PublicFunc() -> int:
     return PUBLIC_CONST + PRIVATE_CONST
+endfunc
+
+func HelperFunc(x : int) -> int:
+    return x * x
 endfunc
 ```
 
-An importing module can use `PUBLIC_CONST` and `PublicValue`, but cannot access
-`PRIVATE_CONST`. A public function can also have its body directly in the
-public section; `implementation` is optional.
+An importing module can use `PUBLIC_CONST`, `Calculate` and `PublicFunc`, but cannot access
+`PRIVATE_CONST` or `HelperFunc`.
+
+A public function can also have its body directly in the
+public section like the `Calculate` or have just a forward declaration in the public section,
+like the `PublicFunc`.
 
 ## Module `use` Cycles
 
@@ -455,27 +466,20 @@ Two modules can refer to each other, but their public interfaces cannot
 depend on each other. A `use` statement before `implementation` makes the
 imported module a dependency of the public interface.
 
-For example, `orders.dq` calls `ShippingCost` to calculate the order total.
-In turn, `shipping.dq` reads the free shipping threshold from `orders.dq`.
-Put both files in the same directory.
+For example let's create two modules, `orders.dq` and `shipping.dq`:
 
+orders.dq:
 ```dq
-// orders.dq
 use ./shipping
 
 const FREE_SHIPPING_MIN : int = 50
-
-func Total(subtotal : int) -> int ..
-
-implementation
 
 func Total(subtotal : int) -> int:
     return subtotal + ShippingCost(subtotal)
 endfunc
 ```
-
+shipping.dq:
 ```dq
-// shipping.dq
 use ./orders
 
 func ShippingCost(subtotal : int) -> int:
@@ -486,16 +490,25 @@ func ShippingCost(subtotal : int) -> int:
 endfunc
 ```
 
-Both `use` statements are in the public section. Run `dq-comp -c orders.dq`
-and the compiler reports `UseCycle` with the dependency chain.
+`orders.dq` calls `ShippingCost` to calculate the order total.
+In turn, `shipping.dq` reads the free shipping threshold from `orders.dq`.
 
+Running `dq-comp -c orders.dq` produces the following output:
 ```text
-project/shipping -> project/orders -> project/shipping
+orders.dq(1,1) ERROR(UseCycle): Module use cycle: project/shipping -> project/orders -> project/shipping
+orders.dq(6,35) ERROR(VsUnknown): Unknown symbol "ShippingCost"
+(omitted more compiler messages)
 ```
 
-Only the body of `Total` needs `ShippingCost`. Move `use ./shipping` into
-the **private section** of `orders.dq`, after `implementation`. Leave
-`shipping.dq` unchanged.
+The first error, `UseCycle`, shows the circular dependency. The remaining
+errors follow because the compiler could not load the interface of
+`shipping.dq`.
+
+**Solution:**
+
+Only the body of `Total` needs `ShippingCost`. Keep the declaration of
+`Total` public and move both `use ./shipping` and the function body into
+the **private section** after `implementation`. Leave `shipping.dq` unchanged.
 
 ```dq
 // orders.dq

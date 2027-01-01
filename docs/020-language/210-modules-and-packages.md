@@ -3,16 +3,21 @@
 A **module** is a `.dq` source file. Modules let you split a large program into
 smaller units, keep related code together, and reuse it across files.
 
-A **package** groups modules under a shared unique name. For example, the `nanonet`
-package contains `nano_sockets`, `nano_http`, and `nano_jsq`.
+A **package** groups related modules under a unique name. These modules
+usually work together to solve a common problem. For example, the
+[`nanonet`](../040-packages/070-nanonet.md) package bundles `nano_sockets`,
+`nano_http`, and `nano_jsq` for network programming.
 
-**Every module belongs to exactly one package**, so every module can be identified
-unambigously by `package_name/module_path`.
-
-Package names also tell the compiler where to start looking for files. The
+**Package names** also tell the compiler where to start looking for files. The
 first identifier in a `use` or `#include` path is usually a package name.
 For example, in `use nanonet/nano_http`, the compiler locates the `nanonet`
 package and looks for `nano_http.dq` in its root directory.
+
+The **standard packages** that come with the DQ compiler and packages shared
+by the DQ community can greatly simplify application development. For example,
+you can use `nanonet` to build an HTTP server without writing your own code
+to manage socket connections or parse HTTP requests.
+
 
 ## Simple Module Example
 
@@ -176,7 +181,7 @@ The same search paths and mappings apply to [`#include`](200-compiler-directives
 paths such as `#include "board/config.dqi"`. The older spellings `--pkg-path`
 and `packagepath` are also supported.
 
-Two packages cannot share a directory or contain one another, including through symlinks.
+**Two packages cannot share a directory or contain one another**, including through symlinks.
 DQ checks the effective roots after applying mapping and search precedence, even for unused packages.
 
 ### Built-in Search Roots on Linux
@@ -239,14 +244,16 @@ By default `dq-pkg` manages the DQ compiler's user-specific package search direc
 | Linux | `$HOME/.dq/packages` | Symbolic link |
 | Windows | `%USERPROFILE%\.dq\packages` | Directory junction for local directories, symbolic link for network shares |
 
-It possible to provide a different (for example project-local) package search root by supplying a `root=directory` argument.
-
-These are the tree basic forms to install DQ packages with `dq-pkg`:
+There are three ways to install packages with `dq-pkg`.
 
 - `dq-pkg install git=URL` clones a Git repository and links its packages.
 - `dq-pkg install svn=URL` checks out a Subversion repository and links its packages.
-- `dq-pkg link local=../hardware` links packages from an existing local
+- `dq-pkg link local=../hwtools` links packages from an existing local
   repository or source directory. The compiler sees your edits on the next build.
+
+Use `root=directory` to select a different package search root different than
+the default user-pecific DQ package search root: `dq-pkg install root=./packages git=URL`
+
 
 ### Package Directory Requirements for `dq-pkg`
 
@@ -254,68 +261,82 @@ To distribute packages with `dq-pkg`, put a **catalog**
 in the repository root and a **package file** in each package directory.
 
 A repository or local directory that supplies one or more packages is
-called a **provider**. For example, the `hardware` provider supplies two
-packages, `board` and `sensors`.
+called a **provider**. For example, the `hwtools` repository supplies three
+reusable packages. `uartcomm` and `spicomm` provide UART and SPI communication,
+and `sensors` provides modules for temperature and pressure sensors.
 
 ```text
-hardware/
+hwtools/
     dq-catalog.json
-    board/
-        dq-package.json
-        uart.dq
-    src/
-        sensors/
+    comm/
+        uartcomm/
             dq-package.json
-            temperature.dq
+            uartcomm.dq
+        spicomm/
+            dq-package.json
+            spicomm.dq
+    sensors/
+        dq-package.json
+        sensor_temp.dq
+        sensor_pressure.dq
 ```
 
 ### Provider catalog
 
-`dq-pkg install` and `dq-pkg link` read `hardware/dq-catalog.json` to find
+`dq-pkg install` and `dq-pkg link` read `hwtools/dq-catalog.json` to find
 the package directories.
 
 ```json
 {
   "packages": [
-    {"name": "board"},
-    {"name": "sensors", "path": "src/sensors"}
+    {"name": "uartcomm", "path": "comm/uartcomm"},
+    {"name": "spicomm", "path": "comm/spicomm"},
+    {"name": "sensors"}
   ]
 }
 ```
 
-Each `name` is the package identifier used in `use` statements. The optional
-`path` is relative to the provider root and defaults to the package name.
+Each `name` is the package identifier used in `use` statements. The two
+communication packages specify a `path` relative to the repository root.
+For `sensors`, the directory name matches the package name and the directory
+is directly under `hwtools/`, so you can omit `path`.
+
 For a single package located at the provider root, set `"path": "."` and
 put both JSON files in that directory.
 
 ### Package file
 
-`dq-pkg list` reads `dq-package.json` in each package directory to display
-the package version. For example, put the following in `board/dq-package.json`.
+`dq-pkg list` reads the version of each package from its own `dq-package.json`.
+For example, `hwtools/comm/uartcomm/dq-package.json` could contain the following.
 
 ```json
 {"version": "1.0"}
 ```
 
-Give `src/sensors/dq-package.json` its own version.
+Set the versions of `spicomm` and `sensors` in their respective package files.
+Both sensor modules share the version in `hwtools/sensors/dq-package.json`.
 
 ### Using the packages locally
 
-From an application directory alongside `hardware/`, link both packages
+From an application directory alongside `hwtools/`, link all three packages
 into a separate search directory and compile `main.dq`.
 
 ```sh
-dq-pkg link local=../hardware root=../packages
+dq-pkg link local=../hwtools root=../packages
 dq-pkg list root=../packages
 dq-comp --pkg_path=../packages main.dq
 ```
 
-In `main.dq`, use the catalog names. The link `packages/sensors` points
-directly to `hardware/src/sensors`, so the import path omits `src/`.
+In `main.dq`, use the catalog names. The links for `uartcomm` and `spicomm`
+point directly to their package directories, so the import paths omit `comm/`.
+Each has a root module with the same name as the package. For `sensors`,
+specify the module you need.
 
 ```dq
-use board/uart
-use sensors/temperature
+use uartcomm
+use spicomm
+use sensors/sensor_temp
+use sensors/sensor_pressure
 ```
 
 See [Package Manager](../030-compiler/055-package-manager.md) for installation,
@@ -323,10 +344,13 @@ local linking, and project dependencies.
 
 ## The `project` package
 
-Every source file belongs to exactly one package. By default, DQ creates
-the `project` package at the directory containing the main `.dq` file. This works for
-standalone files and for builds started from a `.dqproj`. A library can import
-application-specific code using the `project` package.
+In DQ every source file must belong to exactly one package. For the application
+source code DQ creates the `project` package automatically at the directory containing the
+main `.dq` file.
+
+A library can import application-specific code using this `project` package.
+
+For example in this project structure:
 
 ```text
 myapp/
@@ -339,37 +363,16 @@ myapp/
             uart.dq
 ```
 
-With this project file, `src/main.dq` can import `driver/uart` and
-`driver/uart.dq` can import `project/trace`.
-
 ```text
+// app.dproj
 main = 'src/main.dq'
 pkg_path = 'packages'
 ```
 
-The driver now requires each application to supply the public API of
-`project/trace`. The usual module dependency cycle rules still apply.
+The `src/main.dq` can import `driver/uart` and `driver/uart.dq` can import `project/trace`.
 
-An explicit mapping such as `pkg = 'project:src'` fixes the application root
-even if the main file moves deeper into the tree. If the main file already
-belongs to another configured package, it keeps that package's name and DQ
-does not create an implicit alias. The name `project` is reserved for the
-application during module lookup.
-
-In this example, `pkg = 'project:.'` would overlap
-`driver` which would violate the rule packages cannot contain eachother.
-Move the packages outside `myapp/` to use that mapping and import
-`project/src/trace`.
-
-You can also set the package root when compiling a (non-main) single module. In the
-[relative paths example](#examples), both `main.dq` and `services/svr_sell.dq`
-can import `config.dq` with `use ^/config` or `use project/config`. To keep
-the same root when compiling `svr_sell.dq` directly, run this command from
-the `project/` directory.
-
-```sh
-dq-comp --pkg=project:. -c services/svr_sell.dq
-```
+An explicit `project` package mapping is allowed using `pkg = 'project:src'` (in project file)
+or `--pkg=project:src` (in command line), this way the main file can move deeper into the tree.
 
 ## Module Name Matching its Containing Directory
 
@@ -383,21 +386,36 @@ myapp/
     main.dq
     utils/
         utils.dq
+        logging.dq
 ```
 
-| Module file | Full form | Short form |
-| --- | --- | --- |
-| `utils/utils.dq` | `use ./utils/utils` | `use ./utils` |
-| `utils/utils.dq` | `use ^/utils/utils` | `use ^/utils` |
-| `utils/utils.dq` | `use project/utils/utils` | `use project/utils` |
-| `/usr/local/lib/dq/stdpkg/print/print.dq` | `use print/print` | `use print` |
+Poossible form to use the `utils/utils.dq` and `utils/logging.dq` modules from `main.dq`:
 
-For `utils/logging.dq`, the file and directory names differ, so write
-`use ./utils/logging`. The short form `use ./utils` imports only
-`utils/utils.dq`.
+```dq
+// main.dq
+
+// Short forms using the same-name rule:
+use ./utils
+use ^/utils
+use project/utils
+
+use print  // targets "/usr/local/lib/dq/stdpkg/print/print.dq"
+
+// Exact forms
+use ./utils/utils
+use ^/utils/utils
+use project/utils/utils
+
+use ./utils/logging
+use ^/utils/logging
+use project/utils/logging
+```
+
+For `utils/logging.dq`, the file and directory names differ, so no short form possible
+in this case.
 
 The compiler checks for a direct file first. For example, `use ./utils`
-looks for `utils.dq` and then `utils/utils.dq`. If both files exist, write
+looks for `./utils.dq` and then `./utils/utils.dq`. If both files exist, write
 `use ./utils/utils` to select the nested file. When both forms resolve to
 the same file, they refer to the same module.
 

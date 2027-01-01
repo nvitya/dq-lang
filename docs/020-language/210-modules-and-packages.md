@@ -738,7 +738,41 @@ Reexporting does not copy their code or run their initialization again. The reex
 public symbols however merged into the module precompiled interface to increase the
 compiling speed.
 
-(TODO: describe duplicate reexport, and namespace references)
+### Reexported Symbols and Namespaces
+
+With `use ./storage`, both `Read` and `Write` are available directly and
+through `@storage`. The reexport makes the symbols available in `main.dq`,
+but the `@reader` and `@writer` namespaces remain local to `storage.dq`.
+
+```dq
+// main.dq
+use ./storage
+
+func *Main():
+    @storage.Read()  // valid
+    // @reader.Read()  // invalid: unknown namespace "@reader"
+endfunc
+```
+
+### Importing the Same Symbol Twice
+
+If you also import `reader.dq` directly, you can use `@reader` in `main.dq`.
+All three calls below refer to the same `Read` function defined in `reader.dq`.
+
+```dq
+// main.dq
+use ./storage
+use ./reader
+
+func *Main():
+    Read()
+    @storage.Read()
+    @reader.Read()
+endfunc
+```
+
+There is no symbol conflict because both imports refer to the same declaration,
+all three call forms to the `Read()` function result the same generated code.
 
 ## Implicit `sys` Module
 

@@ -11,10 +11,13 @@
  * brief:   DQ Compiler Version Description
  */
 
-#define DQ_COMPILER_VERSION  "0.107.7"
+#define DQ_COMPILER_VERSION  "1.0.0"
 
 /* CHANGE LOG
 ------------------------------------------------------------------------------------
+v1.0.0: 2027-01-01 nvitya
+  - First released compiler version, functionally same as v0.107.7
+
 v0.107.7:
   - Added name shadowing warning for `#define` overriding a `const`
 v0.107.6:

@@ -2,7 +2,7 @@
   "name": "dq-syntax",
   "displayName": "DQ Language Support",
   "description": "DQ editing, language-server, build, and debug support.",
-  "version": "0.1.9",
+  "version": "1.0.0",
   "publisher": "local",
   "license": "UNLICENSED",
   "scripts": {

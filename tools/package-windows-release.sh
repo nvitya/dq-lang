@@ -19,40 +19,7 @@ PACKAGE_TMP_ZIP="$OUT_DIR/$PACKAGE_NAME.zip.tmp.$$"
 STAGE_PARENT="$OUT_DIR/.stage-$PACKAGE_NAME-$$"
 STAGE="$STAGE_PARENT/$PACKAGE_NAME"
 
-require_file() {
-  local path="$1"
-  if [[ ! -f "$path" ]]; then
-    echo "Required file is missing: $path" >&2
-    exit 1
-  fi
-}
-
-require_dir() {
-  local path="$1"
-  if [[ ! -d "$path" ]]; then
-    echo "Required directory is missing: $path" >&2
-    exit 1
-  fi
-}
-
-copy_tracked_paths() {
-  local path
-  git -C "$ROOT_DIR" ls-files -z -- "$@" |
-    while IFS= read -r -d '' path; do
-      mkdir -p "$STAGE/$(dirname "$path")"
-      cp -p "$ROOT_DIR/$path" "$STAGE/$path"
-    done
-}
-
-copy_vscode_extension() {
-  local path rel
-  git -C "$ROOT_DIR" ls-files -z -- tools/vscode-dq |
-    while IFS= read -r -d '' path; do
-      rel="${path#tools/vscode-dq/}"
-      mkdir -p "$STAGE/VSCode/$(dirname "$rel")"
-      cp -p "$ROOT_DIR/$path" "$STAGE/VSCode/$rel"
-    done
-}
+source "$ROOT_DIR/tools/package-common.sh"
 
 install_windows_toolchain() {
   local dst="$STAGE/toolchain/llvm-mingw"
@@ -104,7 +71,7 @@ for tool in "${TOOLS[@]}"; do
 done
 require_file "$ROOT_DIR/LICENSE"
 require_file "$ROOT_DIR/README.md"
-require_file "$ROOT_DIR/tools/vscode-dq/dq-syntax-0.1.9.vsix"
+require_file "$VSIX"
 require_dir "$ROOT_DIR/examples"
 require_dir "$ROOT_DIR/autotest/tests"
 
@@ -131,7 +98,7 @@ if [[ -f "$STAGE/toolchain/llvm-mingw/x86_64-w64-mingw32/bin/libwinpthread-1.dll
   cp "$STAGE/toolchain/llvm-mingw/x86_64-w64-mingw32/bin/libwinpthread-1.dll" "$STAGE/bin/"
 fi
 
-copy_tracked_paths stdpkg gcclibs examples docs autotest/tests mkdocs.yml
+copy_tracked_paths "$ROOT_DIR" "$STAGE" stdpkg gcclibs examples docs autotest/tests mkdocs.yml
 copy_vscode_extension
 cp "$ROOT_DIR/LICENSE" "$STAGE/LICENSE.txt"
 cp "$STAGE/toolchain/llvm-mingw/LICENSE.TXT" "$STAGE/doc/llvm-mingw-LICENSE.txt"

@@ -99,7 +99,7 @@ Install **LLDB DAP** (`llvm-vs-code-extensions.lldb-dap`) from the VS Code
 Marketplace and reload VS Code.
 
 For DQ syntax support and the `$dq` build problem matcher, also install the
-bundled `VSCode\dq-syntax-0.1.4.vsix` using **Extensions: Install from VSIX...**.
+bundled `VSCode\dq-syntax-*.vsix` using **Extensions: Install from VSIX...**.
 
 The Microsoft C/C++ extension may remain installed, but the configuration
 below does not use its `cppdbg` adapter. On Windows, configuring `cppdbg` with

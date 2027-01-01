@@ -74,16 +74,23 @@ To get the DQ compiler and start experimenting with the language, follow the ins
 
 ## Project State
 
-Compiled DQ programs for Windows and Linux use the standard, well-tested C library for low-level system functions. With the reliable LLVM code generator and extensive compiler testing, the DQ compiler and its produced applications are already fairly stable.
+The DQ compiler reached **v1.0.0** on January 1, 2027. By then, several complex, real-world applications written entirely in DQ were running successfully, and the [DQ Language Reference](../020-language/index.md) was complete.
 
-During the development of DQ applications, bugs and language defects have been detected and fixed. AI assistance is used - under strict supervision - in compiler development, making it possible to fix bugs or implement changes very quickly.
+The compiler uses LLVM to generate machine code. On Windows and Linux, DQ programs use the standard C library for low-level system functions. We run an extensive compiler test suite after every change.
 
-**Using DQ in critical applications is not yet recommended because it has not undergone sufficient field testing.** (The DQ-lang project started in January 2026 and became ready for application development only around September 2026.)
-**Every new project must start somewhere**, and building a supporting community takes time.
+We encourage you to build applications and tools with DQ. **We do not yet recommend DQ for critical applications** because field testing is still limited.
 
-You can already use DQ for less critical applications and tools, and I recommend doing so.
+The [standard packages](../040-packages/index.md) provide interfaces for files, JSON, asynchronous sockets, HTTP servers, databases, and threading. Library coverage is still limited. If a package you need is missing, you can [call C library functions from DQ](../020-language/220-c-interoperability.md) and share the bindings as a DQ module. Contributions to the standard packages are welcome.
 
-The DQ [standard packages](../040-packages/index.md) offer user-friendly, object-based interfaces for several programming tasks, including database handling, threading, HTTP serving, and JSON handling. Since DQ is a new language (2026), library support is still incomplete. DQ has a very flexible module system and a simple way to import functions from external C-compatible libraries, which opens unlimited possibilities for application development.
+## AI Assistance
+
+I designed the DQ language and much of the DQ compiler’s initial architecture by hand, with only minor AI assistance.
+
+I couldn't have turned my language design into a working DQ compiler without AI assistance. AI helped me fill gaps in my knowledge of compiler design and implemented the necessary LLVM API calls.
+
+I now develop dq-comp primarily using AI agents. I review all generated code and make adjustments where needed. This approach helps me write more reliable code and fix bugs faster.
+
+The compiler architecture may not be perfect, but I consider it a solid foundation. I have already refactored several parts of the compiler to improve maintainability. Comprehensive testing helps detect bugs and keeps the compiler stable.
 
 ## Project Page
 

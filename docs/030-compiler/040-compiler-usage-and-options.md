@@ -95,7 +95,8 @@ linker inputs, library directories, or a linker script, use the corresponding
 
 `DQ_LINKER_DRIVER` selects the Clang driver used for linking. Match its LLVM
 major version to the compiler's LLVM version, particularly for full LTO builds.
-The full release packages supply a matching toolchain.
+On Linux, [install the matching Clang and LLD tools](020-linux-development-environment.md#install-the-llvm-tools).
+The Windows archive includes a matching toolchain.
 
 See [Targets and Cross-Compilation](070-targets-and-cross-compilation.md) for
 application targets, sysroots, and Windows cross-linking. The

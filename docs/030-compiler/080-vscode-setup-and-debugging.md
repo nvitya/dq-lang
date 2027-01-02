@@ -22,6 +22,18 @@ On Linux, starting VS Code with `code .` from a configured terminal lets it
 inherit that terminal's environment. Restart the editor after changing persistent
 environment variables.
 
+### Select the DQ Dark Theme
+
+The DQ extension installs **dq-syntax-dark** along with the language support.
+The theme uses a black editor background, a gray gutter, and distinct colors
+for DQ types, members, constants, and built-in functions.
+
+1. Press `Ctrl+Shift+P` to open the Command Palette.
+2. Run **Preferences: Color Theme**.
+3. Select **dq-syntax-dark** and press `Enter` to apply it.
+
+To switch back, open the same picker and select your previous theme.
+
 ## Debugging on Linux
 
 Install GDB and the Microsoft C/C++ extension (`ms-vscode.cpptools`). Open the

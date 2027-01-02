@@ -121,3 +121,4 @@ For confirmed bugs and concrete feature requests, please use the [GitHub issue t
  * [Language Reference](../020-language/index.md)
  * [Compiler and Tools](../030-compiler/index.md)
  * [Standard Packages](../040-packages/index.md)
+ * [DQ Projects on GitHub](../050-github-projects/index.md)

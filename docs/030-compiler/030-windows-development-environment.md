@@ -88,6 +88,10 @@ install the DQ extension from the compiler archive:
 3. Select `C:\dq\VSCode\dq-syntax-*.vsix`, using the actual filename and path.
 4. Reload the VS Code window if prompted.
 
+The extension also installs the **dq-syntax-dark** color theme. To use it,
+press `Ctrl+K` followed by `Ctrl+T`, select **dq-syntax-dark**, and press
+`Enter`.
+
 Open `C:\dq\examples` with **File > Open Folder**, then open `langdemo.dq`.
 Click the play button in the editor title bar or run **DQ: Run Current File**
 from the Command Palette. The extension saves the file and invokes `dq-run`

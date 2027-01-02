@@ -5,13 +5,13 @@
 
 ## Release Packages
 
-Build a compact Linux package without bundled LLVM tools:
+Build the x86_64 Linux package with the following command.
 
 ```bash
 make -j"$(nproc)" package-linux-release
 ```
 
-Cross-build and package ARM64 Linux without bundled LLVM tools:
+To cross-build and package ARM64 Linux, run the following command.
 
 ```bash
 make -j"$(nproc)" package-arm64-linux
@@ -25,6 +25,8 @@ the tools' runtime dependencies, and a compatible native Clang/linker.
 Pass `CMAKE_EXTRA_ARGS` to select the ARM64 LLVM development libraries when
 cross-building, as described in the cross-compilation guide below.
 
+Both Linux packages use the destination system's
+[Clang and LLD tools](../030-compiler/020-linux-development-environment.md#install-the-llvm-tools).
 Linux archives include `install.sh`. After extraction on the destination, run
 `sudo ./install.sh` for the default `/usr/local` installation, or
 `./install.sh --prefix "$HOME/.local"` for a user installation. The installer also
@@ -57,21 +59,15 @@ release's runtime and linker dependencies plus the additional test tools with:
 
 ```bash
 sudo apt install -t trixie-backports libc++1 libc++abi1 clang-21 lld-21 llvm-21
-sudo apt install g++ libbacktrace-dev zlib1g-dev wabt wasi-libc
+sudo apt install g++ libatomic1 libbacktrace-dev zlib1g-dev wabt wasi-libc
 sudo apt install -t trixie-backports libclang-rt-21-dev-wasm32
 export PATH="/usr/lib/llvm-21/bin:$PATH"
 ```
 
-The ARM64 release requires libc++ 21; Trixie's default libc++ 19 is insufficient.
+The ARM64 release requires libc++ 21 or newer. Trixie defaults to libc++ 19.
 The WASI libc and wasm32 builtins are needed by the cross-target driver tests.
 
-Build the self-contained Linux package:
-
-```bash
-make -j"$(nproc)" package-linux-full-release
-```
-
-Build the full Windows package from its supported cross-build environment:
+Build the Windows package from its supported cross-build environment.
 
 ```bash
 make -j"$(nproc)" package-windows-release
@@ -83,19 +79,18 @@ compiler or runtime dependencies.
 
 ## Clean Ubuntu Test Container
 
-One suitable smoke-test environment is Ubuntu 24.04:
+To test a Linux archive in a clean Ubuntu 26.04 container, run this
+command from the repository root.
 
 ```bash
-docker pull ubuntu:24.04
-docker run --name dq-ubuntu2404 -it ubuntu:24.04 bash
-apt update
-apt install -y lsb-release wget gnupg software-properties-common ca-certificates sudo
-apt install -y build-essential git cmake ninja-build clang lld g++
+docker run --rm -it -v "$PWD/dist:/dist:ro" ubuntu:26.04 bash
 ```
 
-Keep package-production dependencies separate from dependencies expected on the
-destination machine. The full package should be tested without relying on a
-system LLVM installation.
+Inside the container, follow the
+[Linux setup guide](../030-compiler/020-linux-development-environment.md).
+Run the package installation commands as root without `sudo`. Extract the
+matching archive from `/dist` into a writable directory such as `/tmp`, then
+run the example with `dq-run` to check compilation and linking.
 
 For compiler cross-compilation prerequisites and target toolchains, see
 [Compiler Cross-Builds](#compiler-cross-builds).

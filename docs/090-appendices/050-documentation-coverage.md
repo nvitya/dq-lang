@@ -1,8 +1,9 @@
 # Documentation Coverage
 
 The maintained book lives in `docs/`, organized into Project, Language, Compiler
-and Tools, Standard Packages, and Appendices. The previous site's sources remain
-under `doc/docs-v1/` as a migration snapshot. Design history remains under
+and Tools, Standard Packages, DQ Projects on GitHub, and Appendices.
+The previous site's sources remain under `doc/docs-v1/` as a migration
+snapshot. Design history remains under
 `doc/archive/`; neither location overrides the current book.
 
 ## Previous Site to Current Book

@@ -1,98 +1,113 @@
 # Linux Development Environment
 
-This chapter sets up a Linux computer for developing DQ applications. The
-package commands below use Ubuntu; other distributions may use different
-package names and installation commands.
+To build DQ applications on Linux, install the system linker tools and
+download the DQ release for your CPU. The commands below use Ubuntu 26.04.
+Package names and installation commands may differ on other distributions.
 
-## Download and Extract DQ
+## Install the LLVM Tools
 
-Download the Linux compiler archive for your CPU architecture from the
-[DQ releases page](https://github.com/nvitya/dq-lang/releases). For an x86_64
-computer, the full package is named
-`dq-VERSION-x86_64-linux-full.tar.gz`, where `VERSION` is the release number.
-
-The full package includes the DQ tools, standard packages, examples, and the
-Clang/LLVM toolchain used to link programs. It is the simplest starting point
-because it supplies the compiler and linker dependencies together.
-
-Extract the complete archive into a directory you can keep. For the commands
-below, replace `VERSION` with the version in the downloaded filename:
-
-```bash
-tar -xzf dq-VERSION-x86_64-linux-full.tar.gz
-cd dq-VERSION-x86_64-linux-full
-```
-
-Keep the package directories together. The compiler locates the standard
-packages and bundled tools relative to its installation.
-
-## Set Up the Shell Environment
-
-From the extracted full package directory, load its environment script:
-
-```bash
-source ./dq-env.sh
-dq-comp --version
-```
-
-This configures the current Bash shell to find the DQ tools and their bundled
-toolchain. `PATH` is the list of directories the shell searches for commands.
-You need to source the script again in a new terminal unless you install DQ or
-add the setup to your shell startup file.
-
-To try an included example from the extracted package directory:
-
-```bash
-dq-run examples/basic/test1.dq
-```
-
-### Install DQ
-
-Both full and smaller Linux compiler archives include an installer. From the
-extracted archive, install for the current user with:
-
-```bash
-./install.sh --prefix "$HOME/.local"
-export PATH="$HOME/.local/bin:$PATH"
-dq-comp --version
-```
-
-Add the `export PATH=...` line to `~/.bashrc` to make it available in future
-Bash terminals. The installer places the tools and supporting files under
-`~/.local/lib/dq` and creates command symlinks in `~/.local/bin`.
-
-For a system-wide installation, use this alternative:
-
-```bash
-sudo ./install.sh
-dq-comp --version
-```
-
-The default installation directory is `/usr/local/lib/dq`, with command
-symlinks in `/usr/local/bin`. Installing a full archive also installs its
-bundled toolchain. Examples and the VS Code extension remain in the extracted
-archive, so keep it if you want to use those files.
-
-### Using a Package Without a Bundled Toolchain
-
-If the release provides a smaller archive named
-`dq-VERSION-x86_64-linux.tar.gz`, it uses the system's compiler and linker
-dependencies. Follow that release's dependency instructions.
-
-For a release built with LLVM 21, an Ubuntu 26.04 setup is:
+DQ v1.0.0 uses LLVM 21. To link a program, `dq-comp` calls the Clang C++
+driver (`clang++`), which runs the LLD linker. Install
+[Clang 21](https://packages.ubuntu.com/resolute/clang-21),
+[LLD 21](https://packages.ubuntu.com/resolute/lld-21), and the native
+development libraries on Ubuntu with these commands.
 
 ```bash
 sudo apt update
 sudo apt install clang-21 lld-21 g++ libc6-dev libbacktrace-dev
+```
+
+On **ARM64**, the DQ tools also need libc++ 21 or newer and its runtime
+dependencies. On Ubuntu 26.04, install them with the following command.
+
+```bash
+sudo apt install libc++1 libc++abi1 libatomic1
+```
+
+If your Debian or Ubuntu release lacks the required Clang and LLD versions,
+check the [LLVM APT repository](https://apt.llvm.org/) for packages for your
+distribution. Match the LLVM major version used to build DQ, especially when
+using link-time optimization (LTO).
+
+Check both tools and select the Clang driver for this shell.
+
+```bash
+clang++-21 --version
+ld.lld-21 --version
 export DQ_LINKER_DRIVER=clang++-21
 ```
 
-The selected linker driver must match the LLVM major version used to build DQ,
-especially when using link-time optimization. Ubuntu 26.04 provides
-[Clang 21](https://packages.ubuntu.com/resolute/clang-21). On distributions
-without the required version, the [LLVM APT repository](https://apt.llvm.org/)
-provides installation instructions and a script for selecting a specific
-version. The full DQ package avoids this additional setup.
+Both commands should report version 21. To keep this driver selection in
+future Bash sessions, add the `export DQ_LINKER_DRIVER=clang++-21` line to
+`~/.bashrc`.
+
+## Download and Extract DQ
+
+Run `uname -m` to identify your CPU, then download the matching archive from
+the [DQ releases page](https://github.com/nvitya/dq-lang/releases).
+
+| `uname -m` | Linux archive |
+| --- | --- |
+| `x86_64` | `dq-VERSION-x86_64-linux.tar.gz` |
+| `aarch64` | `dq-VERSION-arm64-linux.tar.gz` |
+
+For example, to extract v1.0.0 on x86_64, run the following commands in your
+download directory. Substitute the version and architecture in your filename.
+
+```bash
+tar -xzf dq-1.0.0-x86_64-linux.tar.gz
+cd dq-1.0.0-x86_64-linux
+```
+
+Keep the extracted directories together. The compiler finds the standard
+packages relative to its executable.
+
+## Set Up the Shell Environment
+
+Choose one of the following options from the extracted directory.
+
+### Install System-Wide (recommended)
+
+```bash
+sudo ./install.sh
+```
+
+The installer uses `/usr/local/lib/dq` and creates command symlinks in
+`/usr/local/bin`. Both installation options leave the examples and the VS Code
+extension in the extracted directory.
+
+### Install for Your User
+
+```bash
+./install.sh --prefix "$HOME/.local"
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+The installer places the tools and supporting files under `~/.local/lib/dq`
+and creates command symlinks in `~/.local/bin`. Add the `export PATH` line
+to `~/.bashrc` if that directory is missing from your usual search path.
+
+
+### Run from the Extracted Directory
+
+To try DQ without installing it, add the extracted `bin` directory to the
+current shell's search path.
+
+```bash
+export PATH="$PWD/bin:$PATH"
+```
+
+## Verify the Installation
+
+From the extracted directory, check the compiler version. Then run an
+example to verify that compilation and linking work.
+
+```bash
+dq-comp --version
+dq-run examples/basic/test1.dq
+```
+
+The example prints `DQ Test 1` followed by the numbers 1 through 10.
 
 ## Set Up Visual Studio Code
 
@@ -104,6 +119,10 @@ install the DQ extension shipped in the compiler archive:
 3. Select the `dq-syntax-*.vsix` file in the archive's `VSCode` directory.
 4. Reload the VS Code window if prompted.
 
+The extension also installs the **dq-syntax-dark** color theme. To use it,
+press `Ctrl+K` followed by `Ctrl+T`, select **dq-syntax-dark**, and press
+`Enter`.
+
 Open the extracted package's `examples` directory with **File > Open Folder**,
 then open `langdemo.dq`. It should appear with DQ syntax highlighting. Click
 the play button in the editor title bar or run **DQ: Run Current File** from
@@ -113,9 +132,9 @@ The extension runs the current file through `dq-run` with debugging options
 `-g -O0`. It also starts `dq-comp` as a language server to provide compiler
 diagnostics and document symbols. Both commands must be available to VS Code.
 
-If you sourced `dq-env.sh` in a terminal, start VS Code from that terminal
-with `code .` so it inherits the environment. After changing persistent
-environment settings, close and reopen VS Code.
+If you set `PATH` or `DQ_LINKER_DRIVER` in a terminal, close all VS Code
+windows and run `code .` from that terminal so the editor inherits both
+settings.
 
 For a portable installation that is not on `PATH`, you can set explicit tool
 paths in VS Code's `settings.json`:
@@ -159,15 +178,19 @@ Check which command the shell finds:
 command -v dq-comp
 ```
 
-Source the full package's `dq-env.sh`, or add the installation's command
-directory to `PATH`. If multiple versions are installed, check that the
-reported path is the version you intend to use.
+If the command prints nothing, add the directory containing `dq-comp` to
+`PATH`. If multiple versions are installed, check that the reported path
+is the version you intend to use.
 
 ### Linking Fails
 
-Keep the full package's `toolchain` and `stdpkg` directories with its tools.
-When using system tools, check `clang++-21 --version` and `ld.lld-21 --version`
-and select the matching driver with `DQ_LINKER_DRIVER`.
+Check the [LLVM tools](#install-the-llvm-tools) in the same terminal where
+you run DQ. If you have multiple Clang versions installed, try selecting
+the driver for a single build.
+
+```bash
+DQ_LINKER_DRIVER=clang++-21 dq-run examples/basic/test1.dq
+```
 
 An error such as `unable to find library -lsqlite3` means the linker cannot
 find the requested library. Install its development package. If the problem

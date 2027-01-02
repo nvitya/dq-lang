@@ -95,6 +95,10 @@ nav:
       - nanonet: 040-packages/070-nanonet.md
       - shell: 040-packages/075-shell.md
       - Additional Standard Packages: 040-packages/080-additional-standard-packages.md
+  - DQ Projects on GitHub:
+      - DQ Projects on GitHub: 050-github-projects/index.md
+      - Libraries: 050-github-projects/010-libraries.md
+      - Tools and Applications: 050-github-projects/020-tools-and-applications.md
   - Appendices:
       - Example Programs: 090-appendices/010-example-programs.md
       - Building the Compiler from Source: 090-appendices/020-building-the-compiler-from-source.md

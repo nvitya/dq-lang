@@ -14,8 +14,9 @@ with the DQ runtime and native libraries.
 ## Install and Check the Tools
 
 Use a [DQ release package](https://github.com/nvitya/dq-lang/releases) for your
-host platform. Keep its `bin`, `stdpkg`, and bundled toolchain directories
-together, since the tools discover supporting files relative to the compiler.
+host platform. Keep the extracted directories together, since the tools
+discover supporting files relative to the compiler. Linux uses system Clang
+and LLD. The Windows archive includes its own toolchain.
 
 Follow [Linux Development Environment](020-linux-development-environment.md)
 or [Windows Development Environment](030-windows-development-environment.md)

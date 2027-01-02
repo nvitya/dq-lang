@@ -1,0 +1,2537 @@
+
+<!DOCTYPE html>
+
+<html class="no-js" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<meta content="Documentation for the DQ programming language, libraries and tools" name="description"/>
+<link href="../200-compiler-directives/" rel="prev"/>
+<link href="../220-c-interoperability/" rel="next"/>
+<link href="../../assets/images/favicon.png" rel="icon"/>
+<meta content="mkdocs-1.6.1, mkdocs-material-9.7.6" name="generator"/>
+<title>2.21. Modules and Packages - DQ-lang Project</title>
+<link href="../../assets/stylesheets/main.484c7ddc.min.css" rel="stylesheet"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback" rel="stylesheet"/>
+<style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+<script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+<link href="../../pdf/dq-lang-book.pdf" rel="alternate" title="PDF" type="application/pdf"/></head>
+<body dir="ltr">
+<input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
+<input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
+<label class="md-overlay" for="__drawer"></label>
+<div data-md-component="skip">
+<a class="md-skip" href="#modules-and-packages">
+          Skip to content
+        </a>
+</div>
+<div data-md-component="announce">
+</div>
+<header class="md-header md-header--shadow" data-md-component="header">
+<nav aria-label="Header" class="md-header__inner md-grid">
+<a aria-label="DQ-lang Project" class="md-header__button md-logo" data-md-component="logo" href="../.." title="DQ-lang Project">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+</a>
+<label class="md-header__button md-icon" for="__drawer">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+</label>
+<div class="md-header__title" data-md-component="header-title">
+<div class="md-header__ellipsis">
+<div class="md-header__topic">
+<span class="md-ellipsis">
+            DQ-lang Project
+          </span>
+</div>
+<div class="md-header__topic" data-md-component="header-topic">
+<span class="md-ellipsis">
+            
+              2.21. Modules and Packages
+            
+          </span>
+</div>
+</div>
+</div>
+<script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+<label class="md-header__button md-icon" for="__search">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+</label>
+<div class="md-search" data-md-component="search" role="dialog">
+<label class="md-search__overlay" for="__search"></label>
+<div class="md-search__inner" role="search">
+<form class="md-search__form" name="search">
+<input aria-label="Search" autocapitalize="off" autocomplete="off" autocorrect="off" class="md-search__input" data-md-component="search-query" name="query" placeholder="Search" required="" spellcheck="false" type="text"/>
+<label class="md-search__icon md-icon" for="__search">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+</label>
+<nav aria-label="Search" class="md-search__options">
+<button aria-label="Clear" class="md-search__icon md-icon" tabindex="-1" title="Clear" type="reset">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+</button>
+</nav>
+</form>
+<div class="md-search__output">
+<div class="md-search__scrollwrap" data-md-scrollfix="" tabindex="0">
+<div class="md-search-result" data-md-component="search-result">
+<div class="md-search-result__meta">
+            Initializing search
+          </div>
+<ol class="md-search-result__list" role="presentation"></ol>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="md-header__source">
+<a class="md-source" data-md-component="source" href="https://github.com/nvitya/dq-lang" title="Go to repository">
+<div class="md-source__icon md-icon">
+<svg viewbox="0 0 448 512" xmlns="http://www.w3.org/2000/svg"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+</div>
+<div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+</div>
+<a class="md-header-nav__button md-icon" href="../../pdf/dq-lang-book.pdf" title="PDF">
+<svg viewbox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+<path d="M128,0c-17.6,0-32,14.4-32,32v448c0,17.6,14.4,32,32,32h320c17.6,0,32-14.4,32-32V128L352,0H128z" fill="#E2E5E7"></path>
+<path d="m384 128h96l-128-128v96c0 17.6 14.4 32 32 32z" fill="#B0B7BD"></path>
+<polygon fill="#CAD1D8" points="480 224 384 128 480 128"></polygon>
+<path d="M416,416c0,8.8-7.2,16-16,16H48c-8.8,0-16-7.2-16-16V256c0-8.8,7.2-16,16-16h352c8.8,0,16,7.2,16,16  V416z" fill="#F15642"></path>
+<g fill="#fff">
+<path d="m101.74 303.15c0-4.224 3.328-8.832 8.688-8.832h29.552c16.64 0 31.616 11.136 31.616 32.48 0 20.224-14.976 31.488-31.616 31.488h-21.36v16.896c0 5.632-3.584 8.816-8.192 8.816-4.224 0-8.688-3.184-8.688-8.816v-72.032zm16.88 7.28v31.872h21.36c8.576 0 15.36-7.568 15.36-15.504 0-8.944-6.784-16.368-15.36-16.368h-21.36z"></path>
+<path d="m196.66 384c-4.224 0-8.832-2.304-8.832-7.92v-72.672c0-4.592 4.608-7.936 8.832-7.936h29.296c58.464 0 57.184 88.528 1.152 88.528h-30.448zm8.064-72.912v57.312h21.232c34.544 0 36.08-57.312 0-57.312h-21.232z"></path>
+<path d="m303.87 312.11v20.336h32.624c4.608 0 9.216 4.608 9.216 9.072 0 4.224-4.608 7.68-9.216 7.68h-32.624v26.864c0 4.48-3.184 7.92-7.664 7.92-5.632 0-9.072-3.44-9.072-7.92v-72.672c0-4.592 3.456-7.936 9.072-7.936h44.912c5.632 0 8.96 3.344 8.96 7.936 0 4.096-3.328 8.704-8.96 8.704h-37.248v0.016z"></path>
+</g>
+<path d="m400 432h-304v16h304c8.8 0 16-7.2 16-16v-16c0 8.8-7.2 16-16 16z" fill="#CAD1D8"></path>
+</svg>
+</a></nav>
+</header>
+<div class="md-container" data-md-component="container">
+<main class="md-main" data-md-component="main">
+<div class="md-main__inner md-grid">
+<div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+<div class="md-sidebar__scrollwrap">
+<div class="md-sidebar__inner">
+<nav aria-label="Navigation" class="md-nav md-nav--primary" data-md-level="0">
+<label class="md-nav__title" for="__drawer">
+<a aria-label="DQ-lang Project" class="md-nav__button md-logo" data-md-component="logo" href="../.." title="DQ-lang Project">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+</a>
+    DQ-lang Project
+  </label>
+<div class="md-nav__source">
+<a class="md-source" data-md-component="source" href="https://github.com/nvitya/dq-lang" title="Go to repository">
+<div class="md-source__icon md-icon">
+<svg viewbox="0 0 448 512" xmlns="http://www.w3.org/2000/svg"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+</div>
+<div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+</div>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_1" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../../010-project/">
+<span class="md-ellipsis">
+    
+  
+    1. DQ-lang Project
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="false" aria-labelledby="__nav_1_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_1">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    1. DQ-lang Project
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../..">
+<span class="md-ellipsis">
+    
+  
+    1.1. DQ-lang Project Introduction
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../010-project/020-features-and-goals/">
+<span class="md-ellipsis">
+    
+  
+    1.2. Features and Design Goals
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../010-project/030-getting-started/">
+<span class="md-ellipsis">
+    
+  
+    1.3. Getting Started
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+<input checked="" class="md-nav__toggle md-toggle" id="__nav_2" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../">
+<span class="md-ellipsis">
+    
+  
+    2. DQ Programming Language
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="true" aria-labelledby="__nav_2_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_2">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    2. DQ Programming Language
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../010-basic-syntax/">
+<span class="md-ellipsis">
+    
+  
+    2.1. Basic Syntax
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../020-basic-types-and-conversions/">
+<span class="md-ellipsis">
+    
+  
+    2.2. Basic Types and Conversions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../030-variables-constants-references-and-scope/">
+<span class="md-ellipsis">
+    
+  
+    2.3. Variables, Constants, References, and Scope
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../040-expressions-and-operators/">
+<span class="md-ellipsis">
+    
+  
+    2.4. Expressions and Operators
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../050-literals-and-integer-promotion/">
+<span class="md-ellipsis">
+    
+  
+    2.5. Literals and Integer Promotion
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../060-statements-and-control-flow/">
+<span class="md-ellipsis">
+    
+  
+    2.6. Statements and Control Flow
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../070-functions/">
+<span class="md-ellipsis">
+    
+  
+    2.7. Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../080-strings-and-characters/">
+<span class="md-ellipsis">
+    
+  
+    2.8. Character and String Types
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../090-string-functions/">
+<span class="md-ellipsis">
+    
+  
+    2.9. String Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../100-text-formatting/">
+<span class="md-ellipsis">
+    
+  
+    2.10. Text Formatting
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../110-arrays-and-slices/">
+<span class="md-ellipsis">
+    
+  
+    2.11. Arrays and Slices
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../120-enumerations/">
+<span class="md-ellipsis">
+    
+  
+    2.12. Enumerations
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../130-structures-and-unions/">
+<span class="md-ellipsis">
+    
+  
+    2.13. Structures and Unions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../140-pointers/">
+<span class="md-ellipsis">
+    
+  
+    2.14. Pointers
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../150-objects-and-properties/">
+<span class="md-ellipsis">
+    
+  
+    2.15. Objects and Properties
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../160-memory-management-and-ownership/">
+<span class="md-ellipsis">
+    
+  
+    2.16. Memory Management and Autofree
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../170-exceptions-and-error-handling/">
+<span class="md-ellipsis">
+    
+  
+    2.17. Exceptions and Error Handling
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../180-varargs-and-anyvalue/">
+<span class="md-ellipsis">
+    
+  
+    2.18. varargs and anyvalue
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../190-attributes/">
+<span class="md-ellipsis">
+    
+  
+    2.19. Attributes
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../200-compiler-directives/">
+<span class="md-ellipsis">
+    
+  
+    2.20. Compiler Directives
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item md-nav__item--active">
+<input class="md-nav__toggle md-toggle" id="__toc" type="checkbox"/>
+<label class="md-nav__link md-nav__link--active" for="__toc">
+<span class="md-ellipsis">
+    
+  
+    2.21. Modules and Packages
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<a class="md-nav__link md-nav__link--active" href="./">
+<span class="md-ellipsis">
+    
+  
+    2.21. Modules and Packages
+  
+
+    
+  </span>
+</a>
+<nav aria-label="Table of contents" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#simple-module-example">
+<span class="md-ellipsis">
+      
+        2.21.1 Simple Module Example
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#use-with-relative-paths">
+<span class="md-ellipsis">
+      
+        2.21.2 use with Relative Paths
+      
+    </span>
+</a>
+<nav aria-label="2.21.2 use with Relative Paths" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#examples">
+<span class="md-ellipsis">
+      
+        2.21.2.1 Examples
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#use-with-package-names">
+<span class="md-ellipsis">
+      
+        2.21.3 use with Package Names
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#package-search-rules">
+<span class="md-ellipsis">
+      
+        2.21.4 Package Search Rules
+      
+    </span>
+</a>
+<nav aria-label="2.21.4 Package Search Rules" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#built-in-search-roots-on-linux">
+<span class="md-ellipsis">
+      
+        2.21.4.1 Built-in Search Roots on Linux
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#built-in-search-roots-on-windows">
+<span class="md-ellipsis">
+      
+        2.21.4.2 Built-in Search Roots on Windows
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#installing-and-linking-packages-with-dq-pkg">
+<span class="md-ellipsis">
+      
+        2.21.5 Installing and Linking Packages with dq-pkg
+      
+    </span>
+</a>
+<nav aria-label="2.21.5 Installing and Linking Packages with dq-pkg" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#package-directory-requirements-for-dq-pkg">
+<span class="md-ellipsis">
+      
+        2.21.5.1 Package Directory Requirements for dq-pkg
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#provider-catalog">
+<span class="md-ellipsis">
+      
+        2.21.5.2 Provider Catalog
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#package-file">
+<span class="md-ellipsis">
+      
+        2.21.5.3 Package File
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#using-the-packages-locally">
+<span class="md-ellipsis">
+      
+        2.21.5.4 Using the Packages Locally
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#the-project-package">
+<span class="md-ellipsis">
+      
+        2.21.6 The project Package
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-name-matching-its-containing-directory">
+<span class="md-ellipsis">
+      
+        2.21.7 Module Name Matching Its Containing Directory
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#public-and-private-declarations-in-a-module">
+<span class="md-ellipsis">
+      
+        2.21.8 Public and Private Declarations in a Module
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-use-cycles">
+<span class="md-ellipsis">
+      
+        2.21.9 Module use Cycles
+      
+    </span>
+</a>
+<nav aria-label="2.21.9 Module use Cycles" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#breaking-the-cycle">
+<span class="md-ellipsis">
+      
+        2.21.9.1 Breaking the Cycle
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-namespaces">
+<span class="md-ellipsis">
+      
+        2.21.10 Module Namespaces
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-symbol-merging-with-only-and-exclude">
+<span class="md-ellipsis">
+      
+        2.21.11 Module Symbol Merging with --, only, and exclude
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#namespace-and-symbol-conflicts">
+<span class="md-ellipsis">
+      
+        2.21.12 Namespace and Symbol Conflicts
+      
+    </span>
+</a>
+<nav aria-label="2.21.12 Namespace and Symbol Conflicts" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#exclude-one-variable">
+<span class="md-ellipsis">
+      
+        2.21.12.1 Exclude One Variable
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#qualify-the-variable">
+<span class="md-ellipsis">
+      
+        2.21.12.2 Qualify the Variable
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#require-qualification-for-both-variables">
+<span class="md-ellipsis">
+      
+        2.21.12.3 Require Qualification for Both Variables
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#reexports">
+<span class="md-ellipsis">
+      
+        2.21.13 Reexports
+      
+    </span>
+</a>
+<nav aria-label="2.21.13 Reexports" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#reexported-symbols-and-namespaces">
+<span class="md-ellipsis">
+      
+        2.21.13.1 Reexported Symbols and Namespaces
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#importing-the-same-symbol-twice">
+<span class="md-ellipsis">
+      
+        2.21.13.2 Importing the Same Symbol Twice
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#implicit-sys-module">
+<span class="md-ellipsis">
+      
+        2.21.14 Implicit sys Module
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#method-local-use">
+<span class="md-ellipsis">
+      
+        2.21.15 Method-Local Use
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-compilation">
+<span class="md-ellipsis">
+      
+        2.21.16 Module Compilation
+      
+    </span>
+</a>
+<nav aria-label="2.21.16 Module Compilation" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#compiling-a-module-that-uses-steps">
+<span class="md-ellipsis">
+      
+        2.21.16.1 Compiling a Module That Uses steps
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#linking-the-executable">
+<span class="md-ellipsis">
+      
+        2.21.16.2 Linking the Executable
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-paths-from-constants">
+<span class="md-ellipsis">
+      
+        2.21.17 Module Paths from Constants
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-initialization">
+<span class="md-ellipsis">
+      
+        2.21.18 Module Initialization
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../220-c-interoperability/">
+<span class="md-ellipsis">
+    
+  
+    2.22. C Interoperability
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../230-assembly-functions/">
+<span class="md-ellipsis">
+    
+  
+    2.23. Assembly Functions
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_3" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../../030-compiler/">
+<span class="md-ellipsis">
+    
+  
+    3. DQ Compiler and Tools
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="false" aria-labelledby="__nav_3_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_3">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    3. DQ Compiler and Tools
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/010-compiler-and-tool-overview/">
+<span class="md-ellipsis">
+    
+  
+    3.1. Compiler and Tool Overview
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/015-runtime-and-program-execution/">
+<span class="md-ellipsis">
+    
+  
+    3.2. Runtime and Program Execution
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/020-linux-development-environment/">
+<span class="md-ellipsis">
+    
+  
+    3.3. Linux Development Environment
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/030-windows-development-environment/">
+<span class="md-ellipsis">
+    
+  
+    3.4. Windows Development Environment
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/040-compiler-usage-and-options/">
+<span class="md-ellipsis">
+    
+  
+    3.5. Compiler Usage and Options
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/050-project-files/">
+<span class="md-ellipsis">
+    
+  
+    3.6. Project Files
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/055-package-manager/">
+<span class="md-ellipsis">
+    
+  
+    3.7. Package Manager
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/060-build-process-and-module-artifacts/">
+<span class="md-ellipsis">
+    
+  
+    3.8. Build Process and Module Artifacts
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/070-targets-and-cross-compilation/">
+<span class="md-ellipsis">
+    
+  
+    3.9. Targets and Cross-Compilation
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/080-vscode-setup-and-debugging/">
+<span class="md-ellipsis">
+    
+  
+    3.10. VSCode Setup and Debugging
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_4" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../../040-packages/">
+<span class="md-ellipsis">
+    
+  
+    4. Standard Packages
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="false" aria-labelledby="__nav_4_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_4">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    4. Standard Packages
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/010-library-overview-and-sys/">
+<span class="md-ellipsis">
+    
+  
+    4.1. Library Overview
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/015-sys/">
+<span class="md-ellipsis">
+    
+  
+    4.2. sys
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/020-print/">
+<span class="md-ellipsis">
+    
+  
+    4.3. print
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/040-file/">
+<span class="md-ellipsis">
+    
+  
+    4.4. file
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/050-json/">
+<span class="md-ellipsis">
+    
+  
+    4.5. json
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/060-threads/">
+<span class="md-ellipsis">
+    
+  
+    4.6. threads
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/065-time/">
+<span class="md-ellipsis">
+    
+  
+    4.7. time
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/070-nanonet/">
+<span class="md-ellipsis">
+    
+  
+    4.8. nanonet
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/075-shell/">
+<span class="md-ellipsis">
+    
+  
+    4.9. shell
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/080-additional-standard-packages/">
+<span class="md-ellipsis">
+    
+  
+    4.10. Additional Standard Packages
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_5" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../../050-github-projects/">
+<span class="md-ellipsis">
+    
+  
+    5. DQ Projects on GitHub
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="false" aria-labelledby="__nav_5_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_5">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    5. DQ Projects on GitHub
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../050-github-projects/010-libraries/">
+<span class="md-ellipsis">
+    
+  
+    5.1. Libraries
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../050-github-projects/020-tools-and-applications/">
+<span class="md-ellipsis">
+    
+  
+    5.2. Tools and Applications
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_6" type="checkbox"/>
+<label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+<span class="md-ellipsis">
+    
+  
+    6. Appendices
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_6_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_6">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    6. Appendices
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/010-example-programs/">
+<span class="md-ellipsis">
+    
+  
+    6.1. Example Programs
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/020-building-the-compiler-from-source/">
+<span class="md-ellipsis">
+    
+  
+    6.2. Building the Compiler from Source
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/030-contributor-and-implementation-notes/">
+<span class="md-ellipsis">
+    
+  
+    6.3. Contributor and Implementation Notes
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/031-module-and-interface-internals/">
+<span class="md-ellipsis">
+    
+  
+    6.4. Module and Interface Internals
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/032-exceptions-and-backtraces/">
+<span class="md-ellipsis">
+    
+  
+    6.5. Exceptions and Backtraces
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/033-release-and-cross-builds/">
+<span class="md-ellipsis">
+    
+  
+    6.6. Release and Cross-Build Notes
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/040-glossary-and-index/">
+<span class="md-ellipsis">
+    
+  
+    6.7. Glossary and Index
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/050-documentation-coverage/">
+<span class="md-ellipsis">
+    
+  
+    6.8. Documentation Coverage
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+</ul>
+</nav>
+</div>
+</div>
+</div>
+<div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+<div class="md-sidebar__scrollwrap">
+<div class="md-sidebar__inner">
+<nav aria-label="Table of contents" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#simple-module-example">
+<span class="md-ellipsis">
+      
+        2.21.1 Simple Module Example
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#use-with-relative-paths">
+<span class="md-ellipsis">
+      
+        2.21.2 use with Relative Paths
+      
+    </span>
+</a>
+<nav aria-label="2.21.2 use with Relative Paths" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#examples">
+<span class="md-ellipsis">
+      
+        2.21.2.1 Examples
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#use-with-package-names">
+<span class="md-ellipsis">
+      
+        2.21.3 use with Package Names
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#package-search-rules">
+<span class="md-ellipsis">
+      
+        2.21.4 Package Search Rules
+      
+    </span>
+</a>
+<nav aria-label="2.21.4 Package Search Rules" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#built-in-search-roots-on-linux">
+<span class="md-ellipsis">
+      
+        2.21.4.1 Built-in Search Roots on Linux
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#built-in-search-roots-on-windows">
+<span class="md-ellipsis">
+      
+        2.21.4.2 Built-in Search Roots on Windows
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#installing-and-linking-packages-with-dq-pkg">
+<span class="md-ellipsis">
+      
+        2.21.5 Installing and Linking Packages with dq-pkg
+      
+    </span>
+</a>
+<nav aria-label="2.21.5 Installing and Linking Packages with dq-pkg" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#package-directory-requirements-for-dq-pkg">
+<span class="md-ellipsis">
+      
+        2.21.5.1 Package Directory Requirements for dq-pkg
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#provider-catalog">
+<span class="md-ellipsis">
+      
+        2.21.5.2 Provider Catalog
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#package-file">
+<span class="md-ellipsis">
+      
+        2.21.5.3 Package File
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#using-the-packages-locally">
+<span class="md-ellipsis">
+      
+        2.21.5.4 Using the Packages Locally
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#the-project-package">
+<span class="md-ellipsis">
+      
+        2.21.6 The project Package
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-name-matching-its-containing-directory">
+<span class="md-ellipsis">
+      
+        2.21.7 Module Name Matching Its Containing Directory
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#public-and-private-declarations-in-a-module">
+<span class="md-ellipsis">
+      
+        2.21.8 Public and Private Declarations in a Module
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-use-cycles">
+<span class="md-ellipsis">
+      
+        2.21.9 Module use Cycles
+      
+    </span>
+</a>
+<nav aria-label="2.21.9 Module use Cycles" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#breaking-the-cycle">
+<span class="md-ellipsis">
+      
+        2.21.9.1 Breaking the Cycle
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-namespaces">
+<span class="md-ellipsis">
+      
+        2.21.10 Module Namespaces
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-symbol-merging-with-only-and-exclude">
+<span class="md-ellipsis">
+      
+        2.21.11 Module Symbol Merging with --, only, and exclude
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#namespace-and-symbol-conflicts">
+<span class="md-ellipsis">
+      
+        2.21.12 Namespace and Symbol Conflicts
+      
+    </span>
+</a>
+<nav aria-label="2.21.12 Namespace and Symbol Conflicts" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#exclude-one-variable">
+<span class="md-ellipsis">
+      
+        2.21.12.1 Exclude One Variable
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#qualify-the-variable">
+<span class="md-ellipsis">
+      
+        2.21.12.2 Qualify the Variable
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#require-qualification-for-both-variables">
+<span class="md-ellipsis">
+      
+        2.21.12.3 Require Qualification for Both Variables
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#reexports">
+<span class="md-ellipsis">
+      
+        2.21.13 Reexports
+      
+    </span>
+</a>
+<nav aria-label="2.21.13 Reexports" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#reexported-symbols-and-namespaces">
+<span class="md-ellipsis">
+      
+        2.21.13.1 Reexported Symbols and Namespaces
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#importing-the-same-symbol-twice">
+<span class="md-ellipsis">
+      
+        2.21.13.2 Importing the Same Symbol Twice
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#implicit-sys-module">
+<span class="md-ellipsis">
+      
+        2.21.14 Implicit sys Module
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#method-local-use">
+<span class="md-ellipsis">
+      
+        2.21.15 Method-Local Use
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-compilation">
+<span class="md-ellipsis">
+      
+        2.21.16 Module Compilation
+      
+    </span>
+</a>
+<nav aria-label="2.21.16 Module Compilation" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#compiling-a-module-that-uses-steps">
+<span class="md-ellipsis">
+      
+        2.21.16.1 Compiling a Module That Uses steps
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#linking-the-executable">
+<span class="md-ellipsis">
+      
+        2.21.16.2 Linking the Executable
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-paths-from-constants">
+<span class="md-ellipsis">
+      
+        2.21.17 Module Paths from Constants
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#module-initialization">
+<span class="md-ellipsis">
+      
+        2.21.18 Module Initialization
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</div>
+</div>
+</div>
+<div class="md-content" data-md-component="content">
+<article class="md-content__inner md-typeset">
+<h1 id="modules-and-packages">2.21. Modules and Packages</h1>
+<p>A <strong>module</strong> is a <code>.dq</code> source file. Modules let you split a large program into
+smaller units, keep related code together, and reuse it across files.</p>
+<p>A <strong>package</strong> groups related modules under a unique name. The modules
+usually work together to solve a common problem. For example, the
+<a href="../../040-packages/070-nanonet/"><code>nanonet</code></a> package brings together three
+networking modules, <code>nano_sockets</code>, <code>nano_http</code>, and <code>nano_jsq</code>.</p>
+<p>The <strong>standard packages</strong> that come with the DQ compiler and the packages
+shared by the DQ community can greatly simplify application development.
+With <code>nanonet</code>, for example, you can build an HTTP server without writing
+your own code to manage socket connections or parse HTTP requests.</p>
+<p><strong>Package names</strong> also tell the compiler where to look for files. The
+first identifier in a <code>use</code> or <code>#include</code> path is usually a package name.
+For <code>use nanonet/nano_http</code>, the compiler locates the <code>nanonet</code> package
+and looks for <code>nano_http.dq</code> in its root directory.</p>
+<h2 id="simple-module-example">2.21.1 Simple Module Example</h2>
+<p>Here is a two-file program that tracks progress toward a daily step goal.
+Put both files in the same directory.</p>
+<pre><code class="language-dq">// steps.dq
+
+const DAILY_GOAL : int = 8000
+
+object OStepCounter:
+    total : int = 0
+
+    func Add(steps : int):
+        total += steps
+    endfunc
+endobject
+</code></pre>
+<pre><code class="language-dq">// main.dq
+
+use print    // provides PrintLn
+use ./steps  // provides DAILY_GOAL and OStepCounter
+
+func *Main():
+    PrintLn("Daily goal: {} steps", [DAILY_GOAL])
+    var counter &lt;- OStepCounter()
+    counter.Add(3200)
+    counter.Add(1500)
+    PrintLn("Steps today: {}", [counter.total])
+endfunc
+</code></pre>
+<p>Run <code>dq-run main.dq</code> to compile both files, create and execute the <code>./main</code> which prints the following output:</p>
+<pre><code class="language-text">Daily goal: 8000 steps
+Steps today: 4700
+</code></pre>
+<p><code>use ./steps</code> makes the public symbols of <code>steps.dq</code> available in <code>main.dq</code>.
+In this example, those symbols are the constant <code>DAILY_GOAL</code> and the object
+type <code>OStepCounter</code>.</p>
+<p>Since both files belong to the same package, you can omit the package
+name. The <code>./</code> prefix tells the compiler to look for <code>steps.dq</code> in the
+same directory as <code>main.dq</code>.</p>
+<h2 id="use-with-relative-paths">2.21.2 <code>use</code> with Relative Paths</h2>
+<p>The prefix of a relative <code>use</code> path tells the compiler where to start
+looking for the module.</p>
+<table>
+<thead>
+<tr>
+<th>Prefix</th>
+<th>Starting point</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>./</code></td>
+<td>The importing module's directory.</td>
+</tr>
+<tr>
+<td><code>../</code></td>
+<td>Its parent directory. Repeat <code>../</code> to go up more than one level.</td>
+</tr>
+<tr>
+<td><code>^/</code></td>
+<td>The root of the importing module's package.</td>
+</tr>
+</tbody>
+</table>
+<p>A relative path must stay inside the current package. If <code>../</code> takes you
+above the package root, the compiler reports <code>ModuleRootInvalid</code>. To import
+a module from another package, start with its package name, as in
+<code>use driver/uart</code>.</p>
+<p>Syntax:</p>
+<pre><code class="language-dq">use ./[subdirs/]module_name
+use ../[subdirs/]module_name
+use ^/[subdirs/]module_name
+</code></pre>
+<p>Leave off the <code>.dq</code> extension. The brackets below mark optional
+subdirectories. Omit the brackets when writing a <code>use</code> statement.</p>
+<h3 id="examples">2.21.2.1 Examples</h3>
+<p>Consider a project with the following directory structure.</p>
+<pre><code class="language-text">project/
+    main.dq
+    config.dq
+    utils/
+        utils.dq
+        logging.dq
+    services/
+        svr_sell.dq
+        svr_buy.dq
+</code></pre>
+<p>Each row shows alternative ways to import the same module. Choose one
+<code>use</code> statement from the last column.</p>
+<table>
+<thead>
+<tr>
+<th>Importing module</th>
+<th>Target module</th>
+<th>Equivalent <code>use</code> statements</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>main.dq</code></td>
+<td><code>config.dq</code></td>
+<td><code>use ./config</code><br/><code>use ^/config</code></td>
+</tr>
+<tr>
+<td><code>main.dq</code></td>
+<td><code>utils/utils.dq</code></td>
+<td><code>use ./utils</code><br/><code>use ./utils/utils</code><br/><code>use ^/utils</code><br/><code>use ^/utils/utils</code></td>
+</tr>
+<tr>
+<td><code>main.dq</code></td>
+<td><code>utils/logging.dq</code></td>
+<td><code>use ./utils/logging</code><br/><code>use ^/utils/logging</code></td>
+</tr>
+<tr>
+<td><code>services/svr_sell.dq</code></td>
+<td><code>config.dq</code></td>
+<td><code>use ../config</code><br/><code>use ^/config</code></td>
+</tr>
+<tr>
+<td><code>services/svr_sell.dq</code></td>
+<td><code>utils/utils.dq</code></td>
+<td><code>use ../utils</code><br/><code>use ../utils/utils</code><br/><code>use ^/utils</code><br/><code>use ^/utils/utils</code></td>
+</tr>
+<tr>
+<td><code>services/svr_sell.dq</code></td>
+<td><code>utils/logging.dq</code></td>
+<td><code>use ../utils/logging</code><br/><code>use ^/utils/logging</code></td>
+</tr>
+<tr>
+<td><code>services/svr_sell.dq</code></td>
+<td><code>services/svr_buy.dq</code></td>
+<td><code>use ./svr_buy</code><br/><code>use ^/services/svr_buy</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="use-with-package-names">2.21.3 <code>use</code> with Package Names</h2>
+<p>To import a module from another package, start the path with the package
+name:</p>
+<pre><code class="language-dq">use package_name
+use package_name/[subdirs/]module_name
+</code></pre>
+<p>A package name on its own selects the package's root module, which has
+the same name as the package. To select another module, append its path
+within the package. Omit the <code>.dq</code> extension.</p>
+<pre><code class="language-dq">use print              // print/print.dq
+use json               // json/json.dq
+use nanonet/nano_http  // nanonet/nano_http.dq
+</code></pre>
+<p>The DQ compiler ships with <code>print</code>, <code>json</code>, and <code>nanonet</code> as standard
+packages. They can be found usually under <code>/usr/local/lib/dq/stdpkg</code>.</p>
+<h2 id="package-search-rules">2.21.4 Package Search Rules</h2>
+<p>A <strong>package search path</strong> is a directory that contains package directories.
+For example, a typical Linux installation has the following layout.</p>
+<pre><code class="language-text">/usr/local/lib/dq/stdpkg/    // package search path
+    print/                   // package root
+        print.dq             // module
+</code></pre>
+<p>To add a directory containing your own packages, use <code>--pkg_path=../packages</code>
+on the command line or <code>pkg_path = '../packages'</code> in a project file.
+For example, <code>use board/uart</code> can then import <code>../packages/board/uart.dq</code>.</p>
+<p>You can also map a <strong>package name directly to a directory</strong>. Use
+<code>--pkg=board:../boards/adcif</code> on the command line or
+<code>pkg = 'board:../boards/adcif'</code> in a project file. With this mapping,
+<code>use board/uart</code> imports <code>../boards/adcif/uart.dq</code>.</p>
+<p>The compiler selects the first matching package in the following order.</p>
+<ol>
+<li>Command-line <code>--pkg</code> mappings</li>
+<li>Project file <code>pkg</code> mappings</li>
+<li>Command-line <code>--pkg_path</code> directories</li>
+<li>Project file <code>pkg_path</code> directories</li>
+<li>Built-in package search paths</li>
+</ol>
+<p>Within each of the first four groups, the last matching entry wins.
+Once the compiler selects a package, it looks for the requested module
+only in that package. See <a href="../../030-compiler/050-project-files/#package-lookup">package lookup</a>
+for details on how the compiler resolves and validates paths.</p>
+<p>The same search paths and mappings apply to <a href="../200-compiler-directives/#include"><code>#include</code></a>
+directives such as <code>#include "board/config.dqi"</code>. The compiler also accepts
+the older spellings <code>--pkg-path</code> on the command line and <code>packagepath</code> in
+project files.</p>
+<p><strong>Two packages cannot share a directory or contain one another.</strong> After
+selecting the package directories, DQ checks for overlaps, including those
+created by symbolic links. This check also applies to unused packages.</p>
+<h3 id="built-in-search-roots-on-linux">2.21.4.1 Built-in Search Roots on Linux</h3>
+<p>The directories below are listed in <strong>search order, highest priority first</strong>.
+If several directories contain a package with the same name, the first one
+wins. <code>&lt;compiler-dir&gt;</code> is the directory containing the <code>dq-comp</code> executable.</p>
+<pre><code class="language-text">$HOME/.dq/packages
+&lt;compiler-dir&gt;/../lib/dq/packages
+/usr/lib/dq/packages
+&lt;compiler-dir&gt;/../stdpkg
+&lt;compiler-dir&gt;/../lib/dq/stdpkg
+/usr/lib/dq/stdpkg
+</code></pre>
+<p>With <code>dq-comp</code> installed in the usual location, <code>/usr/local/bin</code>, the
+compiler looks for packages in <code>/usr/local/lib/dq/packages</code>. The two
+compiler-relative paths for standard packages resolve to <code>/usr/local/stdpkg</code>
+and <code>/usr/local/lib/dq/stdpkg</code>, respectively.</p>
+<p>A package in <code>$HOME/.dq/packages</code> takes precedence over an installed
+package with the same name.</p>
+<h3 id="built-in-search-roots-on-windows">2.21.4.2 Built-in Search Roots on Windows</h3>
+<p>The usual Windows search paths are listed below, <strong>highest priority first</strong>.
+<code>&lt;compiler-dir&gt;</code> is the directory containing <code>dq-comp.exe</code>.</p>
+<pre><code class="language-text">%USERPROFILE%\.dq\packages
+&lt;compiler-dir&gt;\..\lib\dq\packages
+&lt;compiler-dir&gt;\..\stdpkg
+&lt;compiler-dir&gt;\..\lib\dq\stdpkg
+</code></pre>
+<p>If <code>USERPROFILE</code> is unset or empty, the compiler uses <code>%HOME%\.dq\packages</code>
+instead. If both variables are unset or empty, it skips the user package
+directory.</p>
+<p>For example, if you extract the <a href="../../030-compiler/030-windows-development-environment/#download-and-extract-dq">Windows archive</a>
+to <code>C:\dq</code>, the compiler is in <code>C:\dq\bin</code> and the bundled standard packages
+are in <code>C:\dq\stdpkg</code>. The two search paths under <code>&lt;compiler-dir&gt;\..\lib\dq</code>
+resolve to <code>C:\dq\lib\dq\packages</code> and <code>C:\dq\lib\dq\stdpkg</code>.</p>
+<h2 id="installing-and-linking-packages-with-dq-pkg">2.21.5 Installing and Linking Packages with <code>dq-pkg</code></h2>
+<p>The <a href="../../030-compiler/055-package-manager/">DQ package manager</a> creates links
+pointing to package source directories. By default, <code>dq-pkg</code> creates these links in the user
+package directory, which the compiler searches automatically.</p>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Location</th>
+<th>Link type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>$HOME/.dq/packages</code></td>
+<td>Symbolic link</td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%USERPROFILE%\.dq\packages</code></td>
+<td>Directory junction for local directories, symbolic link for network shares</td>
+</tr>
+</tbody>
+</table>
+<p>There are three ways to install packages with <code>dq-pkg</code>.</p>
+<ul>
+<li><code>dq-pkg install git=URL</code> clones a Git repository and links its packages.</li>
+<li><code>dq-pkg install svn=URL</code> checks out a Subversion repository and links its packages.</li>
+<li><code>dq-pkg link local=../hwtools</code> links packages from an existing local
+  repository or source directory. The compiler sees your edits on the next build.</li>
+</ul>
+<p>To install packages elsewhere, specify <code>root=directory</code>. For example,
+<code>dq-pkg install root=./packages git=URL</code> creates links in the <code>packages</code>
+directory under the current working directory.</p>
+<h3 id="package-directory-requirements-for-dq-pkg">2.21.5.1 Package Directory Requirements for <code>dq-pkg</code></h3>
+<p>To distribute packages with <code>dq-pkg</code>, put a <strong>catalog</strong>
+in the repository root and a <strong>package file</strong> in each package directory.</p>
+<p>A repository or local directory that supplies one or more packages is
+called a <strong>provider</strong>. For example, the <code>hwtools</code> repository supplies three
+reusable packages. <code>uartcomm</code> and <code>spicomm</code> provide UART and SPI communication,
+and <code>sensors</code> provides modules for temperature and pressure sensors.</p>
+<pre><code class="language-text">hwtools/
+    dq-catalog.json
+    comm/
+        uartcomm/
+            dq-package.json
+            uartcomm.dq
+        spicomm/
+            dq-package.json
+            spicomm.dq
+    sensors/
+        dq-package.json
+        sensor_temp.dq
+        sensor_pressure.dq
+</code></pre>
+<h3 id="provider-catalog">2.21.5.2 Provider Catalog</h3>
+<p><code>dq-pkg install</code> and <code>dq-pkg link</code> read <code>hwtools/dq-catalog.json</code> to find
+the package directories.</p>
+<pre><code class="language-json">{
+  "packages": [
+    {"name": "uartcomm", "path": "comm/uartcomm"},
+    {"name": "spicomm", "path": "comm/spicomm"},
+    {"name": "sensors"}
+  ]
+}
+</code></pre>
+<p>The <code>name</code> field gives the package identifier used in <code>use</code> statements.
+The optional <code>path</code> field specifies a directory relative to the provider
+root. It defaults to the package name, so <code>sensors</code> needs no explicit path.
+Both communication packages need a <code>path</code> because they are under <code>comm/</code>.</p>
+<p>For a single package located at the provider root, set <code>"path": "."</code> and
+put both JSON files in that directory.</p>
+<h3 id="package-file">2.21.5.3 Package File</h3>
+<p><code>dq-pkg list</code> reads the version of each package from its own <code>dq-package.json</code>.
+For example, <code>hwtools/comm/uartcomm/dq-package.json</code> could contain the following.</p>
+<pre><code class="language-json">{"version": "1.0"}
+</code></pre>
+<p>Set the versions of <code>spicomm</code> and <code>sensors</code> in their respective package files.
+Both sensor modules share the version in <code>hwtools/sensors/dq-package.json</code>.</p>
+<h3 id="using-the-packages-locally">2.21.5.4 Using the Packages Locally</h3>
+<p>Suppose your application directory and <code>hwtools/</code> share a parent directory.
+In the application's <code>main.dq</code>, import the modules using the package names
+from the catalog.</p>
+<pre><code class="language-dq">use uartcomm
+use spicomm
+use sensors/sensor_temp
+use sensors/sensor_pressure
+</code></pre>
+<p>The <code>uartcomm</code> and <code>spicomm</code> packages each have a root module. The <code>sensors</code>
+package has two modules, so you specify which ones to import.</p>
+<p>Run the following commands from the application directory to link all three
+packages, list them, and compile <code>main.dq</code>.</p>
+<pre><code class="language-sh">dq-pkg link local=../hwtools root=../packages
+dq-pkg list root=../packages
+dq-comp --pkg_path=../packages main.dq
+</code></pre>
+<p>The link <code>packages/uartcomm</code> points directly to <code>hwtools/comm/uartcomm</code>.
+This is why the import path omits <code>comm/</code>. The same applies to <code>spicomm</code>.</p>
+<p>See <a href="../../030-compiler/055-package-manager/">Package Manager</a> for installation,
+local linking, and project dependencies.</p>
+<h2 id="the-project-package">2.21.6 The <code>project</code> Package</h2>
+<p>Every DQ source file belongs to exactly one package. By default, DQ creates
+the <code>project</code> package in the directory containing the application's main
+<code>.dq</code> file. A library can use this package to import application-specific
+code.</p>
+<p>For example, consider an application that supplies a tracing module for
+a device driver.</p>
+<pre><code class="language-text">myapp/
+    app.dqproj
+    src/
+        main.dq
+        trace.dq
+    packages/
+        driver/
+            uart.dq
+</code></pre>
+<p>The project file <code>app.dqproj</code> specifies the main file and the package
+search path.</p>
+<pre><code class="language-text">main = 'src/main.dq'
+pkg_path = 'packages'
+</code></pre>
+<p>Here, <code>src/main.dq</code> can import <code>driver/uart</code>. The driver can in turn import
+<code>project/trace</code>, which refers to <code>src/trace.dq</code>.</p>
+<p>To keep <code>src/</code> as the package root even if you move the main file into a
+subdirectory, add <code>pkg = 'project:src'</code> to the project file. On the command
+line, use <code>--pkg=project:src</code> from the <code>myapp/</code> directory.</p>
+<h2 id="module-name-matching-its-containing-directory">2.21.7 Module Name Matching Its Containing Directory</h2>
+<p>When a module has the same name as its containing directory, you can omit
+the repeated name at the end of the <code>use</code> path. This works for both relative
+paths and paths that start with a package name.</p>
+<p>Consider the following directory structure.</p>
+<pre><code class="language-text">myapp/
+    main.dq
+    utils/
+        utils.dq
+        logging.dq
+</code></pre>
+<p>From <code>main.dq</code>, choose any one of the following imports for <code>utils/utils.dq</code>.</p>
+<pre><code class="language-dq">// Short forms
+use ./utils
+use ^/utils
+use project/utils
+
+// Full forms
+use ./utils/utils
+use ^/utils/utils
+use project/utils/utils
+</code></pre>
+<p>The same rule explains why <code>use print</code> works for <code>print/print.dq</code>.</p>
+<p>For <code>utils/logging.dq</code>, the module and directory names differ, so you need
+to include <code>logging</code> in the path. These three imports are equivalent.</p>
+<pre><code class="language-dq">use ./utils/logging
+use ^/utils/logging
+use project/utils/logging
+</code></pre>
+<p>The compiler checks for a direct file first. For example, <code>use ./utils</code>
+looks for <code>./utils.dq</code> and then <code>./utils/utils.dq</code>. If both files exist, write
+<code>use ./utils/utils</code> to select the nested file. When both forms resolve to
+the same file, they refer to the same module.</p>
+<p>The same lookup rule applies at any depth. For example,
+<code>use drivers/modules/spiflash</code> looks for <code>modules/spiflash.dq</code> and then
+<code>modules/spiflash/spiflash.dq</code> inside the <code>drivers</code> package.</p>
+<h2 id="public-and-private-declarations-in-a-module">2.21.8 Public and Private Declarations in a Module</h2>
+<p>The optional <code>implementation</code> keyword divides a module into public and
+private sections. Other modules can use symbols declared before
+<code>implementation</code>. Symbols first declared after it are private to the module,
+other modules don't see these.</p>
+<pre><code class="language-dq">const PUBLIC_CONST : int = 1
+
+func Calculate(a : int) -&gt; int:
+    return a - PUBLIC_CONST
+endfunc
+
+func PublicFunc() -&gt; int ..
+
+implementation
+
+const PRIVATE_CONST : int = 2
+
+func PublicFunc() -&gt; int:
+    return PUBLIC_CONST + PRIVATE_CONST
+endfunc
+
+func HelperFunc(x : int) -&gt; int:
+    return x * x
+endfunc
+</code></pre>
+<p>An importing module can use <code>PUBLIC_CONST</code>, <code>Calculate</code>, and <code>PublicFunc</code>.
+Only the defining module can use <code>PRIVATE_CONST</code> and <code>HelperFunc</code>.</p>
+<p>You can define a public function entirely in the public section, as with
+<code>Calculate</code>. Alternatively, declare the function there with <code>..</code> and put
+its body in the private section, as with <code>PublicFunc</code>.</p>
+<h2 id="module-use-cycles">2.21.9 Module <code>use</code> Cycles</h2>
+<p>Two modules can refer to each other, but their public interfaces cannot
+depend on each other. A <code>use</code> statement before <code>implementation</code> makes the
+imported module a dependency of the public interface.</p>
+<p>To see how a cycle arises, create <code>orders.dq</code> and <code>shipping.dq</code> in the
+same directory.</p>
+<p><strong><code>orders.dq</code></strong></p>
+<pre><code class="language-dq">use ./shipping
+
+const FREE_SHIPPING_MIN : int = 50
+
+func Total(subtotal : int) -&gt; int:
+    return subtotal + ShippingCost(subtotal)
+endfunc
+</code></pre>
+<p><strong><code>shipping.dq</code></strong></p>
+<pre><code class="language-dq">use ./orders
+
+func ShippingCost(subtotal : int) -&gt; int:
+    if subtotal &gt;= FREE_SHIPPING_MIN:
+        return 0
+    endif
+    return 5
+endfunc
+</code></pre>
+<p><code>orders.dq</code> calls <code>ShippingCost</code> to calculate the order total.
+In turn, <code>shipping.dq</code> reads the free shipping threshold from <code>orders.dq</code>.</p>
+<p>Both imports are public. Run <code>dq-comp -c orders.dq</code> to see the cycle.
+The first two diagnostics are shown below.</p>
+<pre><code class="language-text">orders.dq(1,1) ERROR(UseCycle): Module use cycle: project/shipping -&gt; project/orders -&gt; project/shipping
+orders.dq(6,35) ERROR(VsUnknown): Unknown symbol "ShippingCost"
+</code></pre>
+<p>The first error, <code>UseCycle</code>, shows the circular dependency. Since the
+compiler cannot load the interface of <code>shipping.dq</code>, it also reports
+<code>ShippingCost</code> as an unknown symbol.</p>
+<h3 id="breaking-the-cycle">2.21.9.1 Breaking the Cycle</h3>
+<p>Only the body of <code>Total</code> needs <code>ShippingCost</code>. Keep the declaration of
+<code>Total</code> public and move both <code>use ./shipping</code> and the function body into
+the <strong>private section</strong> after <code>implementation</code>. Leave <code>shipping.dq</code> unchanged.</p>
+<pre><code class="language-dq">// orders.dq
+const FREE_SHIPPING_MIN : int = 50
+
+func Total(subtotal : int) -&gt; int ..
+
+implementation
+
+use ./shipping
+
+func Total(subtotal : int) -&gt; int:
+    return subtotal + ShippingCost(subtotal)
+endfunc
+</code></pre>
+<p>Now the compiler can read the public declarations of <code>orders.dq</code> first.
+It can then use <code>FREE_SHIPPING_MIN</code> in <code>shipping.dq</code> and compile the body
+of <code>Total</code>. Running <code>dq-comp -c orders.dq</code> again succeeds.</p>
+<h2 id="module-namespaces">2.21.10 Module Namespaces</h2>
+<p>An import such as <code>use module1_path/module1</code> creates the namespace
+<code>@module1</code>. The <code>@</code> prefix distinguishes a module namespace from a variable
+or type with the same name.</p>
+<p>Suppose <code>module1</code> and <code>module2</code> declare the public variables <code>mod1_var</code> and
+<code>mod2_var</code>, respectively. By default, you can access either variable directly
+or qualify it with its module namespace.</p>
+<pre><code class="language-dq">// main.dq
+use print
+use module1_path/module1
+use module2_path/module2
+
+func *Main():
+    PrintLn('mod1_var={}', mod1_var)
+    PrintLn('mod2_var={}', @module2.mod2_var)
+endfunc
+</code></pre>
+<p>Use <code>as</code> to give a module a shorter/different alias. In the following example,
+<code>m1</code> is a variable in <code>main.dq</code>, while <code>@m1</code> refers to <code>module1</code>.</p>
+<pre><code class="language-dq">// main.dq
+use print
+use module1_path/module1 as m1
+use module2_path/module2 as m2
+
+var m1 : int = 0
+
+func *Main():
+    PrintLn('m1={}', m1)  // accesses the module local variable
+    PrintLn('mod1_var={}', @m1.mod1_var)
+    PrintLn('mod2_var={}', @m2.mod2_var)
+    PrintLn('sum={}', mod1_var + mod2_var)
+endfunc
+</code></pre>
+<h2 id="module-symbol-merging-with-only-and-exclude">2.21.11 Module Symbol Merging with <code>--</code>, <code>only</code>, and <code>exclude</code></h2>
+<p>By default, <code>use</code> merges a module's public symbols into the importing
+module's scope. This means you can access <code>mod_var</code> both with and without
+the <code>@module.</code> prefix.</p>
+<pre><code class="language-dq">// main.dq
+use print
+use module_path/module
+
+func *Main():
+    PrintLn('mod_var={}', mod_var)
+    PrintLn('@module.mod_var={}', @module.mod_var)
+endfunc
+</code></pre>
+<p>Add <code>--</code> to turn off symbol merging for that import. You must then qualify
+each symbol with the module namespace.</p>
+<pre><code class="language-dq">// main.dq
+use print
+use module_path/module --
+
+func *Main():
+    // PrintLn('mod_var={}', mod_var)  // this is invalid now
+    PrintLn('@module.mod_var={}', @module.mod_var)  // still works
+endfunc
+</code></pre>
+<p>Use <code>only</code> or <code>exclude</code> to control which symbols are available directly.</p>
+<table>
+<thead>
+<tr>
+<th>Import form</th>
+<th>Symbols available directly</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>use ./helpers</code></td>
+<td>All public symbols.</td>
+</tr>
+<tr>
+<td><code>use ./helpers --</code></td>
+<td>None.</td>
+</tr>
+<tr>
+<td><code>use ./helpers only(Read, Write)</code></td>
+<td>Only <code>Read</code> and <code>Write</code>.</td>
+</tr>
+<tr>
+<td><code>use ./helpers exclude(Debug)</code></td>
+<td>All public symbols except <code>Debug</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Choose at most one of <code>--</code>, <code>only</code>, and <code>exclude</code> per import. All public
+symbols remain available through the module namespace. For example, after
+<code>use ./helpers exclude(Debug)</code>, you can still call <code>@helpers.Debug()</code>.</p>
+<h2 id="namespace-and-symbol-conflicts">2.21.12 Namespace and Symbol Conflicts</h2>
+<p>Suppose <code>mod1</code> and <code>mod2</code> both declare a public variable called
+<code>samevarname</code>. Put all three files in the same directory.</p>
+<pre><code class="language-dq">// mod1.dq
+var samevarname : rostr = 'the good one'
+</code></pre>
+<pre><code class="language-dq">// mod2.dq
+var samevarname : rostr = 'the bad one'
+</code></pre>
+<pre><code class="language-dq">// main.dq
+use print
+use ./mod1
+use ./mod2
+
+func *Main():
+    PrintLn("{}", [samevarname])
+endfunc
+</code></pre>
+<p>Run <code>dq-run main.dq</code>. The program prints <code>the bad one</code>.</p>
+<p>When two imports make variables with the same name available directly,
+<strong>the last <code>use</code> wins</strong>. The compiler gives no warning for this conflict.
+Swapping <code>use ./mod1</code> and <code>use ./mod2</code> changes the output to <code>the good one</code>.
+To avoid depending on import order, choose one of the following approaches.</p>
+<h3 id="exclude-one-variable">2.21.12.1 Exclude One Variable</h3>
+<p>Exclude <code>samevarname</code> from the <code>mod2</code> import. The unqualified variable
+then comes from <code>mod1</code>, so the program prints <code>the good one</code>.</p>
+<pre><code class="language-dq">// main.dq
+use print
+use ./mod1
+use ./mod2 exclude(samevarname)
+
+func *Main():
+    PrintLn("{}", [samevarname])
+endfunc
+</code></pre>
+<h3 id="qualify-the-variable">2.21.12.2 Qualify the Variable</h3>
+<p>Use <code>@mod1.samevarname</code> to select the variable explicitly. If you give
+<code>mod1</code> the alias <code>goodmod</code>, use <code>@goodmod.samevarname</code> instead. This example
+also prints <code>the good one</code>.</p>
+<pre><code class="language-dq">// main.dq
+use print
+use ./mod1 as goodmod
+use ./mod2
+
+func *Main():
+    PrintLn("{}", [@goodmod.samevarname])
+endfunc
+</code></pre>
+<h3 id="require-qualification-for-both-variables">2.21.12.3 Require Qualification for Both Variables</h3>
+<p>Exclude <code>samevarname</code> from both imports. You must now specify which
+module's variable you want each time you use it.</p>
+<pre><code class="language-dq">// main.dq
+use print
+use ./mod1 exclude(samevarname)
+use ./mod2 exclude(samevarname)
+
+func *Main():
+    PrintLn('mod1.samevarname="{}", mod2.samevarname="{}"',
+        [@mod1.samevarname, @mod2.samevarname] )
+endfunc
+</code></pre>
+<p>The output identifies both variables.</p>
+<pre><code class="language-text">mod1.samevarname="the good one", mod2.samevarname="the bad one"
+</code></pre>
+<h2 id="reexports">2.21.13 Reexports</h2>
+<p>Use <code>reexport</code> to make an imported module's public symbols available
+through your own module's public interface. Place the <code>use ... reexport</code> statement
+before <code>implementation</code>. You can select which symbols to reexport with <code>only</code> and <code>exclude</code>.</p>
+<pre><code class="language-dq">use ./leaf only(Value, Run) reexport
+</code></pre>
+<p>Reexports also let you provide a single entry point for several modules.
+For example, suppose <code>reader.dq</code> defines <code>Read</code> and <code>writer.dq</code> defines
+<code>Write</code>. You can make both functions available through <code>storage.dq</code>.</p>
+<pre><code class="language-dq">// storage.dq
+use ./reader  reexport  // ./reader.dq contains "Read"
+use ./writer  reexport  // ./writer.dq contains "Write"
+</code></pre>
+<p>The compiler includes the reexported symbols in the precompiled interface (.dqm_if file)
+of <code>storage.dq</code> to speed up compilation. Each function still belongs to
+its original module, and each module initializes only once.</p>
+<h3 id="reexported-symbols-and-namespaces">2.21.13.1 Reexported Symbols and Namespaces</h3>
+<p>After <code>use ./storage</code>, you can call <code>Read</code> and <code>Write</code> directly or through
+<code>@storage</code>. Importing <code>storage</code> alone does not introduce the <code>@reader</code> or
+<code>@writer</code> namespace in <code>main.dq</code>.</p>
+<pre><code class="language-dq">// main.dq
+use ./storage
+
+func *Main():
+    @storage.Read()  // valid
+    // @reader.Read()  // invalid: unknown namespace "@reader"
+endfunc
+</code></pre>
+<h3 id="importing-the-same-symbol-twice">2.21.13.2 Importing the Same Symbol Twice</h3>
+<p>If you also import <code>reader.dq</code> directly, you can use <code>@reader</code> in <code>main.dq</code>.
+You now have three ways to call <code>Read</code>.</p>
+<pre><code class="language-dq">// main.dq
+use ./storage
+use ./reader
+
+func *Main():
+    Read()
+    @storage.Read()
+    @reader.Read()
+endfunc
+</code></pre>
+<p>All three calls invoke the same function in <code>reader.dq</code>. Both imports
+refer to the same declaration, so there is no symbol conflict.</p>
+<h2 id="implicit-sys-module">2.21.14 Implicit <code>sys</code> Module</h2>
+<p>The compiler automatically imports the <a href="../../040-packages/015-sys/"><code>sys</code> module</a>
+into ordinary DQ modules. This makes functions such as <code>Format</code> and
+<code>StrToInt</code> available without an explicit <code>use</code> statement.</p>
+<p>The functions and symbols available in <code>sys</code> module are described in the <a href="../../040-packages/015-sys/"><code>sys</code> module</a> chapter.</p>
+<p>Inside an object method, use the <code>@sys.</code> prefix to call one of these
+functions. For example, <code>Summary</code> uses <code>@sys.Format</code> to format the current
+step count.</p>
+<pre><code class="language-dq">use print
+
+object OStepCounter:
+    total : int = 0
+
+    func Summary() -&gt; str:
+        return @sys.Format("Steps today: {}", [total])
+    endfunc
+endobject
+
+func *Main():
+    var counter &lt;- OStepCounter()
+    counter.total = 4700
+    PrintLn(counter.Summary())
+endfunc
+</code></pre>
+<p>This program prints <code>Steps today: 4700</code>. The <code>--no-use-sys</code> compiler
+option disables the implicit import of <code>sys</code>.</p>
+<h2 id="method-local-use">2.21.15 Method-Local Use</h2>
+<p>Inside an object method, you normally need a prefix to access variables,
+constants, and functions outside the object.</p>
+<ul>
+<li><code>@module_name.</code> selects an imported module.</li>
+<li><code>@..</code> selects symbols declared in the current module.</li>
+<li><code>@.</code> also includes symbols available directly through imports.</li>
+</ul>
+<p>To access these symbols without a prefix, start the method with
+<code>use module1, module2</code> for specific imports, <code>use .</code> for the current
+module, or <code>use *</code> for all symbols available at module scope. This affects
+only the method containing the statement.</p>
+<p>See <a href="../150-objects-and-properties/#method-local-use">Method-Local Use</a>
+for examples and lookup rules.</p>
+<h2 id="module-compilation">2.21.16 Module Compilation</h2>
+<p>When <code>dq-comp</code> compiles a module, it normally writes a standard object file
+(<code>.o</code>) and a precompiled module interface (<code>.dqm_if</code>) under <code>.dqbuild</code>.</p>
+<p>When <code>dq-comp</code> encounters a <code>use</code> statement, it reads the imported module's
+public symbols from the cached <code>.dqm_if</code> file. Loading this file is much
+faster than parsing the public declarations from source. Reusing the cache
+greatly reduces the compilation time.</p>
+<p>For the <a href="#simple-module-example">step counter example</a>, running
+<code>dq-comp main.dq</code> on x86-64 Linux produces the following files for <code>steps.dq</code>.</p>
+<pre><code class="language-text">.dqbuild/x86_64-linux/local/
+    steps.o
+    steps.dqm_if
+</code></pre>
+<h3 id="compiling-a-module-that-uses-steps">2.21.16.1 Compiling a Module That Uses <code>steps</code></h3>
+<p>When the compiler first encounters <code>use ./steps</code> in <code>main.dq</code>, it builds
+<code>steps.dqm_if</code> if needed. Any module that imports <code>steps</code> can then read its
+public symbols from this file. The interface contains the value of
+<code>DAILY_GOAL</code>, the <code>total</code> field of <code>OStepCounter</code>, and the signature
+of its <code>Add</code> method. This gives the compiler enough information to check
+<code>counter.Add(3200)</code> without parsing <code>steps.dq</code> again.</p>
+<p>The interface also records which source files the module depends on.
+If you edit only <code>main.dq</code>, the compiler can reuse both cached files for
+<code>steps</code>. If you change <code>DAILY_GOAL</code> in <code>steps.dq</code>, the compiler detects the
+change and rebuilds the module automatically.</p>
+<h3 id="linking-the-executable">2.21.16.2 Linking the Executable</h3>
+<p>The object file <code>steps.o</code> contains native machine code, including the code
+for <code>OStepCounter.Add</code>. By default, the linker combines <code>main.o</code>, <code>steps.o</code>,
+the other modules' object files, and the required libraries into an executable.</p>
+<p>With <strong>link-time optimization</strong> (<code>dq-comp --lto main.dq</code>), the compiler also
+writes LLVM bitcode files such as <code>main.o.bc</code> and <code>steps.o.bc</code>. It passes
+these files to the linker in place of the corresponding <code>.o</code> files. This
+lets LLVM optimize across module boundaries. For example, it can inline
+the body of <code>Add</code> into <code>Main</code>.</p>
+<p>The cache format can change between compiler versions. Keep <code>.dqbuild</code>
+out of version control. For cache locations and instructions for inspecting a
+<code>.dqm_if</code> file, see <a href="../../030-compiler/060-build-process-and-module-artifacts/">Build Process and Module Artifacts</a>.</p>
+<h2 id="module-paths-from-constants">2.21.17 Module Paths from Constants</h2>
+<p>You can build a <code>use</code> path from a compile-time string expression by
+enclosing the expression in braces. For example, a project-specific
+<code>hwconfig</code> package can declare a constant that selects a UART module.</p>
+<pre><code class="language-dq">const UART_MODULE : rostr = 'hwimpl/uart_a'
+</code></pre>
+<p>Another module can import <code>hwconfig</code> and use that constant to select
+the module to reexport.</p>
+<pre><code class="language-dq">use hwconfig
+use {UART_MODULE} reexport
+</code></pre>
+<p>Expressions can appear anywhere in a path, even within a single path
+segment. The compiler evaluates each expression and inserts the resulting
+string before validating the complete path.</p>
+<pre><code class="language-dq">const HWIMPL_ROOT : rostr = 'vihal/arma/rk/impl'
+const VARIANT : rostr = 'rk'
+use {HWIMPL_ROOT}/rk_utils
+use vihal/arma/{VARIANT}/impl/rk_utils as utils --
+use vihal/arma/rk/impl/hwuart_{VARIANT} as uart --
+</code></pre>
+<p>The expanded path must be a valid module path without a <code>.dq</code> extension.
+The compiler joins literal text and expression results exactly as written.
+It leaves separators unchanged and expands each expression only once.
+All the usual <code>use</code> modifiers apply, including <code>as</code>, <code>only</code>, <code>exclude</code>, and
+<code>reexport</code>. The compiler must know the complete path at compile time.</p>
+<p>The compiler resolves relative paths from the importing module, even when
+the constant comes from another package. To anchor the path to the package
+that declares the constant, include <code>DQ.PKGNAME</code> in its value.</p>
+<p><code>DQ.PKGNAME</code> is a read-only compile-time property. It gives the package
+name of the file containing the expression, without a trailing slash.
+For an ordinary application file, it returns <code>project</code>. In an included
+fragment, it refers to the fragment's package, just as <code>^/</code> does in <code>use</code>
+and <code>#include</code>.</p>
+<p>For example, a module in the <code>vihal</code> package can define the following path.
+It will still point to <code>vihal</code> when another package uses the constant.</p>
+<pre><code class="language-dq">const HWUART_IMPL : rostr = "\{DQ.PKGNAME}/arma/rk/impl/hwuart_rk"
+use {HWUART_IMPL}
+</code></pre>
+<p>The compiler concatenates constant strings at compile time, even when
+dynamic strings are disabled. This works for both literals such as
+<code>"a" + "b"</code> and named constants.</p>
+<p>The compiler tracks both the configuration module and the selected
+implementation as dependencies. Changing the constant or selecting a
+different source for the configuration package invalidates the affected
+cached interfaces. If you build several configurations concurrently using
+the same package build root, give each configuration a different build tag.</p>
+<h2 id="module-initialization">2.21.18 Module Initialization</h2>
+<p>DQ calls each module's <code>*ModuleInit()</code> once before <code>*Main()</code> runs.
+If module A imports module B, DQ initializes B first.</p>
+<p>For example, <code>tickets.dq</code> allocates a single ticket dispenser in
+<code>*ModuleInit()</code>. All modules that import <code>tickets.dq</code> share the same
+dispenser and draw from the same sequence of ticket numbers.</p>
+<pre><code class="language-dq">// tickets.dq
+object OTicketDispenser:
+    last_number : int = 0
+
+    func NextNumber() -&gt; int:
+        last_number += 1
+        return last_number
+    endfunc
+endobject
+
+var dispenser : OTicketDispenser
+
+implementation
+
+func *ModuleInit():
+    dispenser = new OTicketDispenser()
+endfunc
+</code></pre>
+<pre><code class="language-dq">// main.dq
+use print
+use ./tickets
+
+func *Main():
+    PrintLn("Ticket {}", [dispenser.NextNumber()])
+    PrintLn("Ticket {}", [dispenser.NextNumber()])
+endfunc
+</code></pre>
+<p>Run <code>dq-run main.dq</code> to see the first two tickets.</p>
+<pre><code class="language-text">Ticket 1
+Ticket 2
+</code></pre>
+<p>By the time <code>Main</code> starts, <code>dispenser</code> already refers to the new object.
+DQ has no automatic module finalization phase. In this example no cleanup is provided, 
+because the operating system reclaims the memory when the process exits. If you need
+the object's destructor to run, call <code>delete dispenser</code> after its last use.</p>
+<p>DQ automatically constructs global <a href="../150-objects-and-properties/#embedded-objects-">embedded objects</a>
+before the module's <code>*ModuleInit()</code> body runs, unless you explicitly defer
+construction.</p>
+</article>
+</div>
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+</div>
+</main>
+<footer class="md-footer">
+<div class="md-footer-meta md-typeset">
+<div class="md-footer-meta__inner md-grid">
+<div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" rel="noopener" target="_blank">
+      Material for MkDocs
+    </a>
+</div>
+</div>
+</div>
+</footer>
+</div>
+<div class="md-dialog" data-md-component="dialog">
+<div class="md-dialog__inner md-typeset"></div>
+</div>
+<script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.indexes", "content.code.copy", "search.highlight"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+<script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,1790 @@
+
+<!DOCTYPE html>
+
+<html class="no-js" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<meta content="Documentation for the DQ programming language, libraries and tools" name="description"/>
+<link href="../170-exceptions-and-error-handling/" rel="prev"/>
+<link href="../190-attributes/" rel="next"/>
+<link href="../../assets/images/favicon.png" rel="icon"/>
+<meta content="mkdocs-1.6.1, mkdocs-material-9.7.6" name="generator"/>
+<title>2.18. varargs and anyvalue - DQ-lang Project</title>
+<link href="../../assets/stylesheets/main.484c7ddc.min.css" rel="stylesheet"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback" rel="stylesheet"/>
+<style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+<script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+<link href="../../pdf/dq-lang-book.pdf" rel="alternate" title="PDF" type="application/pdf"/></head>
+<body dir="ltr">
+<input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
+<input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
+<label class="md-overlay" for="__drawer"></label>
+<div data-md-component="skip">
+<a class="md-skip" href="#varargs-and-anyvalue">
+          Skip to content
+        </a>
+</div>
+<div data-md-component="announce">
+</div>
+<header class="md-header md-header--shadow" data-md-component="header">
+<nav aria-label="Header" class="md-header__inner md-grid">
+<a aria-label="DQ-lang Project" class="md-header__button md-logo" data-md-component="logo" href="../.." title="DQ-lang Project">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+</a>
+<label class="md-header__button md-icon" for="__drawer">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+</label>
+<div class="md-header__title" data-md-component="header-title">
+<div class="md-header__ellipsis">
+<div class="md-header__topic">
+<span class="md-ellipsis">
+            DQ-lang Project
+          </span>
+</div>
+<div class="md-header__topic" data-md-component="header-topic">
+<span class="md-ellipsis">
+            
+              2.18. varargs and anyvalue
+            
+          </span>
+</div>
+</div>
+</div>
+<script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+<label class="md-header__button md-icon" for="__search">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+</label>
+<div class="md-search" data-md-component="search" role="dialog">
+<label class="md-search__overlay" for="__search"></label>
+<div class="md-search__inner" role="search">
+<form class="md-search__form" name="search">
+<input aria-label="Search" autocapitalize="off" autocomplete="off" autocorrect="off" class="md-search__input" data-md-component="search-query" name="query" placeholder="Search" required="" spellcheck="false" type="text"/>
+<label class="md-search__icon md-icon" for="__search">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+</label>
+<nav aria-label="Search" class="md-search__options">
+<button aria-label="Clear" class="md-search__icon md-icon" tabindex="-1" title="Clear" type="reset">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+</button>
+</nav>
+</form>
+<div class="md-search__output">
+<div class="md-search__scrollwrap" data-md-scrollfix="" tabindex="0">
+<div class="md-search-result" data-md-component="search-result">
+<div class="md-search-result__meta">
+            Initializing search
+          </div>
+<ol class="md-search-result__list" role="presentation"></ol>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="md-header__source">
+<a class="md-source" data-md-component="source" href="https://github.com/nvitya/dq-lang" title="Go to repository">
+<div class="md-source__icon md-icon">
+<svg viewbox="0 0 448 512" xmlns="http://www.w3.org/2000/svg"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+</div>
+<div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+</div>
+<a class="md-header-nav__button md-icon" href="../../pdf/dq-lang-book.pdf" title="PDF">
+<svg viewbox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+<path d="M128,0c-17.6,0-32,14.4-32,32v448c0,17.6,14.4,32,32,32h320c17.6,0,32-14.4,32-32V128L352,0H128z" fill="#E2E5E7"></path>
+<path d="m384 128h96l-128-128v96c0 17.6 14.4 32 32 32z" fill="#B0B7BD"></path>
+<polygon fill="#CAD1D8" points="480 224 384 128 480 128"></polygon>
+<path d="M416,416c0,8.8-7.2,16-16,16H48c-8.8,0-16-7.2-16-16V256c0-8.8,7.2-16,16-16h352c8.8,0,16,7.2,16,16  V416z" fill="#F15642"></path>
+<g fill="#fff">
+<path d="m101.74 303.15c0-4.224 3.328-8.832 8.688-8.832h29.552c16.64 0 31.616 11.136 31.616 32.48 0 20.224-14.976 31.488-31.616 31.488h-21.36v16.896c0 5.632-3.584 8.816-8.192 8.816-4.224 0-8.688-3.184-8.688-8.816v-72.032zm16.88 7.28v31.872h21.36c8.576 0 15.36-7.568 15.36-15.504 0-8.944-6.784-16.368-15.36-16.368h-21.36z"></path>
+<path d="m196.66 384c-4.224 0-8.832-2.304-8.832-7.92v-72.672c0-4.592 4.608-7.936 8.832-7.936h29.296c58.464 0 57.184 88.528 1.152 88.528h-30.448zm8.064-72.912v57.312h21.232c34.544 0 36.08-57.312 0-57.312h-21.232z"></path>
+<path d="m303.87 312.11v20.336h32.624c4.608 0 9.216 4.608 9.216 9.072 0 4.224-4.608 7.68-9.216 7.68h-32.624v26.864c0 4.48-3.184 7.92-7.664 7.92-5.632 0-9.072-3.44-9.072-7.92v-72.672c0-4.592 3.456-7.936 9.072-7.936h44.912c5.632 0 8.96 3.344 8.96 7.936 0 4.096-3.328 8.704-8.96 8.704h-37.248v0.016z"></path>
+</g>
+<path d="m400 432h-304v16h304c8.8 0 16-7.2 16-16v-16c0 8.8-7.2 16-16 16z" fill="#CAD1D8"></path>
+</svg>
+</a></nav>
+</header>
+<div class="md-container" data-md-component="container">
+<main class="md-main" data-md-component="main">
+<div class="md-main__inner md-grid">
+<div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+<div class="md-sidebar__scrollwrap">
+<div class="md-sidebar__inner">
+<nav aria-label="Navigation" class="md-nav md-nav--primary" data-md-level="0">
+<label class="md-nav__title" for="__drawer">
+<a aria-label="DQ-lang Project" class="md-nav__button md-logo" data-md-component="logo" href="../.." title="DQ-lang Project">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+</a>
+    DQ-lang Project
+  </label>
+<div class="md-nav__source">
+<a class="md-source" data-md-component="source" href="https://github.com/nvitya/dq-lang" title="Go to repository">
+<div class="md-source__icon md-icon">
+<svg viewbox="0 0 448 512" xmlns="http://www.w3.org/2000/svg"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+</div>
+<div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+</div>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_1" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../../010-project/">
+<span class="md-ellipsis">
+    
+  
+    1. DQ-lang Project
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="false" aria-labelledby="__nav_1_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_1">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    1. DQ-lang Project
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../..">
+<span class="md-ellipsis">
+    
+  
+    1.1. DQ-lang Project Introduction
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../010-project/020-features-and-goals/">
+<span class="md-ellipsis">
+    
+  
+    1.2. Features and Design Goals
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../010-project/030-getting-started/">
+<span class="md-ellipsis">
+    
+  
+    1.3. Getting Started
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+<input checked="" class="md-nav__toggle md-toggle" id="__nav_2" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../">
+<span class="md-ellipsis">
+    
+  
+    2. DQ Programming Language
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="true" aria-labelledby="__nav_2_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_2">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    2. DQ Programming Language
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../010-basic-syntax/">
+<span class="md-ellipsis">
+    
+  
+    2.1. Basic Syntax
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../020-basic-types-and-conversions/">
+<span class="md-ellipsis">
+    
+  
+    2.2. Basic Types and Conversions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../030-variables-constants-references-and-scope/">
+<span class="md-ellipsis">
+    
+  
+    2.3. Variables, Constants, References, and Scope
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../040-expressions-and-operators/">
+<span class="md-ellipsis">
+    
+  
+    2.4. Expressions and Operators
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../050-literals-and-integer-promotion/">
+<span class="md-ellipsis">
+    
+  
+    2.5. Literals and Integer Promotion
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../060-statements-and-control-flow/">
+<span class="md-ellipsis">
+    
+  
+    2.6. Statements and Control Flow
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../070-functions/">
+<span class="md-ellipsis">
+    
+  
+    2.7. Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../080-strings-and-characters/">
+<span class="md-ellipsis">
+    
+  
+    2.8. Character and String Types
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../090-string-functions/">
+<span class="md-ellipsis">
+    
+  
+    2.9. String Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../100-text-formatting/">
+<span class="md-ellipsis">
+    
+  
+    2.10. Text Formatting
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../110-arrays-and-slices/">
+<span class="md-ellipsis">
+    
+  
+    2.11. Arrays and Slices
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../120-enumerations/">
+<span class="md-ellipsis">
+    
+  
+    2.12. Enumerations
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../130-structures-and-unions/">
+<span class="md-ellipsis">
+    
+  
+    2.13. Structures and Unions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../140-pointers/">
+<span class="md-ellipsis">
+    
+  
+    2.14. Pointers
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../150-objects-and-properties/">
+<span class="md-ellipsis">
+    
+  
+    2.15. Objects and Properties
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../160-memory-management-and-ownership/">
+<span class="md-ellipsis">
+    
+  
+    2.16. Memory Management and Autofree
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../170-exceptions-and-error-handling/">
+<span class="md-ellipsis">
+    
+  
+    2.17. Exceptions and Error Handling
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item md-nav__item--active">
+<input class="md-nav__toggle md-toggle" id="__toc" type="checkbox"/>
+<label class="md-nav__link md-nav__link--active" for="__toc">
+<span class="md-ellipsis">
+    
+  
+    2.18. varargs and anyvalue
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<a class="md-nav__link md-nav__link--active" href="./">
+<span class="md-ellipsis">
+    
+  
+    2.18. varargs and anyvalue
+  
+
+    
+  </span>
+</a>
+<nav aria-label="Table of contents" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#varargs">
+<span class="md-ellipsis">
+      
+        2.18.1 varargs
+      
+    </span>
+</a>
+<nav aria-label="2.18.1 varargs" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#varargs-argument-rules">
+<span class="md-ellipsis">
+      
+        2.18.1.1 varargs argument rules
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#how-the-compiler-prepares-a-varargs-list">
+<span class="md-ellipsis">
+      
+        2.18.1.2 How the Compiler Prepares a varargs List
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#forwarding-arguments">
+<span class="md-ellipsis">
+      
+        2.18.1.3 Forwarding Arguments
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#reading-arguments-manually">
+<span class="md-ellipsis">
+      
+        2.18.1.4 Reading Arguments Manually
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#comparison-with-cs-printf">
+<span class="md-ellipsis">
+      
+        2.18.1.5 Comparison with C's printf
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#anyvalue">
+<span class="md-ellipsis">
+      
+        2.18.2 anyvalue
+      
+    </span>
+</a>
+<nav aria-label="2.18.2 anyvalue" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#reading-database-fields">
+<span class="md-ellipsis">
+      
+        2.18.2.1 Reading Database Fields
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#checking-and-reading-a-value">
+<span class="md-ellipsis">
+      
+        2.18.2.2 Checking and Reading a Value
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#supported-values">
+<span class="md-ellipsis">
+      
+        2.18.2.3 Supported Values
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#anyvalue-methods">
+<span class="md-ellipsis">
+      
+        2.18.2.4 anyvalue Methods
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#setters-and-text-views">
+<span class="md-ellipsis">
+      
+        2.18.2.5 Setters and Text Views
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#lifetime">
+<span class="md-ellipsis">
+      
+        2.18.2.6 Lifetime
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#comparing-varargs-with-anyvalue-and-anyvalue">
+<span class="md-ellipsis">
+      
+        2.18.2.7 Comparing varargs with []anyvalue and [*]anyvalue
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../190-attributes/">
+<span class="md-ellipsis">
+    
+  
+    2.19. Attributes
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../200-compiler-directives/">
+<span class="md-ellipsis">
+    
+  
+    2.20. Compiler Directives
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../210-modules-and-packages/">
+<span class="md-ellipsis">
+    
+  
+    2.21. Modules and Packages
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../220-c-interoperability/">
+<span class="md-ellipsis">
+    
+  
+    2.22. C Interoperability
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../230-assembly-functions/">
+<span class="md-ellipsis">
+    
+  
+    2.23. Assembly Functions
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_3" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../../030-compiler/">
+<span class="md-ellipsis">
+    
+  
+    3. DQ Compiler and Tools
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="false" aria-labelledby="__nav_3_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_3">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    3. DQ Compiler and Tools
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/010-compiler-and-tool-overview/">
+<span class="md-ellipsis">
+    
+  
+    3.1. Compiler and Tool Overview
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/015-runtime-and-program-execution/">
+<span class="md-ellipsis">
+    
+  
+    3.2. Runtime and Program Execution
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/020-linux-development-environment/">
+<span class="md-ellipsis">
+    
+  
+    3.3. Linux Development Environment
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/030-windows-development-environment/">
+<span class="md-ellipsis">
+    
+  
+    3.4. Windows Development Environment
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/040-compiler-usage-and-options/">
+<span class="md-ellipsis">
+    
+  
+    3.5. Compiler Usage and Options
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/050-project-files/">
+<span class="md-ellipsis">
+    
+  
+    3.6. Project Files
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/055-package-manager/">
+<span class="md-ellipsis">
+    
+  
+    3.7. Package Manager
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/060-build-process-and-module-artifacts/">
+<span class="md-ellipsis">
+    
+  
+    3.8. Build Process and Module Artifacts
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/070-targets-and-cross-compilation/">
+<span class="md-ellipsis">
+    
+  
+    3.9. Targets and Cross-Compilation
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/080-vscode-setup-and-debugging/">
+<span class="md-ellipsis">
+    
+  
+    3.10. VSCode Setup and Debugging
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_4" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../../040-packages/">
+<span class="md-ellipsis">
+    
+  
+    4. Standard Packages
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="false" aria-labelledby="__nav_4_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_4">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    4. Standard Packages
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/010-library-overview-and-sys/">
+<span class="md-ellipsis">
+    
+  
+    4.1. Library Overview
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/015-sys/">
+<span class="md-ellipsis">
+    
+  
+    4.2. sys
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/020-print/">
+<span class="md-ellipsis">
+    
+  
+    4.3. print
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/040-file/">
+<span class="md-ellipsis">
+    
+  
+    4.4. file
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/050-json/">
+<span class="md-ellipsis">
+    
+  
+    4.5. json
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/060-threads/">
+<span class="md-ellipsis">
+    
+  
+    4.6. threads
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/065-time/">
+<span class="md-ellipsis">
+    
+  
+    4.7. time
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/070-nanonet/">
+<span class="md-ellipsis">
+    
+  
+    4.8. nanonet
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/075-shell/">
+<span class="md-ellipsis">
+    
+  
+    4.9. shell
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/080-additional-standard-packages/">
+<span class="md-ellipsis">
+    
+  
+    4.10. Additional Standard Packages
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_5" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../../050-github-projects/">
+<span class="md-ellipsis">
+    
+  
+    5. DQ Projects on GitHub
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="false" aria-labelledby="__nav_5_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_5">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    5. DQ Projects on GitHub
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../050-github-projects/010-libraries/">
+<span class="md-ellipsis">
+    
+  
+    5.1. Libraries
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../050-github-projects/020-tools-and-applications/">
+<span class="md-ellipsis">
+    
+  
+    5.2. Tools and Applications
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_6" type="checkbox"/>
+<label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+<span class="md-ellipsis">
+    
+  
+    6. Appendices
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_6_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_6">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    6. Appendices
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/010-example-programs/">
+<span class="md-ellipsis">
+    
+  
+    6.1. Example Programs
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/020-building-the-compiler-from-source/">
+<span class="md-ellipsis">
+    
+  
+    6.2. Building the Compiler from Source
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/030-contributor-and-implementation-notes/">
+<span class="md-ellipsis">
+    
+  
+    6.3. Contributor and Implementation Notes
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/031-module-and-interface-internals/">
+<span class="md-ellipsis">
+    
+  
+    6.4. Module and Interface Internals
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/032-exceptions-and-backtraces/">
+<span class="md-ellipsis">
+    
+  
+    6.5. Exceptions and Backtraces
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/033-release-and-cross-builds/">
+<span class="md-ellipsis">
+    
+  
+    6.6. Release and Cross-Build Notes
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/040-glossary-and-index/">
+<span class="md-ellipsis">
+    
+  
+    6.7. Glossary and Index
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/050-documentation-coverage/">
+<span class="md-ellipsis">
+    
+  
+    6.8. Documentation Coverage
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+</ul>
+</nav>
+</div>
+</div>
+</div>
+<div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+<div class="md-sidebar__scrollwrap">
+<div class="md-sidebar__inner">
+<nav aria-label="Table of contents" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#varargs">
+<span class="md-ellipsis">
+      
+        2.18.1 varargs
+      
+    </span>
+</a>
+<nav aria-label="2.18.1 varargs" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#varargs-argument-rules">
+<span class="md-ellipsis">
+      
+        2.18.1.1 varargs argument rules
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#how-the-compiler-prepares-a-varargs-list">
+<span class="md-ellipsis">
+      
+        2.18.1.2 How the Compiler Prepares a varargs List
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#forwarding-arguments">
+<span class="md-ellipsis">
+      
+        2.18.1.3 Forwarding Arguments
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#reading-arguments-manually">
+<span class="md-ellipsis">
+      
+        2.18.1.4 Reading Arguments Manually
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#comparison-with-cs-printf">
+<span class="md-ellipsis">
+      
+        2.18.1.5 Comparison with C's printf
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#anyvalue">
+<span class="md-ellipsis">
+      
+        2.18.2 anyvalue
+      
+    </span>
+</a>
+<nav aria-label="2.18.2 anyvalue" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#reading-database-fields">
+<span class="md-ellipsis">
+      
+        2.18.2.1 Reading Database Fields
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#checking-and-reading-a-value">
+<span class="md-ellipsis">
+      
+        2.18.2.2 Checking and Reading a Value
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#supported-values">
+<span class="md-ellipsis">
+      
+        2.18.2.3 Supported Values
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#anyvalue-methods">
+<span class="md-ellipsis">
+      
+        2.18.2.4 anyvalue Methods
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#setters-and-text-views">
+<span class="md-ellipsis">
+      
+        2.18.2.5 Setters and Text Views
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#lifetime">
+<span class="md-ellipsis">
+      
+        2.18.2.6 Lifetime
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#comparing-varargs-with-anyvalue-and-anyvalue">
+<span class="md-ellipsis">
+      
+        2.18.2.7 Comparing varargs with []anyvalue and [*]anyvalue
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+</ul>
+</nav>
+</div>
+</div>
+</div>
+<div class="md-content" data-md-component="content">
+<article class="md-content__inner md-typeset">
+<h1 id="varargs-and-anyvalue">2.18. <code>varargs</code> and <code>anyvalue</code></h1>
+<p>Sometimes it is useful to write a function that can accept a variable number
+of arguments of different types. A typical example for this is the text formatting
+functions. The <code>varargs</code> type provides a simple and efficient way to implement this.</p>
+<p>The <code>anyvalue</code> type allows you to store values of different types in the same
+variable. The type of the stored value can change at runtime. This feature
+is very useful for database handling.</p>
+<h2 id="varargs">2.18.1 <code>varargs</code></h2>
+<p>The text formatting version of <code>PrintLn</code> takes two parameters.</p>
+<pre><code class="language-text">PrintLn(fmt : strslice, args : varargs)
+</code></pre>
+<p>The first parameter is the format string. The second is the list of values
+to insert into the string. Let's print a row number, a customer's name and
+their account balance.</p>
+<pre><code class="language-dq">use print
+
+func *Main():
+    var rownum   : int = 1
+    var name     : str = "Amy"
+    var balance  : float = 3.14
+    PrintLn('{}. name: "{}", balance: {}', [rownum, name, balance])
+endfunc
+</code></pre>
+<p>This prints <code>1. name: "Amy", balance: 3.14</code>. The brackets group <code>rownum</code>, <code>name</code> and <code>balance</code>
+together so you can pass all three values as the second argument to <code>PrintLn</code>.</p>
+<h3 id="varargs-argument-rules">2.18.1.1 <code>varargs</code> argument rules</h3>
+<ul>
+<li>For one value, the brackets are optional.</li>
+<li>For several values, put them all in one pair of brackets.</li>
+<li>Use <code>[]</code> for an empty list. With <code>PrintLn</code> you can also write <code>PrintLn("Done")</code>.</li>
+<li>You can use expressions in the list elements</li>
+</ul>
+<pre><code class="language-dq">use print
+
+func *Main():
+    var rownum   : int = 1
+    var name     : str = "Amy"
+    var balance  : float = 3.14
+
+    PrintLn("Name: {}", name)                        // Name: Amy
+    PrintLn("Balance: {}", [balance])                // Balance: 3.14
+    PrintLn("{}: {}", [rownum, name])                // 1: Amy
+    PrintLn("Next row: {}", rownum + 1)              // Next row: 2
+    PrintLn("Balance: {:.2f}", balance + 1)          // Balance: 4.14
+    PrintLn("Done", [])                              // Done
+endfunc
+</code></pre>
+<p>See <a href="../100-text-formatting/">Text Formatting</a> for more examples, including
+how to set the width and precision of a number.</p>
+<h3 id="how-the-compiler-prepares-a-varargs-list">2.18.1.2 How the Compiler Prepares a <code>varargs</code> List</h3>
+<p>The <code>varargs</code> argument consists of two pointers:</p>
+<ul>
+<li>pointer to the value-list, where every value presented as one or two pointer-sized element</li>
+<li>pointer to the type descriptor list, which is created in compile time. The first byte is the
+  value count, the next bytes describe the data types of the elements in the value-list</li>
+</ul>
+<p>Imagine printing rows in a loop. The row number, name and balance
+change with each row, but the list <code>[rownum, name, balance]</code> always contains
+three values in the same order.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>First value</th>
+<th>Second value</th>
+<th>Third value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Known at compile time</td>
+<td>Integer</td>
+<td>Text</td>
+<td>Floating-point number</td>
+</tr>
+<tr>
+<td>First row</td>
+<td><code>1</code></td>
+<td><code>"Amy"</code></td>
+<td><code>3.14</code></td>
+</tr>
+<tr>
+<td>Second row</td>
+<td><code>2</code></td>
+<td><code>"Ben"</code></td>
+<td><code>12.50</code></td>
+</tr>
+</tbody>
+</table>
+<p>On each pass through the loop it
+places the current values in the space reserved on the stack. For <code>name</code>,
+it passes the address and length of the text, so even a long name requires
+no copy of the characters. If all the arguments are constants, the compiler
+can store the entire list with the program's constant data.</p>
+<h3 id="forwarding-arguments">2.18.1.3 Forwarding Arguments</h3>
+<p>It is possible to pass on the whole <code>varargs</code> argument to other functions same way
+as other argument types.</p>
+<p>For example here is a <code>Log</code> function that adds a prefix to a message then leaves all formatting to
+<code>PrintLn</code>. Pass the parameter directly as <code>args</code> not <code>[args]</code>.</p>
+<pre><code class="language-dq">use print
+
+func Log(level : rostr, fmt : strslice, args : varargs):
+    Print("[{}] ", level)
+    PrintLn(fmt, args)
+endfunc
+
+func *Main():
+    Log("info", "Connected", [])
+    Log("info", "User: {}", "Amy")
+    Log("warning", "Only {} of {} rows loaded", [8, 10])
+endfunc
+</code></pre>
+<pre><code class="language-text">[info] Connected
+[info] User: Amy
+[warning] Only 8 of 10 rows loaded
+</code></pre>
+<p><code>Log</code> passes the original list on to <code>PrintLn</code> without copying the values.</p>
+<h3 id="reading-arguments-manually">2.18.1.4 Reading Arguments Manually</h3>
+<p>Use <code>OVarArgReader</code> to read the arguments one at a time. In this example,
+each name is followed by a value. The function prints the name, the type
+of the value and the value itself.</p>
+<pre><code class="language-dq">use print
+
+func PrintPairs(args : varargs):
+    var reader &lt;- OVarArgReader(args)
+    var name : strslice
+    var number : int
+    var flag : bool
+
+    while reader.TryText(name) and reader.Next():
+        if reader.TrySint(number):
+            PrintLn("{}: int({})", [name, number])
+        elif reader.TryBool(flag):
+            PrintLn("{}: bool({})", [name, flag])
+        else:
+            PrintLn("{}: &lt;unsupported&gt;", name)
+        endif
+        reader.Next()
+    endwhile
+endfunc
+
+func *Main():
+    var count : int = 3
+    PrintPairs(["count", count, "active", false])
+endfunc
+</code></pre>
+<pre><code class="language-text">count: int(3)
+active: bool(false)
+</code></pre>
+<p>The reader starts on the first name. <code>TryText(name)</code> reads it and the first
+<code>Next()</code> moves to its value. The <code>Try...</code> methods leave the reader in place,
+so if <code>TrySint</code> fails, <code>TryBool</code> can test the same value. The second <code>Next()</code>
+moves to the next name.</p>
+<p>The loop stops if it cannot read a name or if the last name has no value.
+Use <code>TryUint</code> to handle unsigned integers as well.</p>
+<p><strong>In this example, preparing, reading and formatting the arguments require no heap allocation.</strong></p>
+<h3 id="comparison-with-cs-printf">2.18.1.5 Comparison with C's <code>printf</code></h3>
+<p>These two calls print the same line.</p>
+<pre><code class="language-c">printf("%d. name: \"%s\", balance: %.2f\n", 1, "Amy", 3.14);
+</code></pre>
+<pre><code class="language-dq">PrintLn('{}. name: "{}", balance: {:.2f}', [1, "Amy", 3.14])
+</code></pre>
+<p>C's <code>printf</code> uses <code>%d</code>, <code>%s</code> and <code>%.2f</code> to decide how to read the three
+arguments. The caller must supply the matching types in the correct order.</p>
+<p>DQ's <code>PrintLn</code> already knows the types from the <code>varargs</code> list. You can use
+<code>{}</code> for all three values, as in the first example. Use <code>{:.2f}</code> when you
+want to show exactly two digits after the decimal point. <code>PrintLn</code> also
+adds the newline for you.</p>
+<p>What happens if you accidentally swap the first two values and leave the
+format string unchanged?</p>
+<pre><code class="language-c">printf("%d. name: \"%s\", balance: %.2f\n", "Amy", 1, 3.14); // Incorrect!
+</code></pre>
+<p>In C, the argument types no longer match <code>%d</code> and <code>%s</code>. This causes undefined
+behavior. The program can crash because <code>printf</code> may try to read a string
+from address <code>1</code>.</p>
+<pre><code class="language-dq">PrintLn('{}. name: "{}", balance: {:.2f}', ["Amy", 1, 3.14])
+</code></pre>
+<p>In DQ, both <code>{}</code> placeholders use the type of the value they receive.
+Swapping the values simply swaps their positions in the output.</p>
+<pre><code class="language-text">Amy. name: "1", balance: 3.14
+</code></pre>
+<p>In C, forwarding "varargs" to a formatter requires to create a <code>va_list</code> and call
+another function that works with <code>va_list</code> such as <code>vprintf</code>.</p>
+<h2 id="anyvalue">2.18.2 <code>anyvalue</code></h2>
+<p>A <code>str</code> variable can hold the text <code>"42"</code>, but assigning the integer <code>42</code> to
+it is a compile-time error. An <code>anyvalue</code> variable can hold any skalar value,
+each assignment can change the type of the stored value at runtime:</p>
+<pre><code class="language-dq">var value : anyvalue = "42"  // initialized as text (embstr)
+value = 42                   // changed to unsigned integer (uint)
+value = 3.14                 // changed to floating-point number (float64)
+value = true                 // changed to boolean (bool)
+</code></pre>
+<h3 id="reading-database-fields">2.18.2.1 Reading Database Fields</h3>
+<p>When you know a field's type, you can read it directly with a method such as
+<code>rows.GetInt("id", -1)</code>. A database viewer, however, may have to display any
+column the user selects. <code>ODbRows.GetValue</code> returns an <code>anyvalue</code> so the same
+function can handle several kinds of fields.</p>
+<p>This example builds a row in memory using the <code>db</code> package. (It needs no
+database connection.)</p>
+<pre><code class="language-dq">use db
+use print
+
+func ShowField(rows : ODbRows, field : rostr):
+    var value : anyvalue = rows.GetValue(field)
+    if value.IsNull():
+        PrintLn("{}: &lt;missing&gt;", field)
+    elif value.IsInt():
+        PrintLn("{}: {}", [field, value.AsInt(0)])
+    elif value.IsText():
+        PrintLn("{}: {}", [field, value.AsText("")])
+    elif value.IsBool():
+        PrintLn("{}: {}", [field, value.AsBool(false)])
+    else:
+        PrintLn("{}: &lt;unsupported&gt;", field)
+    endif
+endfunc
+
+func *Main():
+    var rows &lt;- ODbRows()
+    rows.AddField("id", ftInt)
+    rows.AddField("name", ftText)
+    rows.AddField("active", ftBool)
+    rows.AddRow()
+
+    rows.SetValue("id", 42)
+    rows.SetValue("name", "Amy")
+    rows.SetValue("active", false)
+    ShowField(rows, "id")
+    ShowField(rows, "name")
+    ShowField(rows, "active")
+
+    rows.SetNull("active")
+    ShowField(rows, "active")
+endfunc
+</code></pre>
+<pre><code class="language-text">id: 42
+name: Amy
+active: false
+active: &lt;missing&gt;
+</code></pre>
+<p><code>SetValue</code> takes an <code>anyvalue</code> parameter. DQ converts the second argument to an
+<code>anyvalue</code> automatically. The field still has a declared type. For example,
+<code>rows.SetValue("id", "42")</code> raises <code>EDbFieldType</code> because <code>"42"</code> is text.
+Use <code>rows.SetNull("active")</code> to clear the field.</p>
+<h3 id="checking-and-reading-a-value">2.18.2.2 Checking and Reading a Value</h3>
+<p>An <code>Is...</code> method tests the stored kind. An <code>As...</code> method reads the value
+and takes a default to return if the conversion is unavailable. Pass the
+result of the accessor to a formatter. A <code>varargs</code> list cannot contain an
+<code>anyvalue</code> directly.</p>
+<p>In the example, <code>value.AsBool(false)</code> alone would give the same result for a
+stored <code>false</code> and a missing value. Checking <code>IsNull()</code> first preserves the
+distinction. Null also differs from zero, empty text, and a nil pointer.</p>
+<pre><code class="language-dq">var value : anyvalue = 42
+var number : float = value.AsFloat(0) // 42
+value = "42"
+var id : int = value.AsInt(-1)        // -1
+value.SetNull()
+var missing : bool = value.IsNull()   // true
+</code></pre>
+<p>Some accessors accept related kinds. For example, <code>AsFloat</code> accepts integers,
+but <code>AsInt</code> does not parse text. Calling <code>SetNull()</code> on the local copy returned
+by <code>GetValue</code> changes only that copy. To update the row, call a method on
+<code>rows</code>.</p>
+<h3 id="supported-values">2.18.2.3 Supported Values</h3>
+<p>An <code>anyvalue</code> can hold integers, floating-point numbers, booleans, characters,
+text, pointers and null. To store several values, use an array of <code>anyvalue</code>.
+Objects, structures, function references and arrays cannot be
+stored in an <code>anyvalue</code>.</p>
+<h3 id="anyvalue-methods">2.18.2.4 <code>anyvalue</code> Methods</h3>
+<p>Use this table to choose a check or accessor. <code>def</code> means the default value
+to return when the requested conversion is unavailable.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>IsNull()</code> / <code>SetNull()</code></td>
+<td>test or set the null value</td>
+</tr>
+<tr>
+<td><code>IsNumber()</code></td>
+<td>true for integer or floating point values</td>
+</tr>
+<tr>
+<td><code>IsInt()</code> / <code>IsSInt()</code> / <code>IsUint()</code></td>
+<td>test integer kind</td>
+</tr>
+<tr>
+<td><code>AsInt(def)</code> / <code>AsUint(def)</code></td>
+<td>convert integer, float, or character code, otherwise return default</td>
+</tr>
+<tr>
+<td><code>IsChar()</code> / <code>AsChar(def)</code> / <code>SetChar(value)</code></td>
+<td>test, read, or set a byte character</td>
+</tr>
+<tr>
+<td><code>IsWChar()</code> / <code>AsWChar(def)</code> / <code>SetWChar(value)</code></td>
+<td>test, read, or set a Unicode character; setter also accepts <code>char16</code></td>
+</tr>
+<tr>
+<td><code>IsBool()</code> / <code>AsBool(def)</code></td>
+<td>test/read boolean</td>
+</tr>
+<tr>
+<td><code>IsPointer()</code> / <code>AsPointer(def)</code></td>
+<td>test/read pointer</td>
+</tr>
+<tr>
+<td><code>IsFloat()</code> / <code>IsFloat32()</code> / <code>IsFloat64()</code></td>
+<td>test floating point kind</td>
+</tr>
+<tr>
+<td><code>AsFloat(def)</code> / <code>AsFloat32(def)</code> / <code>AsFloat64(def)</code></td>
+<td>convert float or integer</td>
+</tr>
+<tr>
+<td><code>IsText()</code></td>
+<td>true for <code>str</code>, <code>rostr</code>, <code>strslice</code>, or <code>embstr</code> values</td>
+</tr>
+<tr>
+<td><code>IsStr()</code></td>
+<td>true only for dynamic <code>str</code></td>
+</tr>
+<tr>
+<td><code>AsStr(def)</code></td>
+<td>return a dynamic string</td>
+</tr>
+<tr>
+<td><code>AsText(def)</code></td>
+<td>return a text view-style value</td>
+</tr>
+</tbody>
+</table>
+<p><code>AsStrSlice(default)</code> is another name for <code>AsText(default)</code>.</p>
+<h3 id="setters-and-text-views">2.18.2.5 Setters and Text Views</h3>
+<p>In addition to assignment, explicit setters choose what kind of value to store:</p>
+<table>
+<thead>
+<tr>
+<th>Methods</th>
+<th>Stored category</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SetInt(value)</code>, <code>SetUInt(value)</code></td>
+<td>Signed/unsigned integer.</td>
+</tr>
+<tr>
+<td><code>SetBool(value)</code>, <code>SetPointer(value)</code></td>
+<td>Boolean or raw address.</td>
+</tr>
+<tr>
+<td><code>SetFloat(value)</code>, <code>SetFloat32(value)</code>, <code>SetFloat64(value)</code></td>
+<td>Floating-point value.</td>
+</tr>
+<tr>
+<td><code>SetChar(value)</code>, <code>SetWChar(value)</code></td>
+<td>Byte character or Unicode scalar.</td>
+</tr>
+<tr>
+<td><code>SetText(value)</code>, <code>SetEmbStr(value)</code></td>
+<td>Borrowed text representation.</td>
+</tr>
+<tr>
+<td><code>SetStr(value)</code></td>
+<td>Managed dynamic string.</td>
+</tr>
+<tr>
+<td><code>SetNull()</code></td>
+<td>Missing value (null).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="lifetime">2.18.2.6 Lifetime</h3>
+<p><code>ODbRows.SetValue</code> copies text into a managed <code>str</code> so the row can outlive
+the caller’s buffer. When storing text yourself, choose the storage according
+to how long the source will remain valid.</p>
+<p>Storing a managed <code>str</code> keeps its text alive. Storing borrowed text or a pointer
+does not keep the source alive. For example, a slice into a local buffer must
+not be used after that buffer has disappeared, even if stored in an <code>anyvalue</code>.</p>
+<p>To retain text independently of a borrowed source, copy it into managed string
+storage before keeping it:</p>
+<pre><code class="language-dq">var buffer : embstr(32) = "ready"
+var saved : anyvalue
+saved.SetStr(buffer) // stores a managed string copy of the buffer's text
+buffer = "changed"
+// saved.AsStr("") is still "ready"
+</code></pre>
+<p>A view returned by <code>AsText</code> or <code>AsStrSlice</code> is also borrowed. Keep its source
+valid for as long as you use the view.</p>
+<h3 id="comparing-varargs-with-anyvalue-and-anyvalue">2.18.2.7 Comparing <code>varargs</code> with <code>[]anyvalue</code> and <code>[*]anyvalue</code></h3>
+<p>If you know which values to print when you write the call, use <code>varargs</code>.
+What if the user can choose which columns appear in a report?</p>
+<p>You can build the row one column at a time. Keep the column names in one
+array and the values in another. Each <code>names[i]</code> labels the value in
+<code>values[i]</code>.</p>
+<pre><code class="language-dq">use print
+
+func PrintRow(names : []rostr, values : []anyvalue):
+    if names.length &lt;&gt; values.length:
+        raise Exception("Each column needs a name and a value.")
+    endif
+    for i : uint = 0 count values.length:
+        if i &gt; 0 { Print(", "); }
+        if values[i].IsText():
+            Print("{}: {}", [names[i], values[i].AsText("")])
+        elif values[i].IsInt():
+            Print("{}: {}", [names[i], values[i].AsInt(0)])
+        elif values[i].IsFloat():
+            Print("{}: {}", [names[i], values[i].AsFloat(0)])
+        else:
+            raise Exception('Unsupported value type for column "{}".', names[i])
+        endif
+    endfor
+    PrintLn()
+endfunc
+
+func *Main():
+    var names : [*]rostr = ["Name"]
+    var values : [*]anyvalue = ["Amy"]
+    PrintRow(names, values)
+
+    names.Append("balance")
+    values.Append(3.14)
+    PrintRow(names, values)
+
+    PrintRow(['name', 'score', 'bonus'], ['Tim', 1000, 500])
+endfunc
+</code></pre>
+<pre><code class="language-text">Name: Amy
+Name: Amy, balance: 3.14
+name: Tim, score: 1000, bonus: 500
+</code></pre>
+<p>The last call shows how to pass both lists directly constructed by array literals.</p>
+<p>Building an array of <code>anyvalue</code> takes more instructions than preparing a
+<code>varargs</code> list. Each element stores its own type information, and DQ must
+keep track of any managed strings and release them when they are no longer
+needed.</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>When to use it</th>
+<th>Work at runtime</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>varargs</code></td>
+<td>Pass a list written at the call site.</td>
+<td>Supply the values. The compiler has already prepared the type information.</td>
+</tr>
+<tr>
+<td><code>[*]anyvalue</code></td>
+<td>Collect or change values while the program runs.</td>
+<td>Allocate storage on the heap, grow it as needed and manage each element.</td>
+</tr>
+<tr>
+<td><code>[]anyvalue</code></td>
+<td>Pass all or part of an existing array to a function.</td>
+<td>Pass the address and length. The slice itself needs no heap allocation.</td>
+</tr>
+</tbody>
+</table>
+<p><code>varargs</code> cannot be extended or shrunk at runtime, while this is possible with <code>[*]anyvalue</code>.</p>
+<p>You cannot pass <code>[]anyvalue</code> to <code>PrintLn</code> as its <code>varargs</code>. However they behave similarly, there is no
+conversion possibility between these two.</p>
+</article>
+</div>
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+</div>
+</main>
+<footer class="md-footer">
+<div class="md-footer-meta md-typeset">
+<div class="md-footer-meta__inner md-grid">
+<div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" rel="noopener" target="_blank">
+      Material for MkDocs
+    </a>
+</div>
+</div>
+</div>
+</footer>
+</div>
+<div class="md-dialog" data-md-component="dialog">
+<div class="md-dialog__inner md-typeset"></div>
+</div>
+<script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.indexes", "content.code.copy", "search.highlight"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+<script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+</body>
+</html>

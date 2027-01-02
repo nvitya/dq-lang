@@ -1,0 +1,1977 @@
+
+<!DOCTYPE html>
+
+<html class="no-js" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<meta content="Documentation for the DQ programming language, libraries and tools" name="description"/>
+<link href="../190-attributes/" rel="prev"/>
+<link href="../210-modules-and-packages/" rel="next"/>
+<link href="../../assets/images/favicon.png" rel="icon"/>
+<meta content="mkdocs-1.6.1, mkdocs-material-9.7.6" name="generator"/>
+<title>2.20. Compiler Directives - DQ-lang Project</title>
+<link href="../../assets/stylesheets/main.484c7ddc.min.css" rel="stylesheet"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback" rel="stylesheet"/>
+<style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+<script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+<link href="../../pdf/dq-lang-book.pdf" rel="alternate" title="PDF" type="application/pdf"/></head>
+<body dir="ltr">
+<input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
+<input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
+<label class="md-overlay" for="__drawer"></label>
+<div data-md-component="skip">
+<a class="md-skip" href="#compiler-directives">
+          Skip to content
+        </a>
+</div>
+<div data-md-component="announce">
+</div>
+<header class="md-header md-header--shadow" data-md-component="header">
+<nav aria-label="Header" class="md-header__inner md-grid">
+<a aria-label="DQ-lang Project" class="md-header__button md-logo" data-md-component="logo" href="../.." title="DQ-lang Project">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+</a>
+<label class="md-header__button md-icon" for="__drawer">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+</label>
+<div class="md-header__title" data-md-component="header-title">
+<div class="md-header__ellipsis">
+<div class="md-header__topic">
+<span class="md-ellipsis">
+            DQ-lang Project
+          </span>
+</div>
+<div class="md-header__topic" data-md-component="header-topic">
+<span class="md-ellipsis">
+            
+              2.20. Compiler Directives
+            
+          </span>
+</div>
+</div>
+</div>
+<script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+<label class="md-header__button md-icon" for="__search">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+</label>
+<div class="md-search" data-md-component="search" role="dialog">
+<label class="md-search__overlay" for="__search"></label>
+<div class="md-search__inner" role="search">
+<form class="md-search__form" name="search">
+<input aria-label="Search" autocapitalize="off" autocomplete="off" autocorrect="off" class="md-search__input" data-md-component="search-query" name="query" placeholder="Search" required="" spellcheck="false" type="text"/>
+<label class="md-search__icon md-icon" for="__search">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+</label>
+<nav aria-label="Search" class="md-search__options">
+<button aria-label="Clear" class="md-search__icon md-icon" tabindex="-1" title="Clear" type="reset">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+</button>
+</nav>
+</form>
+<div class="md-search__output">
+<div class="md-search__scrollwrap" data-md-scrollfix="" tabindex="0">
+<div class="md-search-result" data-md-component="search-result">
+<div class="md-search-result__meta">
+            Initializing search
+          </div>
+<ol class="md-search-result__list" role="presentation"></ol>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="md-header__source">
+<a class="md-source" data-md-component="source" href="https://github.com/nvitya/dq-lang" title="Go to repository">
+<div class="md-source__icon md-icon">
+<svg viewbox="0 0 448 512" xmlns="http://www.w3.org/2000/svg"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+</div>
+<div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+</div>
+<a class="md-header-nav__button md-icon" href="../../pdf/dq-lang-book.pdf" title="PDF">
+<svg viewbox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+<path d="M128,0c-17.6,0-32,14.4-32,32v448c0,17.6,14.4,32,32,32h320c17.6,0,32-14.4,32-32V128L352,0H128z" fill="#E2E5E7"></path>
+<path d="m384 128h96l-128-128v96c0 17.6 14.4 32 32 32z" fill="#B0B7BD"></path>
+<polygon fill="#CAD1D8" points="480 224 384 128 480 128"></polygon>
+<path d="M416,416c0,8.8-7.2,16-16,16H48c-8.8,0-16-7.2-16-16V256c0-8.8,7.2-16,16-16h352c8.8,0,16,7.2,16,16  V416z" fill="#F15642"></path>
+<g fill="#fff">
+<path d="m101.74 303.15c0-4.224 3.328-8.832 8.688-8.832h29.552c16.64 0 31.616 11.136 31.616 32.48 0 20.224-14.976 31.488-31.616 31.488h-21.36v16.896c0 5.632-3.584 8.816-8.192 8.816-4.224 0-8.688-3.184-8.688-8.816v-72.032zm16.88 7.28v31.872h21.36c8.576 0 15.36-7.568 15.36-15.504 0-8.944-6.784-16.368-15.36-16.368h-21.36z"></path>
+<path d="m196.66 384c-4.224 0-8.832-2.304-8.832-7.92v-72.672c0-4.592 4.608-7.936 8.832-7.936h29.296c58.464 0 57.184 88.528 1.152 88.528h-30.448zm8.064-72.912v57.312h21.232c34.544 0 36.08-57.312 0-57.312h-21.232z"></path>
+<path d="m303.87 312.11v20.336h32.624c4.608 0 9.216 4.608 9.216 9.072 0 4.224-4.608 7.68-9.216 7.68h-32.624v26.864c0 4.48-3.184 7.92-7.664 7.92-5.632 0-9.072-3.44-9.072-7.92v-72.672c0-4.592 3.456-7.936 9.072-7.936h44.912c5.632 0 8.96 3.344 8.96 7.936 0 4.096-3.328 8.704-8.96 8.704h-37.248v0.016z"></path>
+</g>
+<path d="m400 432h-304v16h304c8.8 0 16-7.2 16-16v-16c0 8.8-7.2 16-16 16z" fill="#CAD1D8"></path>
+</svg>
+</a></nav>
+</header>
+<div class="md-container" data-md-component="container">
+<main class="md-main" data-md-component="main">
+<div class="md-main__inner md-grid">
+<div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+<div class="md-sidebar__scrollwrap">
+<div class="md-sidebar__inner">
+<nav aria-label="Navigation" class="md-nav md-nav--primary" data-md-level="0">
+<label class="md-nav__title" for="__drawer">
+<a aria-label="DQ-lang Project" class="md-nav__button md-logo" data-md-component="logo" href="../.." title="DQ-lang Project">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+</a>
+    DQ-lang Project
+  </label>
+<div class="md-nav__source">
+<a class="md-source" data-md-component="source" href="https://github.com/nvitya/dq-lang" title="Go to repository">
+<div class="md-source__icon md-icon">
+<svg viewbox="0 0 448 512" xmlns="http://www.w3.org/2000/svg"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+</div>
+<div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+</div>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_1" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../../010-project/">
+<span class="md-ellipsis">
+    
+  
+    1. DQ-lang Project
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="false" aria-labelledby="__nav_1_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_1">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    1. DQ-lang Project
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../..">
+<span class="md-ellipsis">
+    
+  
+    1.1. DQ-lang Project Introduction
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../010-project/020-features-and-goals/">
+<span class="md-ellipsis">
+    
+  
+    1.2. Features and Design Goals
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../010-project/030-getting-started/">
+<span class="md-ellipsis">
+    
+  
+    1.3. Getting Started
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+<input checked="" class="md-nav__toggle md-toggle" id="__nav_2" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../">
+<span class="md-ellipsis">
+    
+  
+    2. DQ Programming Language
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="true" aria-labelledby="__nav_2_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_2">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    2. DQ Programming Language
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../010-basic-syntax/">
+<span class="md-ellipsis">
+    
+  
+    2.1. Basic Syntax
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../020-basic-types-and-conversions/">
+<span class="md-ellipsis">
+    
+  
+    2.2. Basic Types and Conversions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../030-variables-constants-references-and-scope/">
+<span class="md-ellipsis">
+    
+  
+    2.3. Variables, Constants, References, and Scope
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../040-expressions-and-operators/">
+<span class="md-ellipsis">
+    
+  
+    2.4. Expressions and Operators
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../050-literals-and-integer-promotion/">
+<span class="md-ellipsis">
+    
+  
+    2.5. Literals and Integer Promotion
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../060-statements-and-control-flow/">
+<span class="md-ellipsis">
+    
+  
+    2.6. Statements and Control Flow
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../070-functions/">
+<span class="md-ellipsis">
+    
+  
+    2.7. Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../080-strings-and-characters/">
+<span class="md-ellipsis">
+    
+  
+    2.8. Character and String Types
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../090-string-functions/">
+<span class="md-ellipsis">
+    
+  
+    2.9. String Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../100-text-formatting/">
+<span class="md-ellipsis">
+    
+  
+    2.10. Text Formatting
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../110-arrays-and-slices/">
+<span class="md-ellipsis">
+    
+  
+    2.11. Arrays and Slices
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../120-enumerations/">
+<span class="md-ellipsis">
+    
+  
+    2.12. Enumerations
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../130-structures-and-unions/">
+<span class="md-ellipsis">
+    
+  
+    2.13. Structures and Unions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../140-pointers/">
+<span class="md-ellipsis">
+    
+  
+    2.14. Pointers
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../150-objects-and-properties/">
+<span class="md-ellipsis">
+    
+  
+    2.15. Objects and Properties
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../160-memory-management-and-ownership/">
+<span class="md-ellipsis">
+    
+  
+    2.16. Memory Management and Autofree
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../170-exceptions-and-error-handling/">
+<span class="md-ellipsis">
+    
+  
+    2.17. Exceptions and Error Handling
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../180-varargs-and-anyvalue/">
+<span class="md-ellipsis">
+    
+  
+    2.18. varargs and anyvalue
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../190-attributes/">
+<span class="md-ellipsis">
+    
+  
+    2.19. Attributes
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item md-nav__item--active">
+<input class="md-nav__toggle md-toggle" id="__toc" type="checkbox"/>
+<label class="md-nav__link md-nav__link--active" for="__toc">
+<span class="md-ellipsis">
+    
+  
+    2.20. Compiler Directives
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<a class="md-nav__link md-nav__link--active" href="./">
+<span class="md-ellipsis">
+    
+  
+    2.20. Compiler Directives
+  
+
+    
+  </span>
+</a>
+<nav aria-label="Table of contents" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#directive-forms">
+<span class="md-ellipsis">
+      
+        2.20.1 Directive Forms
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#checking-visible-names-with-ifdef">
+<span class="md-ellipsis">
+      
+        2.20.2 Checking Visible Names with #ifdef
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#define-and-const">
+<span class="md-ellipsis">
+      
+        2.20.3 #define and const
+      
+    </span>
+</a>
+<nav aria-label="2.20.3 #define and const" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#main-differences-between-define-and-const">
+<span class="md-ellipsis">
+      
+        2.20.3.1 Main Differences Between #define and const
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#define-syntax-examples">
+<span class="md-ellipsis">
+      
+        2.20.3.2 #define Syntax Examples
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#external-defines">
+<span class="md-ellipsis">
+      
+        2.20.4 External Defines
+      
+    </span>
+</a>
+<nav aria-label="2.20.4 External Defines" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#target-and-feature-definitions">
+<span class="md-ellipsis">
+      
+        2.20.4.1 Target and Feature Definitions
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#definitions-and-namespaces">
+<span class="md-ellipsis">
+      
+        2.20.5 Definitions and Namespaces
+      
+    </span>
+</a>
+<nav aria-label="2.20.5 Definitions and Namespaces" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#reading-a-setting-inside-an-object-method">
+<span class="md-ellipsis">
+      
+        2.20.5.1 Reading a Setting Inside an Object Method
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#when-two-names-match">
+<span class="md-ellipsis">
+      
+        2.20.5.2 When Two Names Match
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#conditional-compilation">
+<span class="md-ellipsis">
+      
+        2.20.6 Conditional Compilation
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#compile-time-messages">
+<span class="md-ellipsis">
+      
+        2.20.7 Compile-Time Messages
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#include">
+<span class="md-ellipsis">
+      
+        2.20.8 Include
+      
+    </span>
+</a>
+<nav aria-label="2.20.8 Include" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#include-once-fragments">
+<span class="md-ellipsis">
+      
+        2.20.8.1 Include-Once Fragments
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#separate-header-files">
+<span class="md-ellipsis">
+      
+        2.20.8.2 Separate Header Files
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#include-dependencies">
+<span class="md-ellipsis">
+      
+        2.20.9 Include Dependencies
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#link-libraries">
+<span class="md-ellipsis">
+      
+        2.20.10 Link Libraries
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#existence-tests-and-defined">
+<span class="md-ellipsis">
+      
+        2.20.11 Existence Tests and Defined
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#optional-constants">
+<span class="md-ellipsis">
+      
+        2.20.12 Optional Constants
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../210-modules-and-packages/">
+<span class="md-ellipsis">
+    
+  
+    2.21. Modules and Packages
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../220-c-interoperability/">
+<span class="md-ellipsis">
+    
+  
+    2.22. C Interoperability
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../230-assembly-functions/">
+<span class="md-ellipsis">
+    
+  
+    2.23. Assembly Functions
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_3" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../../030-compiler/">
+<span class="md-ellipsis">
+    
+  
+    3. DQ Compiler and Tools
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="false" aria-labelledby="__nav_3_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_3">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    3. DQ Compiler and Tools
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/010-compiler-and-tool-overview/">
+<span class="md-ellipsis">
+    
+  
+    3.1. Compiler and Tool Overview
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/015-runtime-and-program-execution/">
+<span class="md-ellipsis">
+    
+  
+    3.2. Runtime and Program Execution
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/020-linux-development-environment/">
+<span class="md-ellipsis">
+    
+  
+    3.3. Linux Development Environment
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/030-windows-development-environment/">
+<span class="md-ellipsis">
+    
+  
+    3.4. Windows Development Environment
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/040-compiler-usage-and-options/">
+<span class="md-ellipsis">
+    
+  
+    3.5. Compiler Usage and Options
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/050-project-files/">
+<span class="md-ellipsis">
+    
+  
+    3.6. Project Files
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/055-package-manager/">
+<span class="md-ellipsis">
+    
+  
+    3.7. Package Manager
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/060-build-process-and-module-artifacts/">
+<span class="md-ellipsis">
+    
+  
+    3.8. Build Process and Module Artifacts
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/070-targets-and-cross-compilation/">
+<span class="md-ellipsis">
+    
+  
+    3.9. Targets and Cross-Compilation
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../030-compiler/080-vscode-setup-and-debugging/">
+<span class="md-ellipsis">
+    
+  
+    3.10. VSCode Setup and Debugging
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_4" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../../040-packages/">
+<span class="md-ellipsis">
+    
+  
+    4. Standard Packages
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="false" aria-labelledby="__nav_4_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_4">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    4. Standard Packages
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/010-library-overview-and-sys/">
+<span class="md-ellipsis">
+    
+  
+    4.1. Library Overview
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/015-sys/">
+<span class="md-ellipsis">
+    
+  
+    4.2. sys
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/020-print/">
+<span class="md-ellipsis">
+    
+  
+    4.3. print
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/040-file/">
+<span class="md-ellipsis">
+    
+  
+    4.4. file
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/050-json/">
+<span class="md-ellipsis">
+    
+  
+    4.5. json
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/060-threads/">
+<span class="md-ellipsis">
+    
+  
+    4.6. threads
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/065-time/">
+<span class="md-ellipsis">
+    
+  
+    4.7. time
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/070-nanonet/">
+<span class="md-ellipsis">
+    
+  
+    4.8. nanonet
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/075-shell/">
+<span class="md-ellipsis">
+    
+  
+    4.9. shell
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../040-packages/080-additional-standard-packages/">
+<span class="md-ellipsis">
+    
+  
+    4.10. Additional Standard Packages
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_5" type="checkbox"/>
+<div class="md-nav__link md-nav__container">
+<a class="md-nav__link" href="../../050-github-projects/">
+<span class="md-ellipsis">
+    
+  
+    5. DQ Projects on GitHub
+  
+
+    
+  </span>
+</a>
+<label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+<span class="md-nav__icon md-icon"></span>
+</label>
+</div>
+<nav aria-expanded="false" aria-labelledby="__nav_5_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_5">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    5. DQ Projects on GitHub
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../050-github-projects/010-libraries/">
+<span class="md-ellipsis">
+    
+  
+    5.1. Libraries
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../050-github-projects/020-tools-and-applications/">
+<span class="md-ellipsis">
+    
+  
+    5.2. Tools and Applications
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_6" type="checkbox"/>
+<label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+<span class="md-ellipsis">
+    
+  
+    6. Appendices
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_6_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_6">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    6. Appendices
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/010-example-programs/">
+<span class="md-ellipsis">
+    
+  
+    6.1. Example Programs
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/020-building-the-compiler-from-source/">
+<span class="md-ellipsis">
+    
+  
+    6.2. Building the Compiler from Source
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/030-contributor-and-implementation-notes/">
+<span class="md-ellipsis">
+    
+  
+    6.3. Contributor and Implementation Notes
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/031-module-and-interface-internals/">
+<span class="md-ellipsis">
+    
+  
+    6.4. Module and Interface Internals
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/032-exceptions-and-backtraces/">
+<span class="md-ellipsis">
+    
+  
+    6.5. Exceptions and Backtraces
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/033-release-and-cross-builds/">
+<span class="md-ellipsis">
+    
+  
+    6.6. Release and Cross-Build Notes
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/040-glossary-and-index/">
+<span class="md-ellipsis">
+    
+  
+    6.7. Glossary and Index
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../090-appendices/050-documentation-coverage/">
+<span class="md-ellipsis">
+    
+  
+    6.8. Documentation Coverage
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+</ul>
+</nav>
+</div>
+</div>
+</div>
+<div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+<div class="md-sidebar__scrollwrap">
+<div class="md-sidebar__inner">
+<nav aria-label="Table of contents" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#directive-forms">
+<span class="md-ellipsis">
+      
+        2.20.1 Directive Forms
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#checking-visible-names-with-ifdef">
+<span class="md-ellipsis">
+      
+        2.20.2 Checking Visible Names with #ifdef
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#define-and-const">
+<span class="md-ellipsis">
+      
+        2.20.3 #define and const
+      
+    </span>
+</a>
+<nav aria-label="2.20.3 #define and const" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#main-differences-between-define-and-const">
+<span class="md-ellipsis">
+      
+        2.20.3.1 Main Differences Between #define and const
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#define-syntax-examples">
+<span class="md-ellipsis">
+      
+        2.20.3.2 #define Syntax Examples
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#external-defines">
+<span class="md-ellipsis">
+      
+        2.20.4 External Defines
+      
+    </span>
+</a>
+<nav aria-label="2.20.4 External Defines" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#target-and-feature-definitions">
+<span class="md-ellipsis">
+      
+        2.20.4.1 Target and Feature Definitions
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#definitions-and-namespaces">
+<span class="md-ellipsis">
+      
+        2.20.5 Definitions and Namespaces
+      
+    </span>
+</a>
+<nav aria-label="2.20.5 Definitions and Namespaces" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#reading-a-setting-inside-an-object-method">
+<span class="md-ellipsis">
+      
+        2.20.5.1 Reading a Setting Inside an Object Method
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#when-two-names-match">
+<span class="md-ellipsis">
+      
+        2.20.5.2 When Two Names Match
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#conditional-compilation">
+<span class="md-ellipsis">
+      
+        2.20.6 Conditional Compilation
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#compile-time-messages">
+<span class="md-ellipsis">
+      
+        2.20.7 Compile-Time Messages
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#include">
+<span class="md-ellipsis">
+      
+        2.20.8 Include
+      
+    </span>
+</a>
+<nav aria-label="2.20.8 Include" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#include-once-fragments">
+<span class="md-ellipsis">
+      
+        2.20.8.1 Include-Once Fragments
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#separate-header-files">
+<span class="md-ellipsis">
+      
+        2.20.8.2 Separate Header Files
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#include-dependencies">
+<span class="md-ellipsis">
+      
+        2.20.9 Include Dependencies
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#link-libraries">
+<span class="md-ellipsis">
+      
+        2.20.10 Link Libraries
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#existence-tests-and-defined">
+<span class="md-ellipsis">
+      
+        2.20.11 Existence Tests and Defined
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#optional-constants">
+<span class="md-ellipsis">
+      
+        2.20.12 Optional Constants
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</div>
+</div>
+</div>
+<div class="md-content" data-md-component="content">
+<article class="md-content__inner md-typeset">
+<h1 id="compiler-directives">2.20. Compiler Directives</h1>
+<p>DQ's <strong>compiler directives</strong> give you powerful control over conditional
+compilation. You can select code for a target platform, enable optional
+features, and reject unsupported configurations at compile time. Directives
+also let you include shared source files and link external libraries.</p>
+<p>For example, you can build firmware for a Pro board and a Lite board from
+the same source files. Use a separate
+<a href="../../030-compiler/050-project-files/#defines">project file</a> for each build.
+All three projects below use <code>main.dq</code>. The two Lite projects select the
+same board, but only the debug build enables logging.</p>
+<pre><code class="language-text">// pro.dqproj
+main = 'main.dq'
+define BOARD_PRO
+</code></pre>
+<pre><code class="language-text">// lite.dqproj
+main = 'main.dq'
+define BOARD_LITE
+</code></pre>
+<pre><code class="language-text">// lite_debug.dqproj
+main = 'main.dq'
+define BOARD_LITE
+define LOGGING
+</code></pre>
+<p>Put the settings for both boards in <code>settings.dqi</code> at the package root.
+The compiler selects the board name and buffer size using <code>#ifdef</code> and
+<code>#elifdef</code>. If neither board is defined, <code>#error</code> stops compilation.</p>
+<pre><code class="language-dq">// settings.dqi
+#ifdef BOARD_PRO
+    #ifndef LOGGING
+        #define LOGGING
+    #endif
+    const BOARD_NAME      : rostr = "Pro Board"
+    const LOG_BUFFER_SIZE : uint = 1024
+#elifdef BOARD_LITE
+    const BOARD_NAME      : rostr = "Lite Board"
+    const LOG_BUFFER_SIZE : uint = 256
+#else
+    #error "Define BOARD_PRO or BOARD_LITE in the project file"
+#endif
+</code></pre>
+<p>The Pro board enables logging by default. The <code>#ifndef LOGGING</code> check
+preserves any value supplied by the project file, so you can turn logging
+off for Pro with <code>define LOGGING = false</code>. The Lite board leaves the choice
+entirely to the project file.</p>
+<p>In <code>main.dq</code>, use <code>^/</code> to include the settings from the package root.</p>
+<pre><code class="language-dq">// main.dq
+use print
+
+#include "^/settings.dqi"
+
+func InitLogBuffer(size : uint):
+    #if FirstBool(LOGGING, false)
+        PrintLn("Initializing log buffer, size = {}", [size])
+    #endif
+    // Initialize the log buffer here.
+endfunc
+
+func *Main():
+    #if FirstBool(LOGGING, false)
+        PrintLn("Board name: {}", [BOARD_NAME])
+    #endif
+    InitLogBuffer(LOG_BUFFER_SIZE)
+endfunc
+</code></pre>
+<p><code>FirstBool(LOGGING, false)</code> uses the value of <code>LOGGING</code> when defined and
+falls back to <code>false</code> otherwise. All three builds call <code>InitLogBuffer</code>.
+Only builds with logging enabled print the board name and buffer size.</p>
+<table>
+<thead>
+<tr>
+<th>Project file</th>
+<th>Board name</th>
+<th style="text-align: right;">Buffer size</th>
+<th>Logging</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pro.dqproj</code></td>
+<td>Pro Board</td>
+<td style="text-align: right;">1024</td>
+<td>Enabled by default in <code>settings.dqi</code></td>
+</tr>
+<tr>
+<td><code>lite.dqproj</code></td>
+<td>Lite Board</td>
+<td style="text-align: right;">256</td>
+<td>Disabled because <code>LOGGING</code> is undefined</td>
+</tr>
+<tr>
+<td><code>lite_debug.dqproj</code></td>
+<td>Lite Board</td>
+<td style="text-align: right;">256</td>
+<td>Enabled by <code>define LOGGING</code> in the project file</td>
+</tr>
+</tbody>
+</table>
+<h2 id="directive-forms">2.20.1 Directive Forms</h2>
+<p>An ordinary directive starts with <code>#</code> and ends at the physical line ending.
+Use <code>#{...}</code> to embed a directive inside a source line or to span multiple
+lines. The closing <code>}</code> ends the directive.</p>
+<pre><code class="language-dq">#define FAST
+var value : int = #{ifdef FAST} 1 #{else} 2 #{endif}
+
+#{if Defined(MCU_STM32G474) or Defined(MCU_STM32G473)
+     or Defined(MCU_STM32G474RE)
+}
+    const HAS_G4 : bool = true
+#endif
+</code></pre>
+<p>Directives accept <code>//</code> and <code>/* ... */</code> comments. A line comment does not extend
+a directive onto the next line.</p>
+<h2 id="checking-visible-names-with-ifdef">2.20.2 Checking Visible Names with <code>#ifdef</code></h2>
+<p>In C++, <code>#ifdef</code> can check only symbols defined with <code>#define</code>.
+In DQ <code>#ifdef</code> (and generally <code>#if...</code>) can test
+<strong>any name visible at that point in the program</strong>, including a local
+variable, a parameter, a constant, a function, or a type.</p>
+<pre><code class="language-dq">use print
+
+func *Main():
+    var x : int = 0
+    #ifdef x
+        PrintLn('variable x is defined.')
+    #endif
+endfunc
+</code></pre>
+<p>This prints <code>variable x is defined.</code> The declaration of <code>x</code> is enough for
+<code>#ifdef x</code> to succeed. Its value has no effect on the test. Move the
+declaration below <code>#endif</code> and the compiler leaves out the print statement.</p>
+<h2 id="define-and-const">2.20.3 <code>#define</code> and <code>const</code></h2>
+<p>Both <code>#define</code> and <code>const</code> give a name to a compile-time constant. You can use
+either kind of constant in compiler directives and ordinary DQ expressions.</p>
+<pre><code class="language-dq">#define HAS_SDRAM : bool = true
+const   HAS_RTC   : bool = false
+</code></pre>
+<p>For example, a startup function can use these constants to select which
+hardware to initialize.</p>
+<pre><code class="language-dq">#if HAS_SDRAM
+    InitSdram()
+#endif
+#if HAS_RTC
+    InitRtc()
+#endif
+
+if HAS_SDRAM:
+    TestSdram()
+endif
+</code></pre>
+<p>The compiler includes the call to <code>InitSdram()</code>. Since <code>HAS_RTC</code> is
+<code>false</code>, it skips the call to <code>InitRtc()</code> before parsing it. The program
+can therefore compile even if <code>InitRtc</code> is missing. Using <code>#ifdef HAS_RTC</code>
+would include the call because the constant exists.</p>
+<p>The ordinary <code>if</code> around <code>TestSdram()</code> works differently. Even if you set
+<code>HAS_SDRAM</code> to <code>false</code>, the compiler still checks the body, so <code>TestSdram</code>
+must be declared.</p>
+<p>Use <code>const</code> for ordinary program constants. The name belongs to the scope
+where you declare it, such as a module or a function block.</p>
+<h3 id="main-differences-between-define-and-const">2.20.3.1 Main Differences Between <code>#define</code> and <code>const</code></h3>
+<ul>
+<li><code>#define</code> has a shortened syntax: <code>#define SYMBOL</code>,<br/> which equals to: <code>#define SYMBOL : bool = true</code></li>
+<li><code>#define</code> places the symbol into the namespace <code>@def</code> (<code>const</code> puts the symbol into the actual module). This makes all <code>#define</code> symbols available in object method scopes without <code>@def.</code> (or <code>@.</code>) prefix.</li>
+<li><code>#define</code> symbols can be provided externally from project files or compiler command line</li>
+<li>At <code>#define</code> the type notation can be omitted so the type will be inferred from the value expression</li>
+</ul>
+<p>It is recommended to use <code>#define</code> only for configuration settings and
+feature flags.</p>
+<h3 id="define-syntax-examples">2.20.3.2 <code>#define</code> Syntax Examples</h3>
+<pre><code class="language-dq">#define LOGGING
+#define BUFFER_SIZE = 256
+#define DOUBLE_BUFFER_SIZE = BUFFER_SIZE * 2
+#define BOARD_NAME : rostr = "FluxCap-Lite"
+#define MCU_RK3506 : bool = false
+#define EXTERNAL_XTAL_HZ : uint = 24000000
+</code></pre>
+<ul>
+<li><code>#define NAME</code> is shorthand for <code>#define NAME : bool = true</code>.</li>
+<li><code>#define NAME = expression</code> infers the type from the constant expression.</li>
+<li><code>#define NAME : Type = expression</code> follows the same type and conversion
+  rules as a typed <code>const</code> declaration.</li>
+</ul>
+<p>For example, <code>#define BUFFER_SIZE = 256</code> infers the type. The equivalent
+<code>const</code> declaration for this integer literal needs a type, as in
+<code>const BUFFER_SIZE : int = 256</code>. Types and names in the initializer follow
+the usual scope rules. A definition can use earlier definitions, as
+<code>DOUBLE_BUFFER_SIZE</code> does above.</p>
+<h2 id="external-defines">2.20.4 External Defines</h2>
+<p>Use <code>define</code> without the <code>#</code> in a
+<a href="../../030-compiler/050-project-files/#defines">project file</a> to supply a
+setting to every module in the build.</p>
+<pre><code class="language-text">// board_24MHz.dqproj
+main = 'main.dq'
+define BOARD_PRO
+define XTAL_SPEED_HZ = 24000000
+</code></pre>
+<p>Compiler options such as <code>-DLOGGING</code> or <code>-DBUFFER_SIZE=512</code> also supply
+definitions.</p>
+<p>The compiler provides additional <code>#define</code>-s for the selected target
+and enabled features.</p>
+<h3 id="target-and-feature-definitions">2.20.4.1 Target and Feature Definitions</h3>
+<p>The compiler supplies the following names for the selected target and
+enabled features.</p>
+<table>
+<thead>
+<tr>
+<th>Definition</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LINUX</code>, <code>WINDOWS</code>, <code>WASI</code>, <code>BARE</code></td>
+<td>Selected operating system or runtime environment.</td>
+</tr>
+<tr>
+<td><code>X86_FAMILY</code>, <code>X86</code>, <code>X64</code></td>
+<td>All x86 targets, 32-bit x86, and 64-bit x86, respectively.</td>
+</tr>
+<tr>
+<td><code>ARM</code>, <code>ARM_M</code>, <code>ARM_A</code>, <code>ARMHF</code></td>
+<td>32-bit Arm, M-profile, A-profile, and the Arm hard-float ABI, respectively.</td>
+</tr>
+<tr>
+<td><code>ARM64</code>, <code>AARCH64</code></td>
+<td>Both names are defined for AArch64 targets.</td>
+</tr>
+<tr>
+<td><code>RISCV</code>, <code>RV32</code>, <code>RV64</code></td>
+<td>All RISC-V targets, 32-bit RISC-V, and 64-bit RISC-V, respectively.</td>
+</tr>
+<tr>
+<td><code>WASM</code></td>
+<td>WebAssembly target.</td>
+</tr>
+<tr>
+<td><code>TARGET_32BIT</code>, <code>TARGET_64BIT</code></td>
+<td>Effective pointer width.</td>
+</tr>
+<tr>
+<td><code>PTRSIZE</code></td>
+<td>Pointer size in bytes.</td>
+</tr>
+<tr>
+<td><code>EXCEPTIONS</code></td>
+<td>DQ exception support is enabled.</td>
+</tr>
+<tr>
+<td><code>DYNSTRINGS</code></td>
+<td>Heap-backed dynamic strings are enabled.</td>
+</tr>
+<tr>
+<td><code>HARDFLOAT</code></td>
+<td>Hardware floating-point instructions are supported (32-bit or 64-bit).</td>
+</tr>
+<tr>
+<td><code>HARDFLOAT32</code></td>
+<td>Hardware 32-bit (<code>float32</code>) floating-point support is available.</td>
+</tr>
+<tr>
+<td><code>HARDFLOAT64</code></td>
+<td>Hardware 64-bit (<code>float64</code>) floating-point support is available.</td>
+</tr>
+</tbody>
+</table>
+<p>Disabled features are normally absent. For example, use <code>#ifdef EXCEPTIONS</code>
+to check whether the build supports exceptions.</p>
+<h2 id="definitions-and-namespaces">2.20.5 Definitions and Namespaces</h2>
+<p>DQ keeps compiler definitions in a namespace called <code>@def</code>. You can usually
+write the short name, such as <code>BUFFER_SIZE</code>, even inside an object method.</p>
+<h3 id="reading-a-setting-inside-an-object-method">2.20.5.1 Reading a Setting Inside an Object Method</h3>
+<p>An object method can read compiler definitions without a method-local
+<code>use</code>. This works for settings from a project file, names introduced by
+<code>#define</code>, and target definitions such as <code>PTRSIZE</code>.</p>
+<pre><code class="language-dq">use print
+
+#define BUFFER_SIZE = 256
+const DEFAULT_BUFFER_SIZE : int = 64
+
+object OLogger:
+    func BufferSize() -&gt; int:
+        return FirstInt(BUFFER_SIZE, @.DEFAULT_BUFFER_SIZE)
+    endfunc
+endobject
+
+func *Main():
+    var logger &lt;- OLogger()
+    PrintLn("{}", [logger.BufferSize()])
+endfunc
+</code></pre>
+<p>The method can read <code>BUFFER_SIZE</code> directly because it comes from <code>#define</code>.
+<code>DEFAULT_BUFFER_SIZE</code> is an ordinary <code>const</code> declared outside the object.
+Without a method-local <code>use</code>, the method needs the <code>@.</code> prefix to access
+that constant in the current module.</p>
+<p>This prints <code>256</code>. Remove the <code>#define</code> and <code>FirstInt</code> returns the default
+size of <code>64</code>.</p>
+<h3 id="when-two-names-match">2.20.5.2 When Two Names Match</h3>
+<p>DQ checks compiler definitions last. Inside a method, local variables,
+parameters, object members, and names made visible by a method-local
+<a href="../150-objects-and-properties/#method-local-use"><code>use</code></a> take precedence.
+Write <code>@def.BUFFER_SIZE</code> to select the definition explicitly.</p>
+<p>The same rule applies when an ordinary function can see a module constant
+with the same name.</p>
+<pre><code class="language-dq">use print
+
+const BUFFER_SIZE : int = 64
+#define BUFFER_SIZE = 256  // possible, but name shadowing warning issued
+
+func *Main():
+    PrintLn("Module buffer size = {}", [BUFFER_SIZE])
+    PrintLn("Default buffer size = {}", [@def.BUFFER_SIZE])
+endfunc
+</code></pre>
+<p>The first line prints <code>64</code> because <code>BUFFER_SIZE</code> refers to the module
+constant. The second prints <code>256</code> because <code>@def.BUFFER_SIZE</code> explicitly
+selects the value from <code>#define</code>.</p>
+<p>Where you define a setting determines who can use it.</p>
+<ul>
+<li>In the project file, <code>define</code> makes the setting available to every module.</li>
+<li>Before <code>implementation</code>, <code>#define</code> shares the setting with modules that
+  import yours.</li>
+<li>After <code>implementation</code>, <code>#define</code> keeps the setting private to your module.</li>
+</ul>
+<h2 id="conditional-compilation">2.20.6 Conditional Compilation</h2>
+<p><code>#if</code> tests a constant boolean expression. <code>#ifdef</code> tests whether a name exists.
+The compiler selects the first matching branch. Use <code>#else</code> as a fallback
+and <code>#endif</code> to close the group.</p>
+<pre><code class="language-dq">use print
+
+func *Main():
+    #ifdef WINDOWS
+        PrintLn("Running on Windows")
+    #elifdef LINUX
+        PrintLn("Running on Linux")
+    #else
+        PrintLn("Running on another platform")
+    #endif
+endfunc
+</code></pre>
+<p>The compiler parses only the selected branch, so other branches can contain
+declarations or assembly instructions specific to another platform.
+Even in a skipped branch, each nested <code>#if</code>, <code>#ifdef</code>, or <code>#ifndef</code> must
+have its own matching <code>#endif</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Directive</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>#if expression</code></td>
+<td>Select the branch if the constant boolean expression is true.</td>
+</tr>
+<tr>
+<td><code>#ifdef name</code></td>
+<td>Select the branch if the name is visible.</td>
+</tr>
+<tr>
+<td><code>#ifndef name</code></td>
+<td>Select the branch if the name is absent.</td>
+</tr>
+<tr>
+<td><code>#elif expression</code></td>
+<td>Test another condition if no earlier branch was selected.</td>
+</tr>
+<tr>
+<td><code>#elifdef name</code></td>
+<td>If no earlier branch matched, test whether the name is visible.</td>
+</tr>
+<tr>
+<td><code>#elifndef name</code></td>
+<td>If no earlier branch matched, test whether the name is absent.</td>
+</tr>
+<tr>
+<td><code>#else</code></td>
+<td>Select the branch if no earlier branch was selected.</td>
+</tr>
+<tr>
+<td><code>#endif</code></td>
+<td>Close the conditional group.</td>
+</tr>
+</tbody>
+</table>
+<p>Use <code>#if</code> to compare values, for example to check an API version.</p>
+<pre><code class="language-dq">const API_LEVEL : uint = 4
+
+#if API_LEVEL &gt;= 3
+    const HAS_NEW_API : bool = true
+#else
+    const HAS_NEW_API : bool = false
+#endif
+</code></pre>
+<p>The <code>#if</code> condition must be a compile-time <code>bool</code> and can use only <strong>constants</strong> already
+visible at that point. Variables, whose value is known only at runtime, cannot be used
+at <code>#if</code> conditions.</p>
+<h2 id="compile-time-messages">2.20.7 Compile-Time Messages</h2>
+<p><code>#error "message"</code> emits an error and causes compilation to fail.
+<code>#warning "message"</code> emits a warning and allows compilation to continue.
+Their diagnostic identifiers are <code>CDirError</code> and <code>CDirWarning</code>, respectively.</p>
+<p>Messages support the same escapes, constant interpolations, and format
+specifications as ordinary string literals.</p>
+<pre><code class="language-dq">#define API_LEVEL = 2
+
+#if API_LEVEL &lt; 3
+    #error "API level \{API_LEVEL} is too old. Level 3 is required."
+#endif
+
+#warning "Building with API level \{API_LEVEL:04X}"
+</code></pre>
+<p>With <code>API_LEVEL</code> set to 2, the compiler reports the error and formats the
+level as <code>0002</code> in the warning. Set it to 3 and only the warning remains.
+The compiler skips messages in inactive branches. You can also write a
+message inline, for example <code>#{warning "message"}</code>.</p>
+<h2 id="include">2.20.8 Include</h2>
+<p><code>#include</code> inserts a source fragment at the directive's location.</p>
+<pre><code class="language-dq">#include "./shared.dqi"
+</code></pre>
+<p>Single quotes are also accepted. For a module with its own public interface
+and namespace, use <a href="../210-modules-and-packages/"><code>use</code></a>.</p>
+<p>You can build an include path by interpolating constants already visible
+at the directive.</p>
+<pre><code class="language-dq">const PLATFORM_INC : rostr = "./platform/config.dqi"
+#include "\{PLATFORM_INC}"
+</code></pre>
+<p>Interpolation is evaluated before resolving the path. Runtime values cannot select
+an include, and includes in inactive conditional branches are not evaluated.</p>
+<p>Keep the filename extension and specify where to look for the file.
+The compiler rejects a bare filename such as <code>"config.dqi"</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Include path</th>
+<th>Where the compiler looks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"./config.dqi"</code></td>
+<td>In the directory of the file containing the directive.</td>
+</tr>
+<tr>
+<td><code>"../config.dqi"</code></td>
+<td>In that directory's parent.</td>
+</tr>
+<tr>
+<td><code>"^/config.dqi"</code></td>
+<td>At the root of the package containing that file.</td>
+</tr>
+<tr>
+<td><code>"platform/config.dqi"</code></td>
+<td>At the root of the selected <code>platform</code> package.</td>
+</tr>
+</tbody>
+</table>
+<p>Paths starting with <code>./</code>, <code>../</code>, or <code>^/</code> must stay inside the current package.
+For another package, use a package-qualified path. The compiler selects the
+highest-priority package first. If the file is missing there, lookup fails
+without searching other versions of the package or the current directory.</p>
+<p>Package-qualified includes use the same search paths (<code>pkg_path</code> or
+<code>--pkg_path</code>) and direct mappings (<code>pkg</code> or <code>--pkg</code>) as <code>use</code>. For example,
+with <code>pkg_path = './packages'</code>, <code>#include "platform/config.dqi"</code> selects
+<code>packages/platform/config.dqi</code> relative to the project directory. Inside
+that fragment, <code>^/</code> refers to the <code>platform</code> package root. After the include,
+<code>^/</code> again refers to the original package root.</p>
+<h3 id="include-once-fragments">2.20.8.1 Include-Once Fragments</h3>
+<p>Put <code>#include_once</code> at the start of an included fragment when it should be
+processed only once. Later inclusions skip the rest of that file. This is
+separate from <code>use</code>, which already imports a module as one shared instance.
+For example, save this fragment as <code>shared.dqi</code> beside your main file.</p>
+<pre><code class="language-dq">#include_once
+const MAX_ITEMS : int = 16
+</code></pre>
+<p>The main file can include it more than once, directly or through other
+fragments, without declaring <code>MAX_ITEMS</code> twice. Included declarations appear
+in the scope where the include occurs. The fragment has no separate namespace.</p>
+<h3 id="separate-header-files">2.20.8.2 Separate Header Files</h3>
+<p>A module can keep its public declarations in a <code>.dqh</code> file with the same base
+name. In <code>file.dq</code>, the following directive includes <code>file.dqh</code>.</p>
+<pre><code class="language-dq">#include header
+</code></pre>
+<p>Use it before <code>implementation</code>. It cannot be used from inside a <code>.dqh</code> file.</p>
+<h2 id="include-dependencies">2.20.9 Include Dependencies</h2>
+<p>The compiler automatically tracks files included before <code>implementation</code>,
+including nested includes and the module's <code>.dqh</code> header. Changing one of
+these files invalidates the module's cached build. The compiler skips
+includes in inactive branches and records no dependency on them.</p>
+<p>For files included after <code>implementation</code>, declare each dependency with
+<code>#srcdep</code> before <code>implementation</code>.</p>
+<pre><code class="language-dq">#srcdep "./somefunc_impl.dqi"
+
+func Calculate(value : int) -&gt; int ..
+
+implementation
+
+#include "./somefunc_impl.dqi"
+</code></pre>
+<p>Here <code>somefunc_impl.dqi</code> contains the body of <code>Calculate</code>. <code>#include</code> inserts
+that body where it belongs, while the earlier <code>#srcdep</code> tells the build system
+that a change to the fragment can require recompiling the module.</p>
+<p><code>#srcdep</code> uses the same path lookup as <code>#include</code>. It records only the named
+file, without parsing its contents. If that file includes other fragments,
+add a separate <code>#srcdep</code> for each one.</p>
+<p>For build-option precedence and library search paths, see
+<a href="../../030-compiler/040-compiler-usage-and-options/">Compiler Usage and Options</a>
+and <a href="../../030-compiler/050-project-files/">Project Files</a>.</p>
+<h2 id="link-libraries">2.20.10 Link Libraries</h2>
+<p><code>#linklib</code> asks the linker to use an external library. This example links
+zlib and declares the function that returns its version string.</p>
+<pre><code class="language-dq">#linklib('z')
+
+func zlibVersion() -&gt; ^char [[external]] ..
+</code></pre>
+<p>The library must be installed and available to the target's linker. See
+<a href="../220-c-interoperability/#linking-and-native-ownership">C Interoperability</a>
+for the full example and setup links.</p>
+<h2 id="existence-tests-and-defined">2.20.11 Existence Tests and <code>Defined</code></h2>
+<p><code>Defined(NAME)</code> performs the same existence test as <code>#ifdef NAME</code> and
+returns a compile-time <code>bool</code>. You can store the result in a constant
+or combine several tests in one expression.</p>
+<pre><code class="language-dq">#define LOGGING = false
+
+const HAS_SETTING : bool = Defined(LOGGING)          // true
+const LOG_ENABLED : bool = FirstBool(LOGGING, false) // false
+</code></pre>
+<p>A name exists even when its value is <code>false</code> or zero. Remove the definition
+above and both constants become <code>false</code>. Use <code>FirstBool</code> to read an optional
+setting safely. In <code>Defined(LOGGING) and LOGGING</code>, the compiler still has
+to resolve the second <code>LOGGING</code> even when the first test is false.</p>
+<p>Use a qualified name to restrict the search. For example, <code>Defined(@def.FEATURE)</code>
+checks the definitions namespace, <code>Defined(@.MODULE_VALUE)</code> checks the current
+module, and <code>Defined(@config.PUBLIC_VALUE)</code> checks the <code>config</code> namespace.
+Inside a method, existence tests can find accessible object members and
+preprocessor definitions even without a method-local <code>use</code>.</p>
+<p>You may test whether an uninitialized local exists without reading it. This
+does not permit you to read the variable before assigning a value.</p>
+<h2 id="optional-constants">2.20.12 Optional Constants</h2>
+<p><code>FirstInt</code>, <code>FirstUint</code>, <code>FirstFloat</code>, and <code>FirstBool</code> select the first
+available constant from a list of optional names. The last argument supplies
+a required fallback value.</p>
+<pre><code class="language-dq">const BUFFER_SIZE : int = FirstInt(BOARD_BUFFER_SIZE, DEFAULT_BUFFER_SIZE, 256)
+const CLOCK_HZ : uint = FirstUint(BOARD_CLOCK_HZ, DEFAULT_CLOCK_HZ, 8000000)
+const SCALE : float = FirstFloat(BOARD_SCALE, 1)
+const LOGGING : bool = FirstBool(BOARD_LOGGING, false)
+</code></pre>
+<p>For example, <code>FirstInt</code> above looks for <code>BOARD_BUFFER_SIZE</code> first, then
+<code>DEFAULT_BUFFER_SIZE</code>. If both are missing, it returns <code>256</code>. The first
+name found must be a constant convertible to the result type. A variable
+or an incompatible constant causes an error. The fallback must be valid
+even when another argument supplies the result.</p>
+<p>The results are <code>int</code>, <code>uint</code>, <code>float</code>, and <code>bool</code>, respectively. The compiler
+evaluates these calls at compile time in both ordinary expressions and
+conditional directives. Each optional candidate must be a bare name such
+as <code>BOARD_SCALE</code>. The fallback can be a constant expression.</p>
+</article>
+</div>
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+</div>
+</main>
+<footer class="md-footer">
+<div class="md-footer-meta md-typeset">
+<div class="md-footer-meta__inner md-grid">
+<div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" rel="noopener" target="_blank">
+      Material for MkDocs
+    </a>
+</div>
+</div>
+</div>
+</footer>
+</div>
+<div class="md-dialog" data-md-component="dialog">
+<div class="md-dialog__inner md-typeset"></div>
+</div>
+<script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.indexes", "content.code.copy", "search.highlight"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+<script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+</body>
+</html>
